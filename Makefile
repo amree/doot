@@ -5,7 +5,7 @@ APP      := $(APP_DIR)/.build/Doot.app
 # Debug runs never touch the real store: DOOT_STORE is honoured in debug builds only.
 DEV_STORE ?= $(CURDIR)/.build/dev/Doot.store
 
-.PHONY: build test run app open install xcodeproj xcbuild snapshots clean
+.PHONY: build test run app open install xcodeproj xcbuild snapshots drive clean
 
 build: ## debug build of the app
 	cd $(APP_DIR) && swift build
@@ -16,8 +16,19 @@ test: ## run core tests
 run: ## run the app unbundled and unsandboxed (dev) on a throwaway store; Ctrl-C quits it
 	cd $(APP_DIR) && swift build && DOOT_STORE=$(DEV_STORE) exec .build/debug/Doot
 
-snapshots: ## stub until M1: there is no screen with content to render yet
-	@echo "make snapshots: not implemented yet (arrives with the first real screen, M1). Nothing rendered."
+snapshots: ## render every screen, light + dark, to SNAP_DIR (default .build/snapshots)
+	cd $(APP_DIR) && swift build
+	$(APP_DIR)/.build/debug/Doot --snapshots $(or $(SNAP_DIR),$(CURDIR)/.build/snapshots)
+
+# The unbundled binary has no asset catalog, so selection draws in the system
+# blue. For the real indigo accent: make xcbuild && make drive DRIVE_BIN=$(XCODE_DEBUG_BIN)
+XCODE_DEBUG_BIN := .build/xcode/Build/Products/Debug/Doot.app/Contents/MacOS/Doot
+DRIVE_BIN ?= $(APP_DIR)/.build/debug/Doot
+
+drive: ## run a key-press script inside the app, print the state after each step (SCRIPT=scripts/inbox.drive)
+	cd $(APP_DIR) && swift build
+	mkdir -p .build/drive
+	$(DRIVE_BIN) --drive $(or $(SCRIPT),scripts/inbox.drive)
 
 # Build number = commit count: always rises, which App Store Connect requires.
 # The user-facing version is CFBundleShortVersionString in Info.plist.

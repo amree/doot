@@ -7,8 +7,29 @@ Doot is not released. This file tracks what is built, what a person still has to
 | Milestone (PLAN section 13) | Status |
 |---|---|
 | 0. Project setup | Done. A sandboxed placeholder app launches; `make test` passes. |
-| 1. `TodoItem`, Inbox list, add, edit, Done, delete with Undo | Next |
-| 2 to 8 | Not started |
+| 1. `TodoItem`, Inbox list, add, edit, Done, delete with Undo | Done. Keyboard flow checked with `make drive`. |
+| 2. Statuses, dates, the time views | Next |
+| 3 to 8 | Not started |
+
+## Milestone 1
+
+### Verified
+
+- [x] `make test`: `Status`, `ListRules` (visibility, order, selection after delete, J/K) and the drive script parser pass
+- [x] `make build`, `make xcbuild`, and `make app` (release; `strings` finds no `--drive`, `--snapshots` or `DOOT_STORE` in the binary)
+- [x] `make drive` on the Xcode Debug bundle: `⌘N`, typing, Return, `↑`, `K`, `↓`, Space, `⌫`, `⌘Z`, Return to edit, Esc, `⌘K`, `⌘⌫`, and Esc discarding an empty new task, each with the expected rows, selection and undo title; screenshots in `.build/drive/`
+- [x] Every M1 shortcut is a menu item (drive's `menu` step): New Task `⌘N`, Open Task, Close Task `⌘↩`, Delete `⌘⌫`, Mark as Done `⌘K`, Undo and Redo
+- [x] `make snapshots`: Inbox, Inbox with a Done row, empty Inbox, light and dark; rows 28 pt, compared with the canvas Inbox frame
+
+### Still needs a human
+
+- [ ] **Real key presses.** Drive posts real `NSEvent`s inside the app, but nobody has pressed Space, Return, `⌫`, `⌘K`, `⌘⌫`, `⌘Z` on a keyboard in the sandboxed build. Especially `⌘K` and `⌘⌫` right after moving the selection (the stale-menu fix, DECISIONS).
+- [ ] **Redo with `⇧⌘Z`.** Drive could not trigger it; check that it redoes a delete and a Mark as Done.
+- [ ] **Menus opened with the mouse** show the right enabled state and "Undo Delete Task"-style names.
+- [ ] **Tasks survive a relaunch** of the sandboxed build (`make open`, add a task, quit, reopen). Drive and snapshots use an in-memory store.
+- [ ] **Clicking**: the status circle toggles Done, double-click opens a row, the host opens the link, clicking away from an open title keeps it.
+- [ ] **VoiceOver** reads a row as one element ("Call the bank, to do, has link") with Mark as done and Delete actions.
+- [ ] **Light appearance on screen.** The machine was in dark mode; light was only seen in snapshots, where the sidebar does not render.
 
 ## Milestone 0
 

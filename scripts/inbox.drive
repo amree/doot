@@ -1,0 +1,42 @@
+# The M1 keyboard-only flow. Run with `make drive`; screenshots land in .build/drive/.
+seed
+shot .build/drive/01-seeded.png
+# New task: ⌘N opens a row at the bottom with the title focused.
+key cmd+n
+type Pick up jacket k
+shot .build/drive/02-typing.png
+key return
+# Move: arrows and J/K.
+key up
+key k
+key down
+# Toggle Done, delete, undo.
+key space
+shot .build/drive/03-done.png
+key delete
+shot .build/drive/04-deleted.png
+key cmd+z
+shot .build/drive/05-undone.png
+# Edit a title: Return opens it with the cursor at the end, Esc keeps it.
+key return
+type  (dry clean)
+key esc
+# Select All in the field replaces the title; ⌘↩ closes.
+key return
+key cmd+a
+type Call the bank
+key cmd+return
+# Select All on the list, ⌘K marks every row, ⌘Z puts them back.
+key cmd+a
+key cmd+k
+shot .build/drive/06-all-done.png
+key cmd+z
+key up
+key cmd+delete
+# An empty new task, or one deleted before it is closed, leaves no undo step.
+key cmd+n
+key esc
+key cmd+n
+type throwaway
+key cmd+delete
+menu
