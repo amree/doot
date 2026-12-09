@@ -188,7 +188,7 @@ Tested `NSDataDetector` on this Mac (Swift 6.4.2, macOS 27.2):
 | "next week", "next month", "eow" | No |
 | "may deploy the thing", "read sat report" | No (correctly ignored) |
 
-Design: a pre-pass handles the few phrases the detector misses ("next week" = first day of next week, "next month" = first day of next month, "weekend" = Saturday), then `NSDataDetector` handles the rest. No third-party parser.
+Design: a pre-pass handles the few phrases the detector misses ("next week" = first day of next week, "next month" = first day of next month, "weekend" = Saturday), then `NSDataDetector` handles the rest. No third-party parser. (Built in M4 through `NSSpellChecker`'s date checking, the same detectors with a reference date, so `now` can be injected; the words stay in the field and leave the title on save. DECISIONS, 2026-12-10.)
 
 Rules:
 - Only text the user typed is parsed. Pasted text and resolved link titles are never scanned for dates, so a page title containing "Dec 2026" does not set a deadline.

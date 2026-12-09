@@ -2,7 +2,7 @@
 
 A minimal macOS todo app: press a hotkey in any app, type or paste a task, and it lands in a list sorted by when it is due. Local only. No accounts, no server, no sync.
 
-**Status: milestone 3.** The full main window: Inbox, Today, This Week, Next Week, This Month, Next Month and Done in the sidebar with counts (`⌘1`–`⌘7`); three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Settings (`⌘,`) has the shortcut recorder, Launch at Login and Fetch Link Titles. The date parser comes next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
+**Status: milestone 4.** The full main window: Inbox, Today, This Week, Next Week, This Month, Next Month and Done in the sidebar with counts (`⌘1`–`⌘7`); three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Type a date in the panel ("fri", "next fri", "in 3 days", "dec 24", "fri 3pm") and a date chip shows it; the task is saved due that day, without the date words. `⌘←` then `⌫` removes the chip and keeps the words. The date popover's field reads the same phrases. Settings (`⌘,`) has the shortcut recorder, Launch at Login and Fetch Link Titles. Links come next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
 
 ## Start here
 
@@ -22,7 +22,8 @@ apps/Doot/                  the app (SwiftPM executable)
   Sources/Doot/
     App.swift               @main scene, AppDelegate (closing the window does not quit,
                             builds the capture panel, registers the hotkey), the menu bar commands
-    Capture.swift           the capture panel: NSPanel, its key filter, the SwiftUI content
+    Capture.swift           the capture panel: NSPanel, its key filter, the SwiftUI content,
+                            the date chip and the footer hints
     Settings.swift          the hotkey's name and default, Settings, Launch at Login, the
                             Doot menu's two switches
     TodoItem.swift          the one @Model, with every field PLAN 3.1 lists
@@ -40,6 +41,8 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
     StoreLocation.swift     what a DOOT_STORE value means
     Status.swift            Todo, In progress, Done; what the toggles set
     Capture.swift           what a capture saves as its title
+    DateParser.swift        "tomorrow", "next fri", "dec 24": the pre-pass plus the system's
+                            date detectors (through NSSpellChecker, which takes a reference date)
     ListRules.swift         Done visibility, order, where selection goes, link labels
     Views.swift             the seven views: date ranges, sections, counts, new-task dates
     DateRules.swift         presets, due text ("2d late"), day headers, whole-day counts
@@ -124,6 +127,8 @@ shot panel p.png   the screen around the capture panel, so the app behind it sho
 shot window p.png  the key window (Settings)
 expect panel open / closed        the capture panel
 expect capture "Buy milk"         the panel's text (or: none when closed)
+expect chip "Fri 11 Dec"          the panel's date chip (or: none)
+expect hints "Esc Close"          the panel's footer hints, joined by " | "
 expect active yes / no            whether Doot is the frontmost app (owns the menu bar)
 expect shortcut "⌥Space"          the stored capture hotkey (or: none)
 expect setting fetch on / login off   the Settings switches
@@ -165,4 +170,4 @@ Needs Xcode 27 and, for `make xcodeproj` and `make xcbuild`, [XcodeGen](https://
 - **The store path is always explicit.** Never SwiftData's `default.store`, which an unsandboxed debug build would share with other apps.
 - **No main-window command fires while the capture panel is key.** `CapturePanel.performKeyEquivalent` passes the text keys to the field and swallows every other Command key. A new menu shortcut needs nothing; a new text shortcut for the field goes in that list.
 - **The capture panel is built once and never activates Doot.** Keep `.nonactivatingPanel` in its init style mask and `hidesOnDeactivate = false`.
-- **`DootCore` imports Foundation only.** The `@Model` class and the container stay in the app.
+- **`DootCore` imports Foundation only**, except `DateParser.swift`, which needs AppKit's `NSSpellChecker` for a date detector that takes a reference date (DECISIONS, M4). The `@Model` class and the container stay in the app.

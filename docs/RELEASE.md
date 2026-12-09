@@ -10,8 +10,27 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 1. `TodoItem`, Inbox list, add, edit, Done, delete with Undo | Done. Keyboard flow checked with `make drive`. |
 | 2. Statuses, dates, the time views | Done. Every keyboard path checked by a `make check` drive script. |
 | 3. Capture panel and global hotkey | Done. Every panel and Settings keyboard path checked by a `make check` drive script; a real hotkey press is on the human list. |
-| 4. Date parser and date chip | Next |
-| 5 to 8 | Not started |
+| 4. Date parser and date chip | Done. Every row of PLAN 6's table tested; the chip and the popover's field checked by `make check` drive scripts. |
+| 5. Links | Next |
+| 6 to 8 | Not started |
+
+## Milestone 4
+
+### Verified
+
+- [x] `make test`: `DateParser` for every row of PLAN 6's table ("tomorrow", "today", "fri", "friday", "next fri", "mon 9am", "dec 20", "12/25", "in 3 days", "next week", "next month"; "may deploy the thing", "read sat report", "eow" ignored), plus "dec 24", "fri 3pm", weekends, a trailing "tue", past weekdays rolling forward (Friday 11), year rollover (31 December, 23:00), past month-days moving to next year, the calendar's time zone (Kuala Lumpur against Honolulu), the last match winning, a word in the middle of a title, the title without the phrase, the chip text. A mutation (the real clock as reference) fails five tests
+- [x] `make check`: `capture-date` (the chip typed key by key, the footer hints in each state, Return and ⇧Return saving with the due day into This Week, ⌫ at the start removing the chip and keeping the words, a removed phrase staying removed, Esc resetting, a day change) and the parser cases in `date-popover` ("next fri" → 18 Dec, "in 3 days", "dec 24", "tomorrow", no date beeps); with the ⌫ branch switched off `capture-date` fails
+- [x] Real-window screenshots on the Xcode Debug bundle, light and dark, compared with the canvas "Capture (date chip)" and "Date popover" frames: `.build/drive/{light,dark}-capture-date.png`, `.build/drive/{light,dark}-date-popover.png`. Differences, by decision: the date words stay in the field (tinted), the footer shows "⌘← ⌫ Remove date" first, no link chip until M5
+- [x] `make build`, `make xcbuild`
+
+### Still needs a human
+
+- [ ] **The parser in the sandboxed release build** (`make open`): type "fri" in the panel and check the chip and the saved date. `NSSpellChecker` talks to the system spelling service; drive only ran the unsandboxed debug build.
+- [ ] **⌘V in the panel** does not read dates in what was pasted (paste "Meeting notes Dec 2026": no chip); typed words after it still are.
+- [ ] **Clicking the chip's x** removes the date and keeps the words.
+- [ ] **VoiceOver**: the chip reads "Deadline, Friday 11 December, remove, button"; typing "fri" announces "Deadline set to Friday 11 December".
+- [ ] **The phrase's tint** in the field (accent colour) reads well on the glass in light and dark, over light and dark windows.
+- [ ] **Your own phrases**: the detector follows the Mac's language and region ("12/9" is 12 September in en_GB); check the phrases you use, and whether "3pm" alone meaning today is what you want.
 
 ## Milestone 3
 
