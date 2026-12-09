@@ -17,15 +17,15 @@ enum SampleData {
     /// "Today" in every canvas frame: Thursday 10 December 2026, 9:00.
     static let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 9))!
 
-    private static func day(_ d: Int, _ m: Int = 12) -> Date {
-        calendar.date(from: DateComponents(year: m == 12 ? 2026 : 2027, month: m, day: d))!
+    private static func day(_ d: Int, _ m: Int = 12) -> CalendarDay {
+        CalendarDay(year: m == 12 ? 2026 : 2027, month: m, day: d)
     }
 
     @discardableResult
     /// The canvas tasks, or `count` numbered undated ones ("Task 1" …) for
     /// long lists. The Inbox gets the same three tasks as in M1.
     static func seed(_ context: ModelContext, now: Date, count: Int? = nil) -> [TodoItem] {
-        let done = { (d: Int) in calendar.date(byAdding: .hour, value: 8, to: day(d))! }
+        let done = { (d: Int) in calendar.date(byAdding: .hour, value: 8, to: day(d).start(in: calendar))! }
         let items = count.map { n in (1...n).map { TodoItem(title: "Task \($0)") } } ?? [
             TodoItem(title: "acme/api#42 Crash on launch", url: URL(string: "https://github.com/acme/api/issues/42")),
             TodoItem(title: "Slack message (acme)", url: URL(string: "https://acme.slack.com/archives/C024BE91L/p1765350000")),

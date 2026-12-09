@@ -13,8 +13,18 @@ struct DatePopover: View {
     @State private var text = ""
     /// The highlighted preset, moved by the arrows or by typing.
     @State private var highlight: Int?
-    @State private var day = Date()
+    /// The calendar's day: the task's due day, else today. Set here, before
+    /// the view exists, so no change fires on open: opened by a click, the
+    /// current event is still that click, and the click-picks rule below
+    /// would set the date and close the popover (review M2, should-fix 2).
+    @State private var day: Date
     @FocusState private var focus: Field?
+
+    init(model: ListModel) {
+        self.model = model
+        let item = model.allItems().first { $0.id == model.datePopoverID }
+        _day = State(initialValue: item.flatMap(model.due) ?? model.calendar.startOfDay(for: model.today))
+    }
 
     enum Field { case text, calendar }
 
@@ -108,9 +118,6 @@ struct DatePopover: View {
         }
         .frame(width: 260)
         .onExitCommand { model.datePopoverID = nil }
-        .onAppear {
-            day = model.allItems().first { $0.id == model.datePopoverID }?.due ?? cal.startOfDay(for: model.today)
-        }
         // Focus set as the popover appears is often dropped; set it once on screen.
         .task {
             await Task.yield()

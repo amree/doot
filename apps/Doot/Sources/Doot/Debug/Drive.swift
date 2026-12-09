@@ -205,7 +205,7 @@ enum Drive {
                 let mark = model.selection.contains(item.id) ? ">" : " "
                 let box = item.status == .done ? "[x]" : item.status == .inProgress ? "[~]" : "[ ]"
                 let title = model.editingID == item.id ? "\(item.title.isEmpty ? "" : item.title) ✎ \"\(model.draft)\"" : item.title
-                print("  \(mark) \(box) \(title)\(item.due.map { "  (due \(isoDay($0)))" } ?? "")")
+                print("  \(mark) \(box) \(title)\(item.due.map { "  (due \($0))" } ?? "")")
             }
         }
     }
@@ -266,7 +266,7 @@ enum Drive {
             return model.view.title == title ? nil : "view \(title), " + found(model.view.title)
         case .due(let title, let day):
             guard let match = all.first(where: { $0.title == title }) else { return "due \"\(title)\", no such task" }
-            let actual = match.due.map(isoDay)
+            let actual = match.due?.description
             return actual == day ? nil : "due \"\(title)\" \(day ?? "none"), " + found(actual)
         case .sections(let text):
             let actual = model.sections(from: all).map { header($0.section.kind, model) }.joined(separator: " | ")
@@ -285,7 +285,10 @@ enum Drive {
             // delegate is the field, which knows its window.
             let fieldWindow = ((responder as? NSTextView)?.delegate as? NSView)?.window
             let inPopover = key !== window || (fieldWindow != nil && fieldWindow === popoverWindow())
-            let actual = responder is NSText ? (inPopover ? "popover" : "text") : name.contains("List") ? "list" : name
+            // Two lists: the sidebar is the one at the window's left edge.
+            let inSidebar = (responder as? NSView).map { $0.convert($0.bounds, to: nil).minX < 40 && $0.bounds.width < 400 } ?? false
+            let actual = responder is NSText ? (inPopover ? "popover" : "text")
+                : name.contains("List") ? (inSidebar ? "sidebar" : "list") : name
             return actual == what ? nil : "focus \(what), found \(actual)"
         }
     }

@@ -41,3 +41,25 @@ expect selected "ENG-482 Fix webhook retry"
 # ⇧⌘Z redoes (on the human list in M1; drive now sends shifted keys).
 key cmd+shift+z
 expect todo "ENG-482 Fix webhook retry"
+# Review M2 must-fix 1: an In progress task due later is in Today only for
+# its status. Marked Done it stays in place, struck through, until the end
+# of the day, so a second Space undoes it (back to In progress) instead of
+# marking the next task.
+key cmd+4
+expect selected "Follow up on API thread"
+key p
+key cmd+2
+expect sections "In progress | Overdue | Today"
+key k
+key k
+key k
+key k
+expect selected "Follow up on API thread"
+key space
+expect done "Follow up on API thread"
+expect selected "Follow up on API thread"
+expect sections "In progress | Overdue | Today"
+key space
+expect inprogress "Follow up on API thread"
+expect selected "Follow up on API thread"
+expect todo "Reply to landlord about renewal"

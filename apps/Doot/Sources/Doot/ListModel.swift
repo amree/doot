@@ -36,6 +36,9 @@ final class ListModel {
     /// when the day changes, so Done rows leave and "today" moves at midnight.
     /// Timestamps (created, completed) read `now` itself.
     private(set) var today = Date.now
+    /// Tasks marked Done from In progress today: they keep their place in
+    /// Today's In progress section until the day changes (PLAN 3.4).
+    private(set) var markedDoneFromInProgress: Set<UUID> = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     init(context: ModelContext) {
@@ -56,19 +59,27 @@ final class ListModel {
         let new = now()
         guard !calendar.isDate(new, inSameDayAs: today) else { return }
         today = new
+        markedDoneFromInProgress = []
         ensureSelection(in: rows().map(\.id))
     }
 
     // MARK: Reading
 
     private func info(_ t: TodoItem) -> TaskInfo {
-        TaskInfo(id: t.id, status: t.status, due: t.due, createdAt: t.createdAt, completedAt: t.completedAt)
+        TaskInfo(id: t.id, status: t.status, due: due(t), createdAt: t.createdAt, completedAt: t.completedAt)
+    }
+
+    /// The start of the task's due day in the current calendar: the due day is
+    /// stored as a calendar day and becomes a `Date` only here, for the rules.
+    func due(_ t: TodoItem) -> Date? {
+        t.due?.start(in: calendar)
     }
 
     /// The sections of a view, with their tasks, top to bottom.
     func sections(_ kind: ViewKind? = nil, from items: [TodoItem]) -> [(section: ListSection, items: [TodoItem])] {
         let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return ViewRules.sections(kind ?? view, tasks: items.map(info), now: today, calendar: calendar)
+        return ViewRules.sections(kind ?? view, tasks: items.map(info), markedDoneFromInProgress: markedDoneFromInProgress,
+                                  now: today, calendar: calendar)
             .map { ($0, $0.ids.compactMap { byID[$0] }) }
     }
 
@@ -93,6 +104,16 @@ final class ListModel {
 
     // MARK: Views
 
+    /// Bumped by the menu's view commands: focus goes to the list (a change
+    /// made in the sidebar leaves focus in the sidebar).
+    private(set) var listFocusRequest = 0
+
+    /// ⌘1–⌘7, ⌘} and ⌘{: show the view and put focus in its list.
+    func showFromMenu(_ kind: ViewKind) {
+        show(kind)
+        listFocusRequest += 1
+    }
+
     /// ⌘1–⌘7, ⌘} and ⌘{, the sidebar. Selection comes back to the row last
     /// selected in that view if it is still there, else the first row.
     func show(_ kind: ViewKind) {
@@ -112,7 +133,8 @@ final class ListModel {
         closeEditor()
         datePopoverID = nil
         if view == .done { show(.inbox) }
-        let item = TodoItem(title: "", due: ViewRules.newTaskDue(view, now: today, calendar: calendar), createdAt: now())
+        let due = ViewRules.newTaskDue(view, now: today, calendar: calendar).map { CalendarDay($0, calendar: calendar) }
+        let item = TodoItem(title: "", due: due, createdAt: now())
         context.insert(item)
         save()
         selection = [item.id]
@@ -162,7 +184,9 @@ final class ListModel {
     /// the title commits later as an undo step of its own.
     func toggleDone(_ ids: Set<UUID>? = nil) {
         let items = targets(ids)
-        setStatus(Status.toggledDone(items.map(\.status)), ids)
+        // Done → back: a task marked Done from In progress today goes back to
+        // In progress, so Space twice leaves it as it was.
+        setStatus(Status.toggledDone(items.map(\.status)), ids, restoreInProgress: true)
     }
 
     /// P and ⇧⌘K: In progress ↔ Todo.
@@ -171,7 +195,7 @@ final class ListModel {
     }
 
     /// ⌥⌘K, the right-click menu, the status chip.
-    func setStatus(_ new: Status, _ ids: Set<UUID>? = nil) {
+    func setStatus(_ new: Status, _ ids: Set<UUID>? = nil, restoreInProgress: Bool = false) {
         let items = targets(ids).filter { $0.status != new }
         guard !items.isEmpty else { return }
         let name = switch new {
@@ -179,12 +203,17 @@ final class ListModel {
         case .inProgress: "Mark as In Progress"
         case .todo: "Mark as Todo"
         }
-        change(items, name: name) { $0.setStatus(new, now: self.now()) }
+        change(items, name: name) {
+            if new == .done, $0.status == .inProgress { self.markedDoneFromInProgress.insert($0.id) }
+            let back = restoreInProgress && new == .todo && self.markedDoneFromInProgress.contains($0.id)
+            if new != .done { self.markedDoneFromInProgress.remove($0.id) }
+            $0.setStatus(back ? .inProgress : new, now: self.now())
+        }
     }
 
-    /// ⌘T, ⇧⌘T, ⇧⌘I, the date popover. Stored as the start of the day.
+    /// ⌘T, ⇧⌘T, ⇧⌘I, the date popover. Stored as the calendar day.
     func setDue(_ date: Date?, _ ids: Set<UUID>? = nil) {
-        let day = date.map(calendar.startOfDay)
+        let day = date.map { CalendarDay($0, calendar: calendar) }
         let items = targets(ids).filter { $0.due != day }
         guard !items.isEmpty else { return }
         change(items, name: day == nil ? "Clear Date" : "Set Date") { $0.due = day }
@@ -197,8 +226,8 @@ final class ListModel {
     func rescheduleOverdue() {
         let items = allItems().filter { ViewRules.isOverdue(info($0), now: today, calendar: calendar) }
         guard !items.isEmpty else { return }
-        let today = calendar.startOfDay(for: today)
-        change(items, name: "Reschedule Overdue") { $0.due = today }
+        let day = CalendarDay(today, calendar: calendar)
+        change(items, name: "Reschedule Overdue") { $0.due = day }
     }
 
     /// ⇧⌘D, D, the date chip, the due text: open the date popover on the
@@ -292,9 +321,7 @@ final class ListModel {
         fields.forEach { context.insert($0.makeItem()) }
         save()
         let ids = Set(fields.map(\.id))
-        // Select what came back, where it is in this view.
-        let visible = ids.intersection(rows().map(\.id))
-        if !visible.isEmpty { selection = visible }
+        reveal(ids)
         registerUndo(name) { $0.delete(ids, name: name) }
     }
 
@@ -303,11 +330,23 @@ final class ListModel {
         let current = pairs.map { TodoFields($0.1) }
         pairs.forEach { $0.0.apply(to: $0.1) }
         save()
-        // Undo selects what it changed, where it is still in this view.
-        let visible = Set(rows().map(\.id))
-        let changed = Set(pairs.map(\.0.id)).intersection(visible)
-        if !changed.isEmpty { selection = changed }
+        reveal(Set(pairs.map(\.0.id)))
         registerUndo(name) { $0.replace(current, name: name) }
+    }
+
+    /// Undo and redo select what they restored or changed. When none of it is
+    /// in this view, switch to the first view that shows it (RESEARCH Part 3,
+    /// 11), so the result is on screen; a task in no view (due beyond next
+    /// month) leaves the view and selection as they are.
+    private func reveal(_ ids: Set<UUID>) {
+        var visible = ids.intersection(rows().map(\.id))
+        if visible.isEmpty, let kind = ViewRules.view(
+            showing: ids, tasks: allItems().map(info), markedDoneFromInProgress: markedDoneFromInProgress,
+            now: today, calendar: calendar) {
+            show(kind)
+            visible = ids.intersection(rows().map(\.id))
+        }
+        if !visible.isEmpty { selection = visible }
     }
 
     // MARK: Helpers

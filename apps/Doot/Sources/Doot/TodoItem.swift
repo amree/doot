@@ -10,19 +10,20 @@ final class TodoItem {
     var title: String
     /// Backs `status`; raw so `#Predicate` can filter on it.
     var statusRaw: String
-    /// Date only: start of day in the user's calendar. `nil` = Inbox.
-    var due: Date?
+    /// The due day as yyyymmdd (`CalendarDay.rawValue`): a calendar day, the
+    /// same wherever you are, not an instant. `nil` = Inbox.
+    var dueDay: Int?
     var url: URL?
     var createdAt: Date
     /// Set when status becomes Done, cleared otherwise.
     var completedAt: Date?
 
-    init(id: UUID = UUID(), title: String, status: Status = .todo, due: Date? = nil, url: URL? = nil,
+    init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
          createdAt: Date = .now, completedAt: Date? = nil) {
         self.id = id
         self.title = title
         self.statusRaw = status.rawValue
-        self.due = due
+        self.dueDay = due?.rawValue
         self.url = url
         self.createdAt = createdAt
         self.completedAt = completedAt
@@ -30,6 +31,11 @@ final class TodoItem {
 
     var status: Status {
         Status(rawValue: statusRaw) ?? .todo
+    }
+
+    var due: CalendarDay? {
+        get { dueDay.flatMap(CalendarDay.init(rawValue:)) }
+        set { dueDay = newValue?.rawValue }
     }
 
     func setStatus(_ new: Status, now: Date) {
@@ -41,16 +47,16 @@ final class TodoItem {
 
 /// A copy of every field: what undo puts back.
 struct TodoFields {
-    var id: UUID, title: String, statusRaw: String, due: Date?, url: URL?, createdAt: Date, completedAt: Date?
+    var id: UUID, title: String, statusRaw: String, dueDay: Int?, url: URL?, createdAt: Date, completedAt: Date?
 
     init(_ item: TodoItem) {
-        (id, title, statusRaw, due, url, createdAt, completedAt) =
-            (item.id, item.title, item.statusRaw, item.due, item.url, item.createdAt, item.completedAt)
+        (id, title, statusRaw, dueDay, url, createdAt, completedAt) =
+            (item.id, item.title, item.statusRaw, item.dueDay, item.url, item.createdAt, item.completedAt)
     }
 
     func apply(to item: TodoItem) {
-        (item.title, item.statusRaw, item.due, item.url, item.createdAt, item.completedAt) =
-            (title, statusRaw, due, url, createdAt, completedAt)
+        (item.title, item.statusRaw, item.dueDay, item.url, item.createdAt, item.completedAt) =
+            (title, statusRaw, dueDay, url, createdAt, completedAt)
     }
 
     func makeItem() -> TodoItem {

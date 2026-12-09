@@ -8,7 +8,7 @@ struct MainView: View {
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: Focus?
 
-    enum Focus: Hashable { case list, title(UUID) }
+    enum Focus: Hashable { case sidebar, list, title(UUID) }
 
     private var menuState: MenuState {
         MenuState(selected: model.selection.count, editing: model.editingID != nil,
@@ -19,7 +19,7 @@ struct MainView: View {
         let sections = model.sections(from: items)
         let rows = sections.flatMap(\.items)
         NavigationSplitView {
-            Sidebar(model: model, items: items)
+            Sidebar(model: model, items: items, focus: $focus)
                 .navigationSplitViewColumnWidth(min: 180, ideal: 220)
         } detail: {
             TaskList(model: model, sections: sections, focus: $focus)
@@ -40,12 +40,21 @@ struct MainView: View {
             model.undoManager = undoManager
             focus = .list
         }
+        // With the sidebar focusable too, focus set on appear was sometimes
+        // dropped at launch (seen in the Xcode build); set it again once on screen.
+        .task {
+            try? await Task.sleep(for: .milliseconds(100))
+            if focus == nil { focus = .list }
+        }
         .onChange(of: undoManager) { model.undoManager = $1 }
         .onChange(of: rows.map(\.id), initial: true) { model.ensureSelection(in: $1) }
         // Closing the card hands focus back to the list, on the same row.
         .onChange(of: model.editingID) { if $1 == nil { focus = .list } }
-        // A view change puts focus in the list (RESEARCH Part 2, 2).
-        .onChange(of: model.view) { focus = .list }
+        // ⌘1–⌘7, ⌘} and ⌘{ put focus in the list (RESEARCH Part 2, 2). A
+        // change made in the sidebar (arrows, a click) leaves focus there, so
+        // ↑ ↓ keep moving through the views; → or Return enters the list.
+        .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
+        .onChange(of: model.listFocusRequest) { focus = .list }
         // The popover closing gives focus back to the card's title or the list.
         .onChange(of: model.datePopoverID) { old, new in
             if old != nil, new == nil { focus = model.editingID.map(Focus.title) ?? .list }
@@ -73,6 +82,7 @@ struct MainView: View {
 struct Sidebar: View {
     let model: ListModel
     let items: [TodoItem]
+    var focus: FocusState<MainView.Focus?>.Binding
 
     var body: some View {
         let selection = Binding<ViewKind?>(get: { model.view }, set: { if let v = $0 { model.show(v) } })
@@ -80,6 +90,11 @@ struct Sidebar: View {
             Section { row(.inbox) }
             Section { ForEach([ViewKind.today, .thisWeek, .nextWeek, .thisMonth, .nextMonth], id: \.self, content: row) }
             Section { row(.done) }
+        }
+        .focused(focus, equals: .sidebar)
+        .onKeyPress(keys: [.rightArrow, .return]) { _ in
+            focus.wrappedValue = .list
+            return .handled
         }
     }
 
@@ -170,6 +185,12 @@ struct TaskList: View {
             }
             // Bare keys: list only, never while a card or the popover is open,
             // never with a modifier other than Shift (RESEARCH Part 2, 3).
+            // ← goes to the sidebar (RESEARCH Part 2, 2).
+            .onKeyPress(.leftArrow) {
+                guard model.editingID == nil, model.datePopoverID == nil else { return .ignored }
+                focus.wrappedValue = .sidebar
+                return .handled
+            }
             .onKeyPress(keys: [.space, "j", "k", "p", "t", "d"]) { press in
                 guard model.editingID == nil, model.datePopoverID == nil,
                       press.modifiers.subtracting(.shift).isEmpty else { return .ignored }
@@ -209,7 +230,7 @@ struct SectionHeader: View {
 
     var body: some View {
         let now = model.today, cal = model.calendar
-        let late = items.contains { $0.status != .done && $0.due.map { $0 < cal.startOfDay(for: now) } ?? false }
+        let late = items.contains { $0.status != .done && model.due($0).map { $0 < cal.startOfDay(for: now) } ?? false }
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             switch kind {
             case .day(let day):
@@ -267,7 +288,7 @@ struct TaskRow: View {
         case .day, .today: true
         default: false
         }
-        return DateRules.dueText(item.due, status: item.status, headerSaysDate: headerSaysDate,
+        return DateRules.dueText(model.due(item), status: item.status, headerSaysDate: headerSaysDate,
                                  inToday: model.view == .today, now: model.today, calendar: model.calendar)
     }
 
@@ -358,7 +379,7 @@ struct TaskRow: View {
                 .fixedSize()
                 .help("Status (⌘K, ⇧⌘K, ⌥⌘K)")
                 Button { model.openDatePopover(item.id) } label: {
-                    Chip(text: item.due.map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "No date",
+                    Chip(text: model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "No date",
                          symbol: "calendar")
                 }
                 .buttonStyle(.plain)

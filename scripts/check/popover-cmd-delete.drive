@@ -1,0 +1,22 @@
+# Review M2 should-fix 7: ⌘⌫ in the date popover's field edits the field;
+# it must not delete the task. The Task menu is off while the popover is open.
+seed
+key down
+key down
+expect selected "Send November invoice"
+key d
+wait 0.5
+expect focus popover
+type tomorrow
+key cmd+delete
+wait 0.3
+expect count 5
+expect popover open
+expect todo "Send November invoice"
+key cmd+k
+expect todo "Send November invoice"
+key cmd+a
+type tom
+key return
+wait 0.3
+expect due "Send November invoice" 2026-12-11

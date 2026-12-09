@@ -125,26 +125,29 @@ struct TaskCommands: Commands {
             Button("Cut") { send(#selector(NSText.cut(_:))) }.keyboardShortcut("x")
             Button("Copy") { send(#selector(NSText.copy(_:))) }.keyboardShortcut("c")
             Button("Paste") { send(#selector(NSText.paste(_:))) }.keyboardShortcut("v")
+            // Off while the date popover is open: ⌘⌫ there belongs to its
+            // field (delete to the start of the line), not to the task.
             Button("Delete") { model.deleteSelection() }
                 .keyboardShortcut(.delete)
-                .disabled(state.selected == 0)
+                .disabled(state.selected == 0 || state.popover)
             Button("Select All") { send(#selector(NSResponder.selectAll(_:))) }.keyboardShortcut("a")
         }
         // The seven views in sidebar order, then next and previous (PLAN 8.6).
         CommandGroup(before: .sidebar) {
             ForEach(Array(ViewKind.allCases.enumerated()), id: \.element) { i, kind in
-                Toggle(kind.title, isOn: Binding(get: { state.view == kind }, set: { _ in model.show(kind) }))
+                Toggle(kind.title, isOn: Binding(get: { state.view == kind }, set: { _ in model.showFromMenu(kind) }))
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
             }
             Divider()
-            Button("Next View") { model.show(model.view.next(by: 1)) }
+            Button("Next View") { model.showFromMenu(model.view.next(by: 1)) }
                 .keyboardShortcut("}")
-            Button("Previous View") { model.show(model.view.next(by: -1)) }
+            Button("Previous View") { model.showFromMenu(model.view.next(by: -1)) }
                 .keyboardShortcut("{")
             Divider()
         }
         CommandMenu("Task") {
-            let none = state.selected == 0 && !state.editing
+            // Off while the date popover is open, so its field keeps its keys.
+            let none = (state.selected == 0 && !state.editing) || state.popover
             // ⌘K toggles Done ↔ Todo, like Space; ⌥⌘K is the plain Mark as Todo.
             Button("Mark as Done") { model.toggleDone() }
                 .keyboardShortcut("k")
@@ -158,7 +161,7 @@ struct TaskCommands: Commands {
             Divider()
             Button("Set Date…") { model.openDatePopover() }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
-                .disabled(none || state.popover)
+                .disabled(none)
             Button("Due Today") { model.dueToday() }
                 .keyboardShortcut("t")
                 .disabled(none)
@@ -171,7 +174,7 @@ struct TaskCommands: Commands {
             Divider()
             Button("Reschedule Overdue") { model.rescheduleOverdue() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
-                .disabled(!state.hasOverdue)
+                .disabled(!state.hasOverdue || state.popover)
         }
     }
 

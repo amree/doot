@@ -1,19 +1,26 @@
-# Advisor finding: undo in another view must not select (and then act on)
-# a task that is not on screen. Delete in the Inbox, undo in Today: the
-# restored task is not selected, so Space acts on Today's row.
+# Review M2 should-fix 3 (RESEARCH Part 3, 11): an undo whose task is not in
+# the current view switches to a view that shows it and selects it, so the
+# result is on screen. Space then acts on that task, never one off screen.
 seed
 key cmd+1
 key cmd+delete
 expect missing "acme/api#42 Crash on launch"
 key cmd+2
 key cmd+z
-expect selected "ENG-482 Fix webhook retry"
-key space
-expect done "ENG-482 Fix webhook retry"
-key cmd+1
-expect todo "acme/api#42 Crash on launch"
-# The mirror case: a task made in Today, undone from the Inbox, leaves the
-# Inbox selection alone.
+expect view "Inbox"
+expect selected "acme/api#42 Crash on launch"
+expect focus list
+# A date change undone from another view goes back to the task's view.
+key down
+expect selected "Slack message (acme)"
+key cmd+t
+expect view "Inbox"
+key cmd+5
+key cmd+z
+expect view "Inbox"
+expect selected "Slack message (acme)"
+expect due "Slack message (acme)" none
+# Undoing a new task (it is deleted) leaves the view and selection alone.
 key cmd+2
 key cmd+n
 type Made in Today
@@ -21,13 +28,11 @@ key return
 key cmd+1
 expect selected "Slack message (acme)"
 key cmd+z
-key cmd+z
+expect view "Inbox"
+expect selected "Slack message (acme)"
 key cmd+2
 expect missing "Made in Today"
-key cmd+1
-expect selected "Slack message (acme)"
 # A date change that closes the card is named for the date change.
-key cmd+2
 key k
 key k
 key k
