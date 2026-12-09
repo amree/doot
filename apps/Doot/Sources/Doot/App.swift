@@ -1,4 +1,5 @@
 import AppKit
+import DootCore
 import KeyboardShortcuts
 import SwiftData
 import SwiftUI
@@ -70,7 +71,9 @@ struct DootApp: App {
 struct MenuState: Equatable {
     var selected = 0
     var editing = false
-    var allDone = false
+    var hasOverdue = false
+    var view: ViewKind = .today
+    var popover = false
 }
 
 extension FocusedValues {
@@ -127,11 +130,48 @@ struct TaskCommands: Commands {
                 .disabled(state.selected == 0)
             Button("Select All") { send(#selector(NSResponder.selectAll(_:))) }.keyboardShortcut("a")
         }
+        // The seven views in sidebar order, then next and previous (PLAN 8.6).
+        CommandGroup(before: .sidebar) {
+            ForEach(Array(ViewKind.allCases.enumerated()), id: \.element) { i, kind in
+                Toggle(kind.title, isOn: Binding(get: { state.view == kind }, set: { _ in model.show(kind) }))
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+            }
+            Divider()
+            Button("Next View") { model.show(model.view.next(by: 1)) }
+                .keyboardShortcut("}")
+            Button("Previous View") { model.show(model.view.next(by: -1)) }
+                .keyboardShortcut("{")
+            Divider()
+        }
         CommandMenu("Task") {
-            // Toggles Done ↔ Todo, like Space on the list; the title says which.
-            Button(state.allDone ? "Mark as Todo" : "Mark as Done") { model.toggleDone() }
+            let none = state.selected == 0 && !state.editing
+            // ⌘K toggles Done ↔ Todo, like Space; ⌥⌘K is the plain Mark as Todo.
+            Button("Mark as Done") { model.toggleDone() }
                 .keyboardShortcut("k")
-                .disabled(state.selected == 0)
+                .disabled(none)
+            Button("Mark as In Progress") { model.toggleInProgress() }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(none)
+            Button("Mark as Todo") { model.setStatus(.todo) }
+                .keyboardShortcut("k", modifiers: [.command, .option])
+                .disabled(none)
+            Divider()
+            Button("Set Date…") { model.openDatePopover() }
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+                .disabled(none || state.popover)
+            Button("Due Today") { model.dueToday() }
+                .keyboardShortcut("t")
+                .disabled(none)
+            Button("Due Tomorrow") { model.dueTomorrow() }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+                .disabled(none)
+            Button("Clear Date") { model.setDue(nil) }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(none)
+            Divider()
+            Button("Reschedule Overdue") { model.rescheduleOverdue() }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(!state.hasOverdue)
         }
     }
 

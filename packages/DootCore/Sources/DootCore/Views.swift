@@ -38,8 +38,8 @@ public struct TaskInfo: Equatable, Sendable {
 }
 
 /// One section of a list: its header and its rows, in order.
-public struct ListSection: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable {
+public struct ListSection: Hashable, Sendable {
+    public enum Kind: Hashable, Sendable {
         /// Inbox: one section with no header.
         case plain
         case inProgress, overdue, today

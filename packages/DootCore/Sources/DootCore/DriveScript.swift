@@ -11,6 +11,8 @@ import Foundation
 ///     shot path.png        screenshot of the main window
 ///     menu                 print the main menu: titles, shortcuts, enabled
 ///     appearance light     force the app's appearance: light, dark or system
+///     now 2026-12-11       move the clock to 9:00 that day and send the
+///                          day-change notification (midnight refresh)
 ///     expect …             check the state; a mismatch exits non-zero (`Expectation`)
 public enum DriveStep: Equatable, Sendable {
     case seed(count: Int?)
@@ -20,6 +22,8 @@ public enum DriveStep: Equatable, Sendable {
     case shot(String)
     case menu
     case appearance(String)
+    /// `now 2026-12-11`: year, month, day.
+    case now(year: Int, month: Int, day: Int)
     case expect(Expectation)
 
     /// `expect` lines. Titles may be quoted; `none` means nothing.
@@ -36,8 +40,18 @@ public enum DriveStep: Equatable, Sendable {
         case editing(String?)
         /// `expect undo "Undo Delete Task"` or `expect undo none`: the Edit menu's undo title.
         case undo(String?)
-        /// `expect focus text` or `expect focus list`: what has keyboard focus.
+        /// `expect focus text`, `list` or `popover` (its text field): what has keyboard focus.
         case focus(String)
+        /// `expect view "This Week"`: the view shown.
+        case view(String)
+        /// `expect due "X" 2026-12-11` or `expect due "X" none`: a row's due date.
+        case due(String, String?)
+        /// `expect sections "In progress | Overdue | Today"`: the headers, top to bottom.
+        case sections(String)
+        /// `expect counts 3 4 6 3 11 2`: sidebar counts, Inbox to Next Month.
+        case counts([Int])
+        /// `expect popover open` or `expect popover closed`: the date popover.
+        case popover(Bool)
     }
 
     public struct KeyPress: Equatable, Sendable {
@@ -77,6 +91,10 @@ public enum DriveStep: Equatable, Sendable {
             case ("appearance", false):
                 guard ["light", "dark", "system"].contains(rest) else { throw fail }
                 steps.append(.appearance(rest))
+            case ("now", false):
+                let parts = rest.split(separator: "-").compactMap { Int($0) }
+                guard parts.count == 3 else { throw fail }
+                steps.append(.now(year: parts[0], month: parts[1], day: parts[2]))
             case ("expect", false):
                 guard let e = expectation(rest) else { throw fail }
                 steps.append(.expect(e))
@@ -98,6 +116,14 @@ public enum DriveStep: Equatable, Sendable {
         let word = text.prefix { $0 != " " }
         var arg = text.dropFirst(word.count).trimmingCharacters(in: .whitespaces)
         guard !arg.isEmpty else { return nil }
+        if word == "due" {
+            // A quoted title, then a date or none.
+            guard arg.hasPrefix("\""), let close = arg.dropFirst().firstIndex(of: "\"") else { return nil }
+            let title = String(arg[arg.index(after: arg.startIndex)..<close])
+            let date = arg[arg.index(after: close)...].trimmingCharacters(in: .whitespaces)
+            guard date == "none" || date.split(separator: "-").count == 3 else { return nil }
+            return .due(title, date == "none" ? nil : date)
+        }
         if arg.count >= 2, arg.hasPrefix("\""), arg.hasSuffix("\"") { arg = String(arg.dropFirst().dropLast()) }
         let optional: String? = arg == "none" ? nil : arg
         switch word {
@@ -105,10 +131,17 @@ public enum DriveStep: Equatable, Sendable {
         case "selected": return .selected(optional)
         case "done": return .status(arg, .done)
         case "todo": return .status(arg, .todo)
+        case "inprogress": return .status(arg, .inProgress)
+        case "view": return .view(arg)
+        case "sections": return .sections(arg)
+        case "counts":
+            let n = arg.split(separator: " ").map { Int($0) }
+            return n.contains(nil) ? nil : .counts(n.compactMap { $0 })
+        case "popover": return ["open", "closed"].contains(arg) ? .popover(arg == "open") : nil
         case "missing": return .missing(arg)
         case "editing": return .editing(optional)
         case "undo": return .undo(optional)
-        case "focus": return ["text", "list"].contains(arg) ? .focus(arg) : nil
+        case "focus": return ["text", "list", "popover"].contains(arg) ? .focus(arg) : nil
         default: return nil
         }
     }

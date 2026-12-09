@@ -4,18 +4,48 @@ import DootCore
 import SwiftData
 import SwiftUI
 
-/// The canvas's sample tasks (PLAN 9.2, frame 6), shared by snapshots and drive.
+/// The canvas's sample tasks (PLAN 9.2), shared by snapshots and drive.
 enum SampleData {
+    /// Monday weeks and English day names, as on the canvas, in the machine's zone.
+    static let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.locale = Locale(identifier: "en_GB")
+        c.firstWeekday = 2
+        return c
+    }()
+
     /// "Today" in every canvas frame: Thursday 10 December 2026, 9:00.
-    static let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 9))!
+    static let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 9))!
+
+    private static func day(_ d: Int, _ m: Int = 12) -> Date {
+        calendar.date(from: DateComponents(year: m == 12 ? 2026 : 2027, month: m, day: d))!
+    }
 
     @discardableResult
-    /// The canvas tasks, or `count` numbered ones ("Task 1" …) for long lists.
+    /// The canvas tasks, or `count` numbered undated ones ("Task 1" …) for
+    /// long lists. The Inbox gets the same three tasks as in M1.
     static func seed(_ context: ModelContext, now: Date, count: Int? = nil) -> [TodoItem] {
+        let done = { (d: Int) in calendar.date(byAdding: .hour, value: 8, to: day(d))! }
         let items = count.map { n in (1...n).map { TodoItem(title: "Task \($0)") } } ?? [
             TodoItem(title: "acme/api#42 Crash on launch", url: URL(string: "https://github.com/acme/api/issues/42")),
             TodoItem(title: "Slack message (acme)", url: URL(string: "https://acme.slack.com/archives/C024BE91L/p1765350000")),
             TodoItem(title: "Call the bank"),
+            TodoItem(title: "Update résumé", status: .done, due: day(7), completedAt: done(7)),
+            TodoItem(title: "Reply to landlord about renewal", due: day(8), url: URL(string: "message:%3C0A1B2C@mail.example.com%3E")),
+            TodoItem(title: "Order new keyboard", status: .done, due: day(9), completedAt: done(9)),
+            TodoItem(title: "ENG-482 Fix webhook retry", status: .inProgress, due: day(10), url: URL(string: "https://linear.app/acme/issue/ENG-482")),
+            TodoItem(title: "Send November invoice", due: day(10)),
+            TodoItem(title: "Review launch checklist", due: day(10), url: URL(string: "https://3.basecamp.com/123/buckets/456/todos/789")),
+            TodoItem(title: "Book dentist", status: .done, due: day(10), completedAt: done(10)),
+            TodoItem(title: "Draft Q1 plan", due: day(11)),
+            TodoItem(title: "Renew car insurance", due: day(12)),
+            TodoItem(title: "Follow up on API thread", due: day(14), url: URL(string: "https://acme.slack.com/archives/C024BE91L/p1765350001")),
+            TodoItem(title: "Prepare demo for sprint review", due: day(16)),
+            TodoItem(title: "Submit expense report", due: day(18)),
+            TodoItem(title: "Plan year-end review", due: day(21)),
+            TodoItem(title: "Back up laptop", due: day(31)),
+            TodoItem(title: "Renew domain name", due: day(4, 1)),
+            TodoItem(title: "File quarterly taxes", due: day(15, 1)),
         ]
         for (i, item) in items.enumerated() {
             item.createdAt = now.addingTimeInterval(Double(i - items.count) * 60)
@@ -35,19 +65,31 @@ enum SampleData {
 enum Snapshots {
     static func run(to dir: URL) {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Each canvas frame: the view, then any changes on top of the seed.
+        let find = { (items: [TodoItem], title: String) in items.first { $0.title == title }! }
         let shots: [(String, seed: Bool, (ListModel, [TodoItem]) -> Void)] = [
-            ("01-inbox", true, { model, _ in model.selection = [] }),
-            ("02-inbox-selected-done", true, { model, items in
-                model.selection = [items[2].id]
-                model.toggleDone()
+            ("01-today", true, { m, _ in m.selection = [] }),
+            ("02-this-week", true, { m, _ in m.show(.thisWeek); m.selection = [] }),
+            ("03-next-week", true, { m, _ in m.show(.nextWeek); m.selection = [] }),
+            ("04-this-month", true, { m, _ in m.show(.thisMonth); m.selection = [] }),
+            ("05-next-month", true, { m, _ in m.show(.nextMonth); m.selection = [] }),
+            ("06-inbox", true, { m, _ in m.show(.inbox); m.selection = [] }),
+            ("07-done", true, { m, _ in m.show(.done); m.selection = [] }),
+            ("08-today-empty", false, { _, _ in }),
+            ("09-card", true, { m, items in m.openTask(find(items, "Review launch checklist").id) }),
+            ("10-inbox-selected-done", true, { m, items in
+                m.show(.inbox)
+                m.selection = [find(items, "Call the bank").id]
+                m.toggleDone()
             }),
-            ("03-inbox-empty", false, { _, _ in }),
         ]
         for (appearance, name) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             for (shot, seed, configure) in shots {
                 let container = try! Store.make(.memory)
                 let model = ListModel(context: container.mainContext)
                 model.now = { SampleData.today }
+                model.calendar = SampleData.calendar
+                model.dayChanged()
                 let items = seed ? SampleData.seed(container.mainContext, now: SampleData.today) : []
                 configure(model, items)
                 render(

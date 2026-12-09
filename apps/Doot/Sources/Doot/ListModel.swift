@@ -2,6 +2,7 @@ import DootCore
 import Foundation
 import Observation
 import SwiftData
+import AppKit
 
 /// The main window's state and every task command. The menu bar, the list's
 /// keys, the toolbar and drive mode all call these same methods.
@@ -13,52 +14,105 @@ final class ListModel {
     let context: ModelContext
     /// The window's undo manager, set by the view.
     @ObservationIgnored var undoManager: UndoManager?
-    /// Injectable clock: snapshots pin "today" to Thursday 10 December 2026.
+    /// Injectable clock and calendar: snapshots and drive pin "today" to
+    /// Thursday 10 December 2026 and the week to Monday.
     @ObservationIgnored var now: () -> Date = { .now }
-    @ObservationIgnored var calendar = Calendar.current
+    @ObservationIgnored var calendar = Calendar.autoupdatingCurrent
 
+    /// The view in the sidebar. The app opens on Today (RESEARCH Part 2, 3).
+    private(set) var view: ViewKind = .today
     var selection: Set<UUID> = []
-    /// The row open for editing, if any. Its draft title lives in `draft`.
+    /// The row last selected in each view, restored on coming back.
+    @ObservationIgnored private var lastSelection: [ViewKind: Set<UUID>] = [:]
+    /// The row open as a card, if any. Its draft title lives in `draft`.
     private(set) var editingID: UUID?
     var draft = ""
     /// A task made by ⌘N that has not been closed yet: discarded if left empty.
     private var editingIsNew = false
+    /// The row (or open card) the date popover hangs from, if it is open.
+    var datePopoverID: UUID?
+    /// The moment the lists are drawn for: which day is "today" for every
+    /// view rule, the presets and ⌘T. Read from `now` at launch and again
+    /// when the day changes, so Done rows leave and "today" moves at midnight.
+    /// Timestamps (created, completed) read `now` itself.
+    private(set) var today = Date.now
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     init(context: ModelContext) {
         self.context = context
+        // Midnight, a clock change, a time zone change. The system posts the
+        // day change on wake too when the day moved while asleep; coming back
+        // to the app is a second chance.
+        for name in [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange,
+                     NSApplication.didBecomeActiveNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.dayChanged() }
+            })
+        }
+    }
+
+    /// Re-reads the clock. Also called after `now` is replaced (snapshots, drive).
+    func dayChanged() {
+        let new = now()
+        guard !calendar.isDate(new, inSameDayAs: today) else { return }
+        today = new
+        ensureSelection(in: rows().map(\.id))
     }
 
     // MARK: Reading
 
-    /// The Inbox in display order: undated, Done only until the end of its day.
+    private func info(_ t: TodoItem) -> TaskInfo {
+        TaskInfo(id: t.id, status: t.status, due: t.due, createdAt: t.createdAt, completedAt: t.completedAt)
+    }
+
+    /// The sections of a view, with their tasks, top to bottom.
+    func sections(_ kind: ViewKind? = nil, from items: [TodoItem]) -> [(section: ListSection, items: [TodoItem])] {
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return ViewRules.sections(kind ?? view, tasks: items.map(info), now: today, calendar: calendar)
+            .map { ($0, $0.ids.compactMap { byID[$0] }) }
+    }
+
+    /// The current view's rows in display order.
     func rows(from items: [TodoItem]) -> [TodoItem] {
-        let now = now()
-        return items
-            .filter { $0.due == nil && ListRules.isVisible(status: $0.status, completedAt: $0.completedAt, now: now, calendar: calendar) }
-            .sorted { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, due: $1.due, createdAt: $1.createdAt) }
+        sections(from: items).flatMap(\.items)
     }
 
-    func rows() -> [TodoItem] {
-        rows(from: (try? context.fetch(FetchDescriptor<TodoItem>(predicate: #Predicate { $0.due == nil }))) ?? [])
+    func allItems() -> [TodoItem] {
+        (try? context.fetch(FetchDescriptor<TodoItem>())) ?? []
     }
 
-    var selectedItems: [TodoItem] {
-        rows().filter { selection.contains($0.id) }
+    func rows() -> [TodoItem] { rows(from: allItems()) }
+
+    func count(_ kind: ViewKind, from items: [TodoItem]) -> Int? {
+        return ViewRules.count(kind, tasks: items.map(info), now: today, calendar: calendar)
     }
 
-    var hasSelection: Bool { !selection.isEmpty }
+    var hasOverdue: Bool {
+        allItems().contains { ViewRules.isOverdue(info($0), now: today, calendar: calendar) }
+    }
 
-    var selectionIsAllDone: Bool {
-        let items = selectedItems
-        return !items.isEmpty && items.allSatisfy { $0.status == .done }
+    // MARK: Views
+
+    /// ⌘1–⌘7, ⌘} and ⌘{, the sidebar. Selection comes back to the row last
+    /// selected in that view if it is still there, else the first row.
+    func show(_ kind: ViewKind) {
+        guard kind != view else { return }
+        closeEditor()
+        datePopoverID = nil
+        lastSelection[view] = selection
+        view = kind
+        selection = ListRules.ensureSelection(lastSelection[kind] ?? [], in: rows().map(\.id))
     }
 
     // MARK: Commands
 
-    /// ⌘N, the toolbar +, and "+ New task": add a row at the bottom and open it.
+    /// ⌘N, the toolbar +, and "+ New task": add a row dated to stay in this
+    /// view (PLAN 3.4) and open it. In Done it adds to the Inbox.
     func newTask() {
         closeEditor()
-        let item = TodoItem(title: "", createdAt: now())
+        datePopoverID = nil
+        if view == .done { show(.inbox) }
+        let item = TodoItem(title: "", due: ViewRules.newTaskDue(view, now: today, calendar: calendar), createdAt: now())
         context.insert(item)
         save()
         selection = [item.id]
@@ -67,7 +121,7 @@ final class ListModel {
         draft = ""
     }
 
-    /// Return or double-click on a row.
+    /// Return or double-click on a row: open it as a card.
     func openTask(_ id: UUID? = nil) {
         guard let id = id ?? rows().first(where: { selection.contains($0.id) })?.id,
               let item = item(id) else { return }
@@ -104,17 +158,61 @@ final class ListModel {
     }
 
     /// Space, ⌘K and the status circle: Done ↔ Todo for the whole selection.
-    /// With a title open it marks the open task and leaves the title open, so
+    /// With a card open it marks the open task and leaves the card open, so
     /// the title commits later as an undo step of its own.
     func toggleDone(_ ids: Set<UUID>? = nil) {
-        let items = rows().filter { (ids ?? selection).contains($0.id) }
+        let items = targets(ids)
+        setStatus(Status.toggledDone(items.map(\.status)), ids)
+    }
+
+    /// P and ⇧⌘K: In progress ↔ Todo.
+    func toggleInProgress(_ ids: Set<UUID>? = nil) {
+        setStatus(Status.toggledInProgress(targets(ids).map(\.status)), ids)
+    }
+
+    /// ⌥⌘K, the right-click menu, the status chip.
+    func setStatus(_ new: Status, _ ids: Set<UUID>? = nil) {
+        let items = targets(ids).filter { $0.status != new }
         guard !items.isEmpty else { return }
-        let new = Status.toggledDone(items.map(\.status))
-        let old = items.map(TodoFields.init)
-        items.forEach { $0.setStatus(new, now: now()) }
-        save()
-        let name = new == .done ? "Mark as Done" : "Mark as Todo"
-        registerUndo(name) { $0.replace(old, name: name) }
+        let name = switch new {
+        case .done: "Mark as Done"
+        case .inProgress: "Mark as In Progress"
+        case .todo: "Mark as Todo"
+        }
+        change(items, name: name) { $0.setStatus(new, now: self.now()) }
+    }
+
+    /// ⌘T, ⇧⌘T, ⇧⌘I, the date popover. Stored as the start of the day.
+    func setDue(_ date: Date?, _ ids: Set<UUID>? = nil) {
+        let day = date.map(calendar.startOfDay)
+        let items = targets(ids).filter { $0.due != day }
+        guard !items.isEmpty else { return }
+        change(items, name: day == nil ? "Clear Date" : "Set Date") { $0.due = day }
+    }
+
+    func dueToday() { setDue(today) }
+    func dueTomorrow() { setDue(ViewRules.interval(.today, now: today, calendar: calendar)!.end) }
+
+    /// ⇧⌘R and the Overdue header's Reschedule: every overdue task to today, one undo step.
+    func rescheduleOverdue() {
+        let items = allItems().filter { ViewRules.isOverdue(info($0), now: today, calendar: calendar) }
+        guard !items.isEmpty else { return }
+        let today = calendar.startOfDay(for: today)
+        change(items, name: "Reschedule Overdue") { $0.due = today }
+    }
+
+    /// ⇧⌘D, D, the date chip, the due text: open the date popover on the
+    /// open card, else on the first selected row.
+    func openDatePopover(_ id: UUID? = nil) {
+        if let id, editingID != id { selection = [id] }
+        datePopoverID = id ?? editingID ?? rows().first { selection.contains($0.id) }?.id
+    }
+
+    /// A preset, a picked day or Return in the popover: set the date and close it.
+    func pickDate(_ date: Date?) {
+        let ids: Set<UUID>? = editingID == nil ? nil : [editingID!]
+        datePopoverID = nil
+        setDue(date, ids)
     }
 
     /// ⌫ on the list, ⌘⌫ anywhere, Edit > Delete. No confirmation; undo instead.
@@ -146,6 +244,28 @@ final class ListModel {
         if kept != selection { selection = kept }
     }
 
+    /// The tasks a command acts on: the open card, else the selection (or `ids`).
+    private func targets(_ ids: Set<UUID>?) -> [TodoItem] {
+        let wanted = ids ?? editingID.map { [$0] } ?? selection
+        return allItems().filter { wanted.contains($0.id) }
+    }
+
+    /// One undoable change to some tasks. A row that leaves the view hands the
+    /// selection to its neighbour (RESEARCH Part 2, 3); an open card whose
+    /// row leaves is closed first.
+    private func change(_ items: [TodoItem], name: String, _ apply: (TodoItem) -> Void) {
+        let order = rows().map(\.id)
+        let old = items.map(TodoFields.init)
+        items.forEach(apply)
+        save()
+        registerUndo(name) { $0.replace(old, name: name) }
+        let visible = Set(rows().map(\.id))
+        if let id = editingID, !visible.contains(id) { closeEditor() }
+        if !selection.isEmpty, selection.isDisjoint(with: visible) {
+            selection = ListRules.selection(afterRemoving: selection, from: order).map { [$0] } ?? []
+        }
+    }
+
     // MARK: Undoable primitives (each registers its own inverse)
 
     private func delete(_ ids: Set<UUID>, name: String) {
@@ -171,7 +291,10 @@ final class ListModel {
         let current = pairs.map { TodoFields($0.1) }
         pairs.forEach { $0.0.apply(to: $0.1) }
         save()
-        selection = Set(pairs.map(\.0.id))
+        // Undo selects what it changed, where it is still in this view.
+        let visible = Set(rows().map(\.id))
+        let changed = Set(pairs.map(\.0.id)).intersection(visible)
+        if !changed.isEmpty { selection = changed }
         registerUndo(name) { $0.replace(current, name: name) }
     }
 

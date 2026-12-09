@@ -60,12 +60,14 @@ public enum DateRules {
 
     /// The due text on a row. Overdue is "2d late" (red, with a flag). Other
     /// dates show only where `headerSaysDate` is false: "Today", "Tomorrow",
-    /// a weekday within the next six days, else "18 Dec".
-    public static func dueText(_ due: Date?, status: Status, headerSaysDate: Bool, now: Date, calendar cal: Calendar) -> (text: String, overdue: Bool)? {
+    /// a weekday within the next six days, else "18 Dec". In the Today view
+    /// (`inToday`) a date of today goes without saying.
+    public static func dueText(_ due: Date?, status: Status, headerSaysDate: Bool, inToday: Bool = false,
+                               now: Date, calendar cal: Calendar) -> (text: String, overdue: Bool)? {
         guard let due else { return nil }
         let d = days(from: due, to: now, calendar: cal)
         if d > 0, status != .done { return ("\(d)d late", true) }
-        if headerSaysDate { return nil }
+        if headerSaysDate || (inToday && d == 0) { return nil }
         return (relative(due, now: now, calendar: cal), false)
     }
 

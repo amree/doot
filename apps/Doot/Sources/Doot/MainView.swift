@@ -7,31 +7,26 @@ struct MainView: View {
     @Query private var items: [TodoItem]
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: Focus?
-    // One view until M2 adds the rest of the sidebar.
-    @State private var sidebar: String? = "Inbox"
 
     enum Focus: Hashable { case list, title(UUID) }
 
-    /// 28 pt rows with no padding above or below (PLAN 8.5).
-    private let rowInsets = EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 8)
-
     private var menuState: MenuState {
-        MenuState(selected: model.selection.count, editing: model.editingID != nil, allDone: model.selectionIsAllDone)
+        MenuState(selected: model.selection.count, editing: model.editingID != nil,
+                  hasOverdue: model.hasOverdue, view: model.view, popover: model.datePopoverID != nil)
     }
 
     var body: some View {
-        let rows = model.rows(from: items)
+        let sections = model.sections(from: items)
+        let rows = sections.flatMap(\.items)
         NavigationSplitView {
-            List(selection: $sidebar) {
-                Label("Inbox", systemImage: "tray")
-                    .badge(rows.filter { $0.status != .done }.count)
-                    .tag("Inbox")
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+            Sidebar(model: model, items: items)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 220)
         } detail: {
-            taskList(rows)
-                .navigationTitle("Inbox")
-                .navigationSubtitle("No date yet")
+            TaskList(model: model, sections: sections, focus: $focus)
+                .navigationTitle(model.view.title)
+                .navigationSubtitle(ViewRules.subtitle(
+                    model.view, doneCount: items.filter { $0.status == .done }.count,
+                    now: model.today, calendar: model.calendar))
                 .toolbar {
                     ToolbarItem {
                         Button("New Task", systemImage: "plus") { model.newTask() }
@@ -47,114 +42,291 @@ struct MainView: View {
         }
         .onChange(of: undoManager) { model.undoManager = $1 }
         .onChange(of: rows.map(\.id), initial: true) { model.ensureSelection(in: $1) }
-        // Closing the editor hands focus back to the list, on the same row.
+        // Closing the card hands focus back to the list, on the same row.
         .onChange(of: model.editingID) { if $1 == nil { focus = .list } }
+        // A view change puts focus in the list (RESEARCH Part 2, 2).
+        .onChange(of: model.view) { focus = .list }
+        // The popover closing gives focus back to the card's title or the list.
+        .onChange(of: model.datePopoverID) { old, new in
+            if old != nil, new == nil { focus = model.editingID.map(Focus.title) ?? .list }
+        }
         // Clicking away from the title keeps what was typed. Only for the row
         // that lost focus: ⌘N moves focus to a new row that must stay open.
+        // The date popover takes focus from an open card without closing it.
+        // A status or date change can move the open card to another section;
+        // its field is rebuilt and takes focus again, so wait a moment and
+        // close only if focus did not come back.
         .onChange(of: focus) { old, new in
-            if case .title(let id) = old, new != old, model.editingID == id { model.closeEditor() }
+            guard case .title(let id) = old, new != old else { return }
+            Task {
+                if new == nil { try? await Task.sleep(for: .milliseconds(150)) }
+                if focus != .title(id), model.editingID == id, model.datePopoverID == nil { model.closeEditor() }
+            }
         }
         // Closing the window keeps an open title too (quitting: AppDelegate).
         .onDisappear { model.closeEditor() }
     }
+}
 
-    private func taskList(_ rows: [TodoItem]) -> some View {
-        // The open row is drawn plain, not highlighted, so its title field
-        // reads as a field; it stays selected in the model underneath.
-        let selection = Binding(get: { model.editingID == nil ? model.selection : [] }, set: { model.selection = $0 })
-        return ScrollViewReader { proxy in
+/// Inbox, the five time views and Done: three groups separated by space,
+/// with counts (PLAN 9.1). Done has no count.
+struct Sidebar: View {
+    let model: ListModel
+    let items: [TodoItem]
+
+    var body: some View {
+        let selection = Binding<ViewKind?>(get: { model.view }, set: { if let v = $0 { model.show(v) } })
         List(selection: selection) {
-            ForEach(rows) { item in
-                TaskRow(item: item, model: model, focus: $focus).tag(item.id)
-            }
-            .listRowSeparator(.hidden)
-            .listRowInsets(rowInsets)
-            if !rows.isEmpty {
-                // No tag: not selectable, so arrows skip it.
-                Button { model.newTask() } label: {
-                    // Not tertiary: tertiary is under 4.5:1 (review M1).
-                    Label("New task", systemImage: "plus").foregroundStyle(Color.metadata)
+            Section { row(.inbox) }
+            Section { ForEach([ViewKind.today, .thisWeek, .nextWeek, .thisMonth, .nextMonth], id: \.self, content: row) }
+            Section { row(.done) }
+        }
+    }
+
+    private func row(_ kind: ViewKind) -> some View {
+        let count = model.count(kind, from: items)
+        return Label(kind.title, systemImage: kind.symbol)
+            .badge(count ?? 0)
+            .tag(kind)
+            .accessibilityLabel(count.map { "\(kind.title), \($0) tasks" } ?? kind.title)
+    }
+}
+
+extension ViewKind {
+    var symbol: String {
+        switch self {
+        case .inbox: "tray"
+        case .today: "sun.max"
+        case .done: "checkmark.circle"
+        default: "calendar"
+        }
+    }
+}
+
+struct TaskList: View {
+    @Bindable var model: ListModel
+    let sections: [(section: ListSection, items: [TodoItem])]
+    var focus: FocusState<MainView.Focus?>.Binding
+
+    /// 28 pt rows with no padding above or below (PLAN 8.5).
+    private let rowInsets = EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 8)
+
+    var body: some View {
+        let rows = sections.flatMap(\.items)
+        // The open card is drawn without the selection highlight, so it reads
+        // as a card; it stays selected in the model underneath.
+        let selection = Binding(get: { model.editingID == nil ? model.selection : [] }, set: { model.selection = $0 })
+        let dimmed = model.editingID != nil
+        ScrollViewReader { proxy in
+            List(selection: selection) {
+                ForEach(sections, id: \.section.kind) { section, items in
+                    if section.kind != .plain {
+                        // No tag: not selectable, so arrows skip it.
+                        SectionHeader(kind: section.kind, items: items, model: model)
+                            .opacity(dimmed ? 0.4 : 1)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(rowInsets)
+                    }
+                    ForEach(items) { item in
+                        TaskRow(item: item, section: section.kind, model: model, focus: focus)
+                            .opacity(dimmed && model.editingID != item.id ? 0.4 : 1)
+                            .tag(item.id)
+                    }
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(rowInsets)
                 }
-                .buttonStyle(.plain)
-                .frame(height: 28)
-                .listRowSeparator(.hidden)
-                .listRowInsets(rowInsets)
-            }
-        }
-        .environment(\.defaultMinListRowHeight, 28)
-        .focused($focus, equals: .list)
-        .contextMenu(forSelectionType: UUID.self) { ids in
-            Button(model.rows().filter { ids.contains($0.id) }.allSatisfy { $0.status == .done } ? "Mark as Todo" : "Mark as Done") {
-                model.toggleDone(ids)
-            }
-            Divider()
-            Button("Delete") {
-                model.selection = ids
-                model.deleteSelection()
-            }
-        } primaryAction: { ids in
-            // Return and double-click open the row.
-            if ids.count == 1 { model.openTask(ids.first) }
-        }
-        // Bare keys: list only, never while a title is being edited, never
-        // with a modifier other than Shift (RESEARCH Part 2, 3).
-        .onKeyPress(keys: [.space, "j", "k"]) { press in
-            guard model.editingID == nil, press.modifiers.subtracting(.shift).isEmpty else { return .ignored }
-            switch press.key {
-            case .space: model.toggleDone()
-            case "j": model.moveSelection(by: 1)
-            default: model.moveSelection(by: -1)
-            }
-            return .handled
-        }
-        // ⌫ reaches the list as deleteBackward, not as a key press.
-        .onDeleteCommand { model.deleteSelection() }
-        .overlay {
-            // The List stays in the hierarchy so focus has somewhere to rest.
-            if rows.isEmpty {
-                ContentUnavailableView {
-                    Label("Inbox is empty", systemImage: "tray")
-                } description: {
-                    Text("Tasks without a date land here.")
-                } actions: {
-                    Button("New Task") { model.newTask() }
-                        .buttonStyle(.borderedProminent)
+                if !rows.isEmpty, model.view != .done {
+                    Button { model.newTask() } label: {
+                        // Not tertiary: tertiary is under 4.5:1 (review M1).
+                        Label("New task", systemImage: "plus").foregroundStyle(Color.metadata)
+                    }
+                    .buttonStyle(.plain)
+                    .frame(height: 28)
+                    .opacity(dimmed ? 0.4 : 1)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(rowInsets)
                 }
             }
+            .environment(\.defaultMinListRowHeight, 28)
+            .focused(focus, equals: .list)
+            .contextMenu(forSelectionType: UUID.self) { ids in
+                let statuses = Set(model.allItems().filter { ids.contains($0.id) }.map(\.status))
+                // Todo, In progress, Done with a check on the current one (PLAN 8.2).
+                ForEach(Status.allCases, id: \.self) { status in
+                    Toggle(isOn: Binding(get: { statuses == [status] }, set: { _ in model.setStatus(status, ids) })) {
+                        Label(status.title, systemImage: status.symbol)
+                    }
+                }
+                Divider()
+                Button("Set Date…") { model.openDatePopover(ids.count == 1 ? ids.first : nil) }
+                Divider()
+                Button("Delete") {
+                    model.selection = ids
+                    model.deleteSelection()
+                }
+            } primaryAction: { ids in
+                // Return and double-click open the row as a card.
+                if ids.count == 1 { model.openTask(ids.first) }
+            }
+            // Bare keys: list only, never while a card or the popover is open,
+            // never with a modifier other than Shift (RESEARCH Part 2, 3).
+            .onKeyPress(keys: [.space, "j", "k", "p", "t", "d"]) { press in
+                guard model.editingID == nil, model.datePopoverID == nil,
+                      press.modifiers.subtracting(.shift).isEmpty else { return .ignored }
+                switch press.key {
+                case .space: model.toggleDone()
+                case "j": model.moveSelection(by: 1)
+                case "k": model.moveSelection(by: -1)
+                case "p": model.toggleInProgress()
+                case "t": model.dueToday()
+                default: model.openDatePopover()
+                }
+                return .handled
+            }
+            // ⌫ reaches the list as deleteBackward, not as a key press.
+            .onDeleteCommand { model.deleteSelection() }
+            .overlay {
+                // The List stays in the hierarchy so focus has somewhere to rest.
+                if rows.isEmpty { EmptyState(model: model) }
+            }
+            // List is lazy: a row off screen is never built, so the new row's
+            // field would never take focus. Scroll to the open row, and to a
+            // single selected row so J and K keep it in view (RESEARCH Part 2, 7).
+            .onChange(of: model.editingID) { if let id = $1 { proxy.scrollTo(id) } }
+            .onChange(of: model.selection) { if $1.count == 1, let id = $1.first { proxy.scrollTo(id) } }
         }
-        // List is lazy: a row off screen is never built, so the new row's
-        // field would never take focus. Scroll to the open row, and to a
-        // single selected row so J and K keep it in view (RESEARCH Part 2, 7).
-        .onChange(of: model.editingID) { if let id = $1 { proxy.scrollTo(id) } }
-        .onChange(of: model.selection) { if $1.count == 1, let id = $1.first { proxy.scrollTo(id) } }
+    }
+}
+
+/// "In progress", "Overdue" with Reschedule, "Today", or a day: a 17 pt day
+/// number and the weekday. Then a hairline to the right edge (PLAN 9.1).
+struct SectionHeader: View {
+    let kind: ListSection.Kind
+    let items: [TodoItem]
+    let model: ListModel
+
+    var body: some View {
+        let now = model.today, cal = model.calendar
+        let late = items.contains { $0.status != .done && $0.due.map { $0 < cal.startOfDay(for: now) } ?? false }
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            switch kind {
+            case .day(let day):
+                let header = DateRules.dayHeader(day, now: now, calendar: cal)
+                Text(header.number).font(.title2.bold())
+                    .foregroundStyle(late ? AnyShapeStyle(Color.overdue) : AnyShapeStyle(.primary))
+                Text(header.weekday).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(late ? Color.overdue : Color.metadata)
+            default:
+                Text(title).font(.headline)
+                    .foregroundStyle(kind == .overdue ? AnyShapeStyle(Color.overdue) : AnyShapeStyle(.primary))
+            }
+            Rectangle().fill(.separator).frame(height: 1).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 4 }
+            if kind == .overdue, model.view == .today, late {
+                Button("Reschedule") { model.rescheduleOverdue() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .help("Move every overdue task to today (⇧⌘R)")
+            }
+        }
+        .padding(.top, kind == .plain ? 0 : 14)
+        .padding(.bottom, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var title: String {
+        switch kind {
+        case .inProgress: "In progress"
+        case .overdue: "Overdue"
+        default: "Today"
         }
     }
 }
 
 struct TaskRow: View {
     let item: TodoItem
+    let section: ListSection.Kind
     @Bindable var model: ListModel
     var focus: FocusState<MainView.Focus?>.Binding
     @State private var titleSelection: TextSelection?
 
+    private var isOpen: Bool { model.editingID == item.id }
+
     var body: some View {
+        Group {
+            if isOpen { card } else { row }
+        }
+        .modifier(RowAccessibility(item: item, model: model, isOpen: isOpen, due: dueText?.text))
+    }
+
+    private var dueText: (text: String, overdue: Bool)? {
+        guard model.view != .done else { return nil }
+        let headerSaysDate = switch section {
+        case .day, .today: true
+        default: false
+        }
+        return DateRules.dueText(item.due, status: item.status, headerSaysDate: headerSaysDate,
+                                 inToday: model.view == .today, now: model.today, calendar: model.calendar)
+    }
+
+    private var glyph: some View {
+        Button { model.toggleDone([item.id]) } label: {
+            StatusGlyph(status: item.status)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -2)
+        .help(item.status == .done ? "Mark as todo (Space)" : "Mark as done (Space)")
+        .accessibilityHidden(true)
+    }
+
+    /// A closed row: glyph, title, then the host and due text on the right.
+    private var row: some View {
         let done = item.status == .done
         // A selected row draws its text in the hierarchical `.primary` style,
-        // which turns white on the accent fill (PLAN 9.1). The row's
-        // backgroundProminence was checked and is not `.increased` there.
+        // which turns white on the accent fill (PLAN 9.1).
         let selected = model.selection.contains(item.id) && model.editingID == nil
-        HStack(spacing: 8) {
-            Button { model.toggleDone([item.id]) } label: {
-                StatusGlyph(status: item.status)
-                    .frame(width: 20, height: 20)
-                    .contentShape(Rectangle())
+        let grey = selected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.metadata)
+        return HStack(spacing: 8) {
+            glyph
+            // A Done title is grey metadata, not tertiary (under 4.5:1); the
+            // strikethrough says Done.
+            Text(item.title)
+                .strikethrough(done)
+                .foregroundStyle(done && !selected ? AnyShapeStyle(Color.metadata) : AnyShapeStyle(.primary))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            if let url = item.url, let host = ListRules.hostLabel(url) {
+                Link(destination: url) {
+                    Label(host, systemImage: "link").labelStyle(.titleAndIcon).imageScale(.small)
+                }
+                .font(.subheadline)
+                .foregroundStyle(grey)
+                .help("Open link")
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, -2)
-            .help(done ? "Mark as todo (Space)" : "Mark as done (Space)")
-            .accessibilityHidden(true)
+            if let due = dueText {
+                Button { model.openDatePopover(item.id) } label: {
+                    Label(due.text, systemImage: due.overdue ? "flag" : "calendar")
+                        .labelStyle(.titleAndIcon).imageScale(.small)
+                }
+                .buttonStyle(.plain)
+                .font(.subheadline)
+                .foregroundStyle(due.overdue && !selected ? AnyShapeStyle(Color.overdue) : grey)
+                .help("Set date (⇧⌘D)")
+            }
+        }
+        .frame(height: 28)
+        // The popover hangs from the right end of the row (canvas, Date popover).
+        .overlay(alignment: .trailing) { popoverAnchor }
+    }
 
-            if model.editingID == item.id {
+    /// The open card (PLAN 8.2, canvas "Task open as a card"): the title field,
+    /// then chips for status, date and link, and the ⌘↩ hint.
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                glyph
                 TextField("New task", text: $model.draft, selection: $titleSelection)
                     .textFieldStyle(.plain)
                     .focused(focus, equals: .title(item.id))
@@ -168,52 +340,147 @@ struct TaskRow: View {
                         await Task.yield()
                         titleSelection = TextSelection(insertionPoint: model.draft.endIndex)
                     }
-            } else {
-                // On the accent fill text is white (PLAN 9.1). Elsewhere a Done
-                // title is grey metadata, not tertiary (under 4.5:1); the
-                // strikethrough says Done.
-                Text(item.title)
-                    .strikethrough(done)
-                    .foregroundStyle(done && !selected ? AnyShapeStyle(Color.metadata) : AnyShapeStyle(.primary))
-                    .lineLimit(1)
             }
-            Spacer(minLength: 8)
-            if let url = item.url, let host = ListRules.hostLabel(url) {
-                Link(destination: url) {
-                    Label(host, systemImage: "link")
-                        .labelStyle(.titleAndIcon)
-                        .imageScale(.small)
+            .frame(height: 22)
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(Status.allCases, id: \.self) { status in
+                        Button(status.title, systemImage: status.symbol) { model.setStatus(status, [item.id]) }
+                    }
+                } label: {
+                    Chip(text: item.status.title, symbol: item.status.symbol)
                 }
-                .font(.subheadline)
-                .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.metadata))
-                .help("Open link")
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Status (⌘K, ⇧⌘K, ⌥⌘K)")
+                Button { model.openDatePopover(item.id) } label: {
+                    Chip(text: item.due.map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "No date",
+                         symbol: "calendar")
+                }
+                .buttonStyle(.plain)
+                .help("Set date (⇧⌘D)")
+                .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
+                if let url = item.url, let label = ListRules.linkChipLabel(url) {
+                    Link(destination: url) { Chip(text: label, symbol: "link") }
+                        .buttonStyle(.plain)
+                        .help("Open link")
+                }
+                Spacer()
+                Text("⌘↩")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.metadata)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.separator))
+                    .help("Close (⌘↩ or Esc)")
             }
+            .padding(.leading, 28)
         }
-        .frame(height: 28)
-        .modifier(RowAccessibility(item: item, model: model, isOpen: model.editingID == item.id))
+        .padding(.vertical, 8)
+        .background {
+            // 12 pt wider than the list on each side, radius 10 (canvas).
+            // The shadow is kept small: the list clips each row, and a
+            // larger one showed as a grey band cut off at the row's top.
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.card)
+                .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+                .padding(.horizontal, -12)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+    }
+
+    private var popoverBinding: Binding<Bool> {
+        Binding(get: { model.datePopoverID == item.id }, set: { if !$0, model.datePopoverID == item.id { model.datePopoverID = nil } })
+    }
+
+    private var popoverAnchor: some View {
+        Color.clear.frame(width: 40, height: 28)
+            .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
     }
 }
 
-/// A closed row is one VoiceOver element ("Call the bank, to do, has link")
-/// with its actions. An open row is left alone so its title field is reachable.
+/// A chip on the open card: fill, 12 pt medium text (PLAN 9.1).
+struct Chip: View {
+    let text: String
+    let symbol: String
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .labelStyle(.titleAndIcon)
+            .imageScale(.small)
+            .font(.caption.weight(.medium))
+            .lineLimit(1)
+            .padding(.horizontal, 9)
+            .frame(height: 22)
+            .background(Capsule().fill(.quaternary))
+            .contentShape(Capsule())
+    }
+}
+
+/// The empty state for each view (PLAN 9.2, frame 8; M6 polishes it).
+struct EmptyState: View {
+    let model: ListModel
+
+    var body: some View {
+        let (title, symbol, line): (String, String, String) = switch model.view {
+        case .inbox: ("Inbox is empty", "tray", "Tasks without a date land here.")
+        case .today: ("Nothing due today", "sun.max", "Press ⌘N to add a task for today.")
+        case .done: ("Nothing done yet", "checkmark.circle", "Completed tasks are listed here.")
+        default: ("Nothing due \(model.view.title.lowercased())", "calendar", "Press ⌘N to add a task here.")
+        }
+        ContentUnavailableView {
+            Label(title, systemImage: symbol)
+        } description: {
+            Text(line)
+        } actions: {
+            if model.view != .done {
+                Button("New Task") { model.newTask() }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
+/// A closed row is one VoiceOver element ("Call the bank, to do, due today,
+/// has link") with its actions. An open card is left alone so its title
+/// field is reachable.
 private struct RowAccessibility: ViewModifier {
     let item: TodoItem
     let model: ListModel
     let isOpen: Bool
+    let due: String?
 
     func body(content: Content) -> some View {
         if isOpen {
             content
         } else {
             let done = item.status == .done
+            let status = done ? "done" : item.status == .inProgress ? "in progress" : "to do"
+            let dueLabel = due.map { ", \($0.hasSuffix("d late") ? $0.replacingOccurrences(of: "d late", with: " days late") : "due \($0.lowercased())")" } ?? ""
             content
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(item.title), \(done ? "done" : item.status == .inProgress ? "in progress" : "to do")\(item.url == nil ? "" : ", has link")")
+                .accessibilityLabel("\(item.title), \(status)\(dueLabel)\(item.url == nil ? "" : ", has link")")
                 .accessibilityAction(named: done ? "Mark as todo" : "Mark as done") { model.toggleDone([item.id]) }
+                .accessibilityAction(named: "Mark in progress") { model.toggleInProgress([item.id]) }
+                .accessibilityAction(named: "Set date") { model.openDatePopover(item.id) }
                 .accessibilityAction(named: "Delete") {
                     model.selection = [item.id]
                     model.deleteSelection()
                 }
+        }
+    }
+}
+
+extension Status {
+    /// The SF Symbol for menus and chips.
+    var symbol: String {
+        switch self {
+        case .todo: "circle"
+        case .inProgress: "circle.lefthalf.filled"
+        case .done: "checkmark.circle.fill"
         }
     }
 }
@@ -244,5 +511,23 @@ extension Color {
         let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         return dark ? NSColor(srgbRed: 0xAE / 255, green: 0xAE / 255, blue: 0xB2 / 255, alpha: 1)
             : NSColor(srgbRed: 0x5C / 255, green: 0x5C / 255, blue: 0x61 / 255, alpha: 1)
+    })
+
+    /// The open card: white on the white list in light (lifted by its
+    /// shadow), a raised grey in dark where a shadow does not show.
+    static let card = Color(nsColor: NSColor(name: "card") { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x2C / 255, green: 0x2C / 255, blue: 0x2E / 255, alpha: 1) : .white
+    })
+
+    /// Overdue red, paired with a flag and "late", never alone. PLAN 9.1's
+    /// #D92D20 light and #FF6B61 dark: systemRed is about 3.6:1 on white, under
+    /// the 4.5:1 text minimum. With Increase Contrast, systemRed's own
+    /// high-contrast variant.
+    static let overdue = Color(nsColor: NSColor(name: "overdue") { appearance in
+        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return .systemRed }
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return dark ? NSColor(srgbRed: 0xFF / 255, green: 0x6B / 255, blue: 0x61 / 255, alpha: 1)
+            : NSColor(srgbRed: 0xD9 / 255, green: 0x2D / 255, blue: 0x20 / 255, alpha: 1)
     })
 }

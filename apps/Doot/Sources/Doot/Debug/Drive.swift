@@ -10,6 +10,13 @@ import DootCore
 enum Drive {
     static func start(script path: String, model: ListModel) {
         setvbuf(stdout, nil, _IOLBF, 0)
+        // Pin the clock to the canvas's Thursday 10 December 2026 (it still
+        // ticks, so creation order holds) and the calendar to Monday weeks,
+        // so scripts do not depend on the day or the machine's settings.
+        let start = Date()
+        model.calendar = SampleData.calendar
+        model.now = { SampleData.today.addingTimeInterval(Date().timeIntervalSince(start)) }
+        model.dayChanged()
         let steps: [DriveStep]
         do {
             steps = try DriveStep.parse(String(contentsOfFile: path, encoding: .utf8))
@@ -52,6 +59,16 @@ enum Drive {
         NSApp.windows.first { $0.isVisible && $0.canBecomeMain }
     }
 
+    /// Keys go where a person's would: the key window, which is the
+    /// popover's own window while it is open.
+    private static func target(_ window: NSWindow) -> NSWindow {
+        NSApp.keyWindow ?? window
+    }
+
+    private static func popoverWindow() -> NSWindow? {
+        NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
+    }
+
     private static func run(_ step: DriveStep, _ window: NSWindow, _ model: ListModel) async {
         switch step {
         case .seed(let count):
@@ -64,13 +81,19 @@ enum Drive {
                 exit(1)
             }
             print("  ok")
+        case .now(let y, let m, let d):
+            let day = SampleData.calendar.date(from: DateComponents(year: y, month: m, day: d, hour: 9))!
+            let set = Date()
+            model.now = { day.addingTimeInterval(Date().timeIntervalSince(set)) }
+            // Only the notification tells the model; nothing else re-reads the clock.
+            NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil)
         case .key(let press):
-            send(press, to: window)
+            send(press, to: target(window))
         case .type(let text):
             for c in text {
                 let s = String(c)
                 let upper = s != s.lowercased()
-                send(.init(modifiers: upper ? [.shift] : [], key: s.lowercased()), to: window, characters: s)
+                send(.init(modifiers: upper ? [.shift] : [], key: s.lowercased()), to: target(window), characters: s)
                 try? await Task.sleep(for: .seconds(0.02))
             }
         case .wait(let seconds):
@@ -78,7 +101,15 @@ enum Drive {
         case .shot(let path):
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            p.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            // A popover is a window of its own, so with one open take the
+            // screen area of the main window instead (it must be in front).
+            if let popover = popoverWindow() {
+                let r = window.frame.union(popover.frame)
+                let h = NSScreen.screens[0].frame.height
+                p.arguments = ["-x", "-R", "\(Int(r.minX)),\(Int(h - r.maxY)),\(Int(r.width)),\(Int(r.height))", path]
+            } else {
+                p.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            }
             try? p.run()
             p.waitUntilExit()
             print("  screenshot: \(path) (exit \(p.terminationStatus))")
@@ -114,6 +145,22 @@ enum Drive {
         if ["up", "down", "left", "right"].contains(press.key) { flags.formUnion([.function, .numericPad]) }
         let chars = characters ?? plain
         for type in [NSEvent.EventType.keyDown, .keyUp] {
+            // Command shortcuts with Shift or Option only match their menu
+            // items when the characters come from the keyboard layout, as in
+            // a real event: built from the key code through CGEvent (it is
+            // only queued in this app, never posted to the system).
+            if !flags.isDisjoint(with: [.shift, .option]), flags.contains(.command), code != 0 || press.key == "a",
+               let cg = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: type == .keyDown) {
+                var cgFlags: CGEventFlags = [.maskCommand]
+                if flags.contains(.shift) { cgFlags.insert(.maskShift) }
+                if flags.contains(.option) { cgFlags.insert(.maskAlternate) }
+                if flags.contains(.control) { cgFlags.insert(.maskControl) }
+                cg.flags = cgFlags
+                if let event = NSEvent(cgEvent: cg), NSApp.keyWindow === window {
+                    NSApp.postEvent(event, atStart: false)
+                    continue
+                }
+            }
             guard let event = NSEvent.keyEvent(
                 with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, characters: chars,
@@ -137,19 +184,47 @@ enum Drive {
     // MARK: Output
 
     private static func dump(_ title: String, _ window: NSWindow, _ model: ListModel) {
-        let responder = window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        let first = window.firstResponder
+        var responder = first.map { String(describing: type(of: $0)) } ?? "none"
+        if let field = (first as? NSTextView)?.delegate as? NSView {
+            responder += " in \(field.window.map { String(describing: type(of: $0)) } ?? "no window")"
+        }
+        if let picker = (NSApp.keyWindow?.firstResponder ?? first) as? NSDatePicker { responder += " date=\(isoDay(picker.dateValue))" }
         let undo = window.undoManager.map { $0.canUndo ? "\"\($0.undoMenuItemTitle)\"" : "none" } ?? "no manager"
         let redo = window.undoManager.map { $0.canRedo ? "\"\($0.redoMenuItemTitle)\"" : "none" } ?? "no manager"
         print("[\(title)]")
         print("  active=\(NSApp.isActive) key=\(window.isKeyWindow) responder=\(responder) undo=\(undo) redo=\(redo)")
-        let rows = model.rows()
-        if rows.isEmpty { print("  (empty)") }
-        for item in rows {
-            let mark = model.selection.contains(item.id) ? ">" : " "
-            let box = item.status == .done ? "[x]" : item.status == .inProgress ? "[~]" : "[ ]"
-            let title = model.editingID == item.id ? "\(item.title.isEmpty ? "" : item.title) ✎ \"\(model.draft)\"" : item.title
-            print("  \(mark) \(box) \(title)")
+        let all = model.allItems()
+        let counts = ViewKind.allCases.compactMap { model.count($0, from: all) }.map(String.init).joined(separator: " ")
+        print("  view=\(model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
+        let sections = model.sections(from: all)
+        if sections.isEmpty { print("  (empty)") }
+        for (section, items) in sections {
+            if section.kind != .plain { print("  -- \(header(section.kind, model))") }
+            for item in items {
+                let mark = model.selection.contains(item.id) ? ">" : " "
+                let box = item.status == .done ? "[x]" : item.status == .inProgress ? "[~]" : "[ ]"
+                let title = model.editingID == item.id ? "\(item.title.isEmpty ? "" : item.title) ✎ \"\(model.draft)\"" : item.title
+                print("  \(mark) \(box) \(title)\(item.due.map { "  (due \(isoDay($0)))" } ?? "")")
+            }
         }
+    }
+
+    /// A section header as the list draws it: "Overdue", "10 Today · Thursday".
+    private static func header(_ kind: ListSection.Kind, _ model: ListModel) -> String {
+        switch kind {
+        case .plain: ""
+        case .inProgress: "In progress"
+        case .overdue: "Overdue"
+        case .today: "Today"
+        case .day(let d):
+            { let h = DateRules.dayHeader(d, now: model.now(), calendar: model.calendar); return "\(h.number) \(h.weekday)" }()
+        }
+    }
+
+    private static func isoDay(_ date: Date) -> String {
+        let c = SampleData.calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
     }
 
     private static func printMenu(_ menu: NSMenu?, path: String) {
@@ -167,6 +242,7 @@ enum Drive {
     /// nil when the expectation holds, else what was found.
     private static func check(_ e: DriveStep.Expectation, _ window: NSWindow, _ model: ListModel) -> String? {
         let rows = model.rows()
+        let all = model.allItems()
         func found(_ value: Any?) -> String { "found \(value.map { "\"\($0)\"" } ?? "none")" }
         switch e {
         case .count(let n):
@@ -186,10 +262,30 @@ enum Drive {
         case .undo(let title):
             let undo = window.undoManager.flatMap { $0.canUndo ? $0.undoMenuItemTitle : nil }
             return undo == title ? nil : "undo \(title ?? "none"), " + found(undo)
+        case .view(let title):
+            return model.view.title == title ? nil : "view \(title), " + found(model.view.title)
+        case .due(let title, let day):
+            guard let match = all.first(where: { $0.title == title }) else { return "due \"\(title)\", no such task" }
+            let actual = match.due.map(isoDay)
+            return actual == day ? nil : "due \"\(title)\" \(day ?? "none"), " + found(actual)
+        case .sections(let text):
+            let actual = model.sections(from: all).map { header($0.section.kind, model) }.joined(separator: " | ")
+            return actual == text ? nil : "sections \"\(text)\", " + found(actual)
+        case .counts(let n):
+            let actual = ViewKind.allCases.compactMap { model.count($0, from: all) }
+            return actual == n ? nil : "counts \(n), found \(actual)"
+        case .popover(let open):
+            return (model.datePopoverID != nil) == open && (popoverWindow() != nil) == open
+                ? nil : "popover \(open ? "open" : "closed"), model \(model.datePopoverID != nil), window \(popoverWindow() != nil)"
         case .focus(let what):
-            let responder = window.isVisible ? window.firstResponder : nil
+            let key = target(window)
+            let responder = key.isVisible ? key.firstResponder : nil
             let name = responder.map { String(describing: type(of: $0)) } ?? "nothing (no window)"
-            let actual = responder is NSText ? "text" : name.contains("List") ? "list" : name
+            // The popover's field may use the main window's field editor; its
+            // delegate is the field, which knows its window.
+            let fieldWindow = ((responder as? NSTextView)?.delegate as? NSView)?.window
+            let inPopover = key !== window || (fieldWindow != nil && fieldWindow === popoverWindow())
+            let actual = responder is NSText ? (inPopover ? "popover" : "text") : name.contains("List") ? "list" : name
             return actual == what ? nil : "focus \(what), found \(actual)"
         }
     }
@@ -198,6 +294,7 @@ enum Drive {
         switch step {
         case .seed(let n): n.map { "seed \($0)" } ?? "seed"
         case .appearance(let a): "appearance \(a)"
+        case .now(let y, let m, let d): "now \(y)-\(m)-\(d)"
         case .expect(let e): "expect \(e)"
         case .key(let p): "key " + (p.modifiers.map(\.rawValue).sorted() + [p.key]).joined(separator: "+")
         case .type(let t): "type \"\(t)\""

@@ -42,6 +42,9 @@ import Testing
         #expect(text(16, 12, .todo, false)! == ("Wed", false))
         #expect(text(18, 12, .todo, false)! == ("Fri 18 Dec", false))
         #expect(text(4, 1, .todo, false)?.text == "Mon, 4 Jan 2027")  // the locale adds the comma with a year
+        // Today's In progress section: today goes without saying, other dates show.
+        #expect(DateRules.dueText(cal.at(2026, 12, 10), status: .inProgress, headerSaysDate: false, inToday: true, now: now, calendar: cal) == nil)
+        #expect(DateRules.dueText(cal.at(2026, 12, 11), status: .inProgress, headerSaysDate: false, inToday: true, now: now, calendar: cal)! == ("Tomorrow", false))
         #expect(DateRules.dueText(nil, status: .todo, headerSaysDate: false, now: now, calendar: cal) == nil)
     }
 
