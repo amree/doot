@@ -1,0 +1,66 @@
+# Xcode project spec: release and archiving only. Daily development stays on
+# SwiftPM via the Makefile; this exists because App Store Connect rejects
+# hand-rolled bundles.
+#
+# Regenerate with `make xcodeproj`. The project itself is git-ignored; this
+# file is the source of truth.
+name: Doot
+options:
+  bundleIdPrefix: dev.amree
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+  groupSortPosition: none
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: X39HY3TPLT
+    SWIFT_VERSION: "6.0"
+    ENABLE_HARDENED_RUNTIME: YES
+
+packages:
+  DootCore:
+    path: packages/DootCore
+  # Pinned; keep in step with apps/Doot/Package.swift.
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    exactVersion: 3.1.0
+
+targets:
+  Doot:
+    type: application
+    platform: macOS
+    sources:
+      - path: apps/Doot/Sources/Doot
+        excludes:
+          - "Resources/Info.plist"
+          - "Resources/*.entitlements"
+    dependencies:
+      - package: DootCore
+        product: DootCore
+      - package: KeyboardShortcuts
+        product: KeyboardShortcuts
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.amree.doot.mac
+        PRODUCT_NAME: Doot
+        INFOPLIST_FILE: apps/Doot/Sources/Doot/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: apps/Doot/Sources/Doot/Resources/Doot-MAS.entitlements
+        CODE_SIGN_STYLE: Automatic
+        # Keep in step with defaultIsolation in apps/Doot/Package.swift.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        ASSETCATALOG_COMPILER_APPICON_NAME: Doot
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+
+schemes:
+  Doot:
+    build:
+      targets:
+        Doot: all
+    run:
+      config: Debug
+    archive:
+      config: Release
