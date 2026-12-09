@@ -1,0 +1,32 @@
+{
+  "fill" : {
+    "solid" : "srgb:0.94510,0.94510,0.97647,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "bead-right.svg",
+          "name" : "bead-right"
+        },
+        {
+          "image-name" : "bead-left.svg",
+          "name" : "bead-left"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}
