@@ -923,6 +923,136 @@ Two smaller questions ride along, each defaulting to no change: steal 2 (`⇧Ret
 
 ---
 
+## Part 6: Dated vs undated tasks
+
+Written 2026-12-10, after the user tried the M4 build and said: "tasks with due date and no due date ... right now they are appearing everywhere." It asks where a task should show, and recommends one change to PLAN 3.4. PLAN.md is not changed; the decision is open question 19. Evidence is marked as in the header: **Mobbin** screens I looked at (iOS and web only), **Docs** fetched today, and **Unconfirmed** where I could not find a primary source today.
+
+### 1. Root cause in Doot today
+
+Read from `ViewRules.sections` in `packages/DootCore/Sources/DootCore/Views.swift` (the app's `ListModel.sections` adds nothing on top) and checked against `make snapshots` (seed data, today is Thu 10 Dec, weeks start on Monday). Where the seed's tasks show:
+
+| Task | State | Sidebar views that show it |
+|---|---|---|
+| Send November invoice | due today | Today, This Week, This Month (3) |
+| ENG-482 Fix webhook retry | In progress, due today | Today, This Week, This Month (3) |
+| Reply to landlord | overdue, due Tue 8 | Today (Overdue), This Week, This Month (3) |
+| Book dentist | done today, due today | Today, This Week, This Month, Done (4) |
+| Draft Q1 plan | due Fri 11 | This Week, This Month (2) |
+| Follow up on API thread | due Mon 14 | Next Week, This Month (2) |
+| Back up laptop | due Thu 31 | This Month (1) |
+| Renew domain name | due 4 Jan | Next Month (1) |
+| Call the bank | no date | Inbox (1) |
+| anything due after January | | none (0) |
+
+The sidebar badges add up to 3 + 4 + 6 + 3 + 11 + 2 = 29 for 16 open tasks. The five time views alone show 26 badges for 13 dated tasks: each dated task is counted twice on average.
+
+Four rules cause it, in order of weight:
+
+1. **The ranges are nested** (question 7). Today is inside This Week, and both weeks are mostly inside This Month. Every task due this week shows two or three times. This is most of the noise.
+2. **Overdue is repeated.** An overdue task is in Today's Overdue section and again, in red, on its own day in This Week and This Month.
+3. **In progress is added to Today "as well as" its normal place** (question 6). The In progress section has no date filter. A task due next Friday that you start shows in Today and in its week and month. An undated task that you start shows in Inbox and in Today. This is the only way an undated task reaches a time view, so it is the "no due date" half of the complaint. The seed's one In progress task is due today, so the snapshots do not show this case; it comes from the code.
+4. **Done stays in place in every view** (question 8). A task finished today stays, dimmed, in each view that showed it, and is also in Done.
+
+Two things are not causes. Inbox is strict: it only ever holds undated tasks. And inside one view a task shows once (`aTaskAppearsOnceInToday` tests it).
+
+The opposite fault sits beside these: a task due after next month is in no view at all. Search is the only way back to it.
+
+### 2. What other apps do
+
+| App | Undated tasks | Today | Future dated tasks | Same task in two system views? |
+|---|---|---|---|---|
+| **Things 3** | Inbox until filed, then Anytime or Someday | Start date today, deadline today, and what you starred | One **Upcoming** list, starting tomorrow | Barely: Today's items also show in Anytime with a star. Anytime, Upcoming and Someday are "mutually exclusive" |
+| **Todoist** | In their project or the Inbox; "only tasks with a date appear in Today and Upcoming" | Overdue section with Reschedule, then today | One **Upcoming** list by day, up to two years ahead | Yes: Upcoming starts with today, and every dated task is also in its project |
+| **TickTick** | Inbox or a list | Overdue (with Postpone), then Today | Smart lists: Tomorrow, Next 7 Days | Yes, the smart lists are filters. **Unconfirmed** whether Next 7 Days includes overdue |
+| **Apple Reminders** | In their list only | "Due today" plus "all overdue reminders" | One **Scheduled** list, "grouped by date" | Yes: Today is a slice of Scheduled, and All shows everything |
+| **Linear** | Everything; dates are optional | No such view | None. My Issues is grouped by focus and status, "started issues showing first" | No: one list |
+| **Akiflow, Sunsama** | Inbox (Akiflow), backlog (Sunsama) | The planned day | Akiflow has Upcoming | **Unconfirmed**: only reviews found |
+
+Evidence:
+
+- **Things 3.** **Mobbin:** the list of lists is [Inbox, Today, Upcoming, Anytime, Someday, Logbook](https://mobbin.com/screens/f71276dd-48af-4fb8-b622-a177154050ff?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), with a count on Today only. [Today](https://mobbin.com/screens/feadd020-045b-477e-b54f-d4c405995a58?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) is one flat list; a deadline is a small flag at the right ("4d left", "today"). A to-do carries [a When date and a separate Deadline](https://mobbin.com/screens/ff5ef47a-ab1f-4138-812c-f0169388180c?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp). In a project, future to-dos sit under [one "Upcoming" header with the day as a chip on the row](https://mobbin.com/screens/f16197bf-3c84-4272-8f80-fa8c7c03a2aa?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) ("Fri"), not under a header per day. **Docs:** "At the top of Upcoming, you'll see the next seven days listed separately, starting with tomorrow"; "Once their start date arrives, the inactive to-dos from Upcoming transform into actionable items in Today"; a to-do leaves the Inbox when it gets a list or a date. **Unconfirmed:** how Upcoming groups beyond the seven days (as I remember the Mac app: the rest of the month, then one section per month, then per year; no doc found today).
+- **Todoist.** **Mobbin:** the sidebar is [Inbox, Today, Upcoming](https://mobbin.com/screens/858c686b-66b3-4283-8f26-4a6f82b45b7b?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), and Today opens with an Overdue section and a Reschedule action, the layout Doot already has. [Upcoming](https://mobbin.com/screens/5ca3c265-833c-43ad-9de8-7d8dfed6e7fd?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) is one scrolling list with a header per day, the first being today. **Docs:** "A task added without a date won't show up in either view."
+- **TickTick.** **Mobbin (iOS):** [Today](https://mobbin.com/screens/f5a31490-a933-426d-98d2-00db05c9f458?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) has an Overdue card with Postpone, then a Today card; each row has its date at the right. No Mobbin screen of the smart-list sidebar or Next 7 Days came back, and the help centre page I reached did not cover them.
+- **Apple Reminders.** Not on Mobbin (the search returned other apps). **Docs:** the quotes in the table.
+- **Linear.** **Mobbin:** issues are [grouped by status, In Progress first](https://mobbin.com/screens/ef923b0e-9a40-4fdd-80f2-f3aafb4f36ce?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), and a due date is [one more value at the right of the row](https://mobbin.com/screens/d4e0a8da-a387-49c7-8940-b64521bd3809?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp). **Docs:** My Issues, quoted in the table.
+- **Akiflow, Sunsama.** Not on Mobbin, web or iOS. Akiflow's own migration guide calls the Inbox the list of unscheduled tasks; a review lists Inbox, Today, Upcoming, Someday, All Tasks. Sunsama describes a daily list drawn from a backlog.
+- **Two more from Mobbin.** Basecamp's "Assigned to me" [splits dated from undated with a tab](https://mobbin.com/screens/fe8c92bf-f0ef-46a5-a006-3f4b92a7be23?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) ("My assignments with dates") and heads the group "Due later this week". folk's task page is [one list in three groups](https://mobbin.com/screens/d04818db-6f67-4b1d-801e-2a035637ae3e?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp): Today, Upcoming, Done.
+
+Answers to the four questions:
+
+1. **One place, or filters?** Mostly filters: Todoist, TickTick and Reminders all show a dated task in more than one place. But the second place is its project or an "All" list. None of them puts a task in several *time* views of the same kind. Things comes closest to one place per task.
+2. **Undated tasks** never appear in a date view, in any of these apps. They live in one bucket (Inbox, a list, Anytime).
+3. **Future tasks** go in one list: Upcoming (Things, Todoist, Akiflow) or Scheduled (Reminders), grouped by day and then by coarser ranges. No app found gives "this week", "next week", "this month" and "next month" each its own sidebar row. Only TickTick has two future rows (Tomorrow, Next 7 Days).
+4. **Overdue** goes to the top of Today, with a reschedule action (Todoist, TickTick, Reminders). **In progress** is a status, not a place: Linear sorts started work first inside the one list. No app found shows started work twice.
+
+So the common shape is **Inbox, Today, one future list**. Doot has the first two right. Its five overlapping range rows are the outlier.
+
+### 3. Options
+
+Under any option an open task belongs to one of five ranges, taken in order: This Week (tomorrow to the end of the week), Next Week, This Month (after next week), Next Month (what next week has not taken), Later. A shows the first four as sidebar rows; B shows all five as section headers in one list.
+
+What the disjoint ranges are on four days (weeks start Monday):
+
+| Today | This Week | Next Week | This Month | Next Month |
+|---|---|---|---|---|
+| Thu 10 Dec | 11–13 Dec | 14–20 Dec | 21–31 Dec | 1–31 Jan |
+| Sun 13 Dec | **empty** | 14–20 Dec | 21–31 Dec | 1–31 Jan |
+| Thu 24 Dec | 25–27 Dec | 28 Dec – 3 Jan | **empty** | 4–31 Jan |
+| Thu 31 Dec | 1–3 Jan | 4–10 Jan | **empty** | 11–31 Jan |
+
+As sidebar rows (A) this reads badly. "This Week" is empty one day in seven and never holds a task due today. "This Month" is empty for the last one to two weeks of every month. "Next Month" does not start on the 1st. On 31 Dec "This Week" holds only January dates. As section headers (B) an empty range is simply not drawn.
+
+| | A. Disjoint ranges | B. Inbox, Today, Upcoming, Done | C. Keep the overlap |
+|---|---|---|---|
+| **Sidebar** | Same 7 rows; four of them change meaning | 4 rows | Same 7 rows |
+| **Where a dated task shows** | One time view | One view | One to three views |
+| **Counts** | Add up for dated tasks. Rows often show nothing | Inbox + Today + Upcoming = open tasks. No count per range | Add up to about twice the tasks |
+| **`⌘1`–`⌘7`** | Unchanged | `⌘1`–`⌘4`; `⌘5`–`⌘7` freed. The menu is built from `ViewKind.allCases`, so it follows | Unchanged |
+| **In progress** | Still doubled unless also changed | Lives in Today only (section 4) | Doubled |
+| **Overdue** | Today only: the week and month views start tomorrow | Today only | Today, week and month |
+| **Later** (after next month) | Still in no view, or an eighth row | The last section of Upcoming | In no view |
+| **"+ New task" date** | This Month has no valid date when its range is empty | Upcoming: tomorrow | As now |
+| **Undo to another view** (`view(showing:)`) | Can still be nil | Always finds the task | Can be nil |
+| **Search** (Part 4) | Unchanged | Still global. The reason "a task due after next month is in none of them" goes away. "Where it lives" on a result row becomes exact. Question 18's other behaviour (Return shows the task in its view) is always possible. `⌘1`–`⌘7` in the key table become `⌘1`–`⌘4` | Unchanged |
+| **`Views.swift`** (183 lines) | About 25 lines: clamp `interval`, `newTaskDue`, `subtitle` | About 50 lines touched, slightly shorter after: `ViewKind` loses four cases, the four range cases in `sections` become one `upcoming` case with a range section kind, `newTaskDue` and `subtitle` shrink | None |
+| **App** | None | `MainView.swift` sidebar list and icons, one new section header, due text on Upcoming rows (about 30 lines); `Snapshots.swift` four shots become one | None |
+| **Tests** (`ViewRulesTests`, 20 tests) | About 11 rewritten: the seven range tests, overlap, counts, new-task date, subtitles | About 10: the same range tests re-pointed at the sections of Upcoming, plus overlap, counts, `view(showing:)`, new-task date, subtitles, wrap | None |
+| **Drive scripts** | 6 with `expect counts`, plus `views.drive` and `new-task-views.drive` | 11 of the 26 check scripts name a week or month view or `⌘3`–`⌘7`, and 6 scripts have six-number `expect counts` lines; `screenshots.drive` (18 lines) | None |
+| **Mockups** | Four frames change content | Four frames replaced by one | None |
+| **Size** | About half a day | About a day | Nothing |
+
+- **A** fixes cause 1 only, with the smallest diff, and makes the labels untrue. It leaves Later and In progress as they are.
+- **B** fixes all four causes and Later with one rule. It costs the per-range badges, the direct keys to a range, and the most script churn.
+- **C** costs nothing and keeps the complaint.
+
+### 4. Recommendation: B, with one home per task
+
+Sidebar: **Inbox, Today, Upcoming, Done**. Every open task is in exactly one of the first three:
+
+1. In progress: **Today**, in the In progress section, whatever its date. The row shows its date at the right ("Wed 16", or "No date").
+2. Otherwise no date: **Inbox**.
+3. Otherwise due today or earlier: **Today** (Overdue, then Today), as now.
+4. Otherwise: **Upcoming**.
+
+**Upcoming** is one list from tomorrow on, in five sections: **This Week, Next Week, This Month, Next Month, Later**. A section with no tasks is not drawn. Each header carries its range in grey ("14 – 20 Dec", "January"). Each row carries its due text at the right ("Fri", "Mon 14", "Mon 4 Jan"), the same text search results use. There are no day headers inside a section: one level of header, as Things does for the upcoming part of a project.
+
+The rest follows:
+
+- **The user's goal is kept.** "What's this week, next week, this month, next month" is one scroll, in that order, instead of four clicks.
+- **Counts** on Inbox, Today and Upcoming add up to the number of open tasks. On the mockup data: 2 + 6 + 9 = 17.
+- **Keys:** `⌘1` Inbox, `⌘2` Today, `⌘3` Upcoming, `⌘4` Done. `⌘}` and `⌘{` still cycle.
+- **Done** is unchanged: dimmed in place until the day ends, in its one home, and logged in Done.
+- **"+ New task"** in Upcoming is due tomorrow.
+- **Not added:** collapsing sections, a jump key per section, a count per section, a setting to bring the old rows back.
+
+Rule 1 changes question 6's default: today an In progress task is "also" in its dated place. If the user would rather starting an undated task did not move it out of the Inbox, rule 1 can be limited to dated tasks; it is one condition either way.
+
+Mockups: frames "Proposal (Q19): Upcoming, one list" and "Proposal (Q19): Today, one home per task" on the canvas, in the row titled "Proposal: one home per task".
+
+### 5. Decision for the user
+
+Open question 19 in PLAN.md: **replace the five range views with one Upcoming list, and give every task one home?** Recommended: yes, as section 4. If the answer is no, the fallback that still removes most of the noise is to keep the seven rows and change only rules 2 and 3 of section 1 (overdue in Today only, In progress in Today only): about ten lines, no sidebar change.
+
 ## Sources
 
 Mobbin screens are linked inline. Other sources:
@@ -959,3 +1089,8 @@ Mobbin screens are linked inline. Other sources:
 - Part 4, SwiftUI interface in the macOS 27.2 SDK (Xcode 27.2): `searchFocused` (macOS 15), `searchToolbarBehavior` (macOS 26; `.minimize` unavailable on macOS), `ContentUnavailableView.search(text:)` (macOS 14)
 - Part 5, Linear docs: creating issues https://linear.app/docs/creating-issues, the editor https://linear.app/docs/editor, assigning issues https://linear.app/docs/assigning-issues, display options https://linear.app/docs/display-options
 - Part 5, Linear changelog: new issue creation UI https://linear.app/changelog/2021-03-10-new-issue-creation-ui, issue drafts https://linear.app/changelog/2023-05-11-issue-drafts, editor improvements https://linear.app/changelog/2024-04-24-editor-improvements
+- Part 6, Things: the lists https://culturedcode.com/things/support/articles/4001304/, scheduling and deadlines https://culturedcode.com/things/support/articles/2803579/
+- Part 6, Todoist: Today view https://www.todoist.com/help/articles/plan-your-day-with-the-todoist-today-view-UVUXaiSs, Upcoming view https://www.todoist.com/help/todoist/get-started/plan-your-week-with-the-upcoming-view-OKOg1mR8
+- Part 6, Apple Reminders, view reminder lists on Mac: https://support.apple.com/guide/reminders/remnd854fc47/mac
+- Part 6, Linear, My Issues: https://linear.app/docs/my-issues
+- Part 6, Akiflow and Sunsama (secondary): https://product.akiflow.com/help/articles/5586271-switching-from-sunsama-to-akiflow, https://fastcompany.com/91178437/akiflow-best-task-todo-app-google-tasks-alternative, https://sunsama.com/compare

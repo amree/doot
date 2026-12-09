@@ -842,6 +842,7 @@ Each has a default that the plan already assumes. Nothing is blocked on these.
 16. **Scope adds from the research** (command palette, one day later or earlier, Copy Link, drag and drop). Decided: all skipped for v1; listed under "Later" in section 4.
 17. **App icon.** Decided: concept 1, the two glass beads. Master at `design/icon.svg`; build notes in section 11.
 18. **What Return does on a search result.** Default: it opens the card in place, as in every list. The brief for the search research asked for the other behaviour: Return leaves the search and shows the task in its view (a task in no view opens in place). M6 builds the default unless told otherwise; RESEARCH Part 4, section 6, has the reasons.
+19. **Dated and undated tasks: one home per task.** Open. Until it is answered the plan stays as written: section 3.4 and questions 6, 7 and 8 stand, and nothing should be built from this. The user found the overlapping views noisy in the M4 build: the same task shows in up to four sidebar views. Recommended: replace This Week, Next Week, This Month and Next Month with one **Upcoming** view, sectioned This Week / Next Week / This Month / Next Month / Later, so the sidebar is Inbox, Today, Upcoming, Done (Cmd-1 to Cmd-4) and every open task is in exactly one of the first three. An In progress task lives in Today only and shows its date. A yes replaces the answers to questions 6 and 7; question 8 is unchanged. Research, options and cost are in RESEARCH.md, Part 6; two proposal frames are on the canvas.
 
 ## 15. Sources
 
