@@ -1,0 +1,35 @@
+# M3 screenshots, light and dark: Settings (canvas "Settings"), then the
+# capture panel over Finder (canvas "Capture, empty" and the title line of
+# "Capture, filled"). Run with SCRIPT=scripts/capture-screenshots.drive.
+# Ends on the default settings.
+settings reset
+appearance light
+key cmd+,
+wait 0.6
+shot window .build/drive/light-settings.png
+appearance dark
+wait 0.4
+shot window .build/drive/dark-settings.png
+key cmd+w
+key cmd+w
+activate com.apple.finder
+expect active no
+hotkey
+expect focus panel
+appearance light
+wait 0.5
+shot panel .build/drive/light-capture-empty.png
+type ENG-123 Fix login redirect
+wait 0.3
+shot panel .build/drive/light-capture-filled.png
+appearance dark
+key esc
+hotkey
+wait 0.5
+shot panel .build/drive/dark-capture-empty.png
+type ENG-123 Fix login redirect
+wait 0.3
+shot panel .build/drive/dark-capture-filled.png
+key esc
+expect panel closed
+expect active no

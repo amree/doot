@@ -1,0 +1,47 @@
+# M3: Settings by keyboard. ⌘, opens "Doot Settings"; Tab reaches the
+# shortcut recorder (it takes no focus on open, so opening Settings never
+# starts a recording); the two switches are reached through their Doot menu
+# items, since switches are not in the default Tab loop (RESEARCH Part 2, 4).
+# Starts and ends on the defaults: these are the debug build's real defaults.
+settings reset
+expect shortcut "⌥Space"
+expect setting fetch on
+expect setting login off
+key cmd+,
+wait 0.5
+expect window "Doot Settings"
+# Record a new capture shortcut: Tab, then press it.
+key tab
+expect focus recorder
+key ctrl+opt+k
+expect shortcut "⌃⌥K"
+# Esc while recording cancels and keeps the shortcut.
+key shift+tab
+key tab
+expect focus recorder
+key esc
+expect shortcut "⌃⌥K"
+# ⌫ while recording clears it: no hotkey at all.
+key tab
+expect focus recorder
+key delete
+expect shortcut none
+# The recorder keeps recording after ⌫ (a ⌘W now would be recorded, and
+# refused as the Close item's shortcut); Esc stops it.
+key esc
+expect shortcut none
+# The switches, from the Doot menu (Doot > Fetch Link Titles, Launch at Login).
+menuitem Fetch Link Titles
+expect setting fetch off
+menuitem Fetch Link Titles
+expect setting fetch on
+menuitem Launch at Login
+expect setting login on
+menuitem Launch at Login
+expect setting login off
+# ⌘W closes Settings and the main window has the keys again.
+key cmd+w
+expect window "Today"
+expect focus list
+settings reset
+expect shortcut "⌥Space"

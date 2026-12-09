@@ -4,17 +4,15 @@ import KeyboardShortcuts
 import SwiftData
 import SwiftUI
 
-extension KeyboardShortcuts.Name {
-    /// The global capture hotkey. Its default and the panel arrive in M3.
-    static let capture = Self("capture")
-}
-
 extension ListModel {
     /// The main window's model. One window, so the menu commands use it directly.
     static let main = ListModel(context: Store.container.mainContext)
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Built once at launch, so the hotkey shows it at once (RESEARCH Part 1, 3).
+    private var capture: CaptureController!
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         // No "New Tab" items, so ⌘T stays free for Due Today (M2).
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -28,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if event.modifierFlags.contains(.command) { MenuState.refreshMainMenu() }
             return event
         }
+        capture = CaptureController(model: .main)
+        KeyboardShortcuts.onKeyDown(for: .capture) { [capture] in capture?.toggle() }
         #if DEBUG
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshots"), i + 1 < args.count {
@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(0)
         }
         if let i = args.firstIndex(of: "--drive"), i + 1 < args.count {
-            Drive.start(script: args[i + 1], model: .main)
+            Drive.start(script: args[i + 1], model: .main, capture: capture)
         }
         #endif
     }
@@ -43,6 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Quitting with a title open keeps what was typed and drops a blank new task.
     func applicationWillTerminate(_ notification: Notification) {
         ListModel.main.closeEditor()
+        #if DEBUG
+        Drive.terminating()
+        #endif
     }
 
     // Closing the window must not quit: the capture hotkey has to keep working.
@@ -62,7 +65,13 @@ struct DootApp: App {
         }
         .defaultSize(width: 900, height: 600)
         .modelContainer(Store.container)
-        .commands { TaskCommands(model: model) }
+        .commands {
+            TaskCommands(model: model)
+            SettingsCommands()
+        }
+        Settings {
+            SettingsView()
+        }
     }
 }
 

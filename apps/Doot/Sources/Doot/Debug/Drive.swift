@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import DootCore
+import KeyboardShortcuts
 
 /// `make drive`: runs a script of key presses inside the app and prints the
 /// state after each step. Debug builds only. The keys are NSEvents sent to
@@ -8,7 +9,41 @@ import DootCore
 /// the list's key handlers, the text field. No Accessibility permission is
 /// involved, because nothing leaves the process. Script format: `DriveStep`.
 enum Drive {
-    static func start(script path: String, model: ListModel) {
+    private static var capture: CaptureController!
+    private static var frontmostAtStart: URL?
+    /// Steps left to run. Quitting with any left is a failure: before this,
+    /// a ⌘Q that got through ended the run with exit 0 and the rest unchecked.
+    private static var remaining: Int?
+
+    /// From `applicationWillTerminate`. The relaunch scripts end on ⌘Q.
+    static func terminating() {
+        guard let remaining, remaining > 0 else { return }
+        print("  EXPECT FAILED: Doot quit with \(remaining) steps left")
+        exit(1)
+    }
+    private static var broughtOtherAppForward = false
+
+    private static func finish(_ code: Int32) -> Never {
+        if broughtOtherAppForward, let url = frontmostAtStart { open([url.path]) }
+        exit(code)
+    }
+
+    /// `open`: LaunchServices activates an app even when Doot is in the
+    /// background, where NSRunningApplication.activate() is refused.
+    private static func open(_ arguments: [String]) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        p.arguments = arguments
+        try? p.run()
+        p.waitUntilExit()
+    }
+
+    static func start(script path: String, model: ListModel, capture: CaptureController) {
+        self.capture = capture
+        // Scripts that bring another app forward put this one back at the end,
+        // so the next script starts the same way (Doot activates at launch
+        // only when the app that launched it is frontmost).
+        frontmostAtStart = NSWorkspace.shared.frontmostApplication?.bundleURL
         setvbuf(stdout, nil, _IOLBF, 0)
         // Pin the clock to the canvas's Thursday 10 December 2026 (it still
         // ticks, so creation order holds) and the calendar to Monday weeks,
@@ -43,6 +78,7 @@ enum Drive {
             dump("0 start", first, model)
             var window = first
             for (n, step) in steps.enumerated() {
+                remaining = steps.count - n - 1
                 await run(step, window, model)
                 // Yield so each step is its own event, as a person's key presses are.
                 try? await Task.sleep(for: .seconds(0.3))
@@ -51,12 +87,13 @@ enum Drive {
                 dump("\(n + 1) \(describe(step))", window, model)
             }
             print("drive: done")
-            exit(0)
+            finish(0)
         }
     }
 
+    /// The main window, not Settings (which can become main too).
     private static func mainWindow() -> NSWindow? {
-        NSApp.windows.first { $0.isVisible && $0.canBecomeMain }
+        NSApp.windows.first { $0.isVisible && $0.canBecomeMain && $0.identifier?.rawValue.hasPrefix("main") == true }
     }
 
     /// Keys go where a person's would: the key window, which is the
@@ -78,7 +115,7 @@ enum Drive {
         case .expect(let expectation):
             if let failure = check(expectation, window, model) {
                 print("  EXPECT FAILED: \(failure)")
-                exit(1)
+                finish(1)
             }
             print("  ok")
         case .now(let y, let m, let d):
@@ -113,12 +150,57 @@ enum Drive {
             try? p.run()
             p.waitUntilExit()
             print("  screenshot: \(path) (exit \(p.terminationStatus))")
+        case .shotPanel(let path):
+            // The screen around the panel, so whatever is behind it shows.
+            let r = capture.panel.frame.insetBy(dx: -120, dy: -90)
+            let h = NSScreen.screens[0].frame.height
+            screencapture(["-x", "-R", "\(Int(r.minX)),\(Int(h - r.maxY)),\(Int(r.width)),\(Int(r.height))", path])
+        case .shotWindow(let path):
+            screencapture(["-x", "-o", "-l", String((NSApp.keyWindow ?? window).windowNumber), path])
+        case .hotkey:
+            // The same call the KeyboardShortcuts handler makes. A real press
+            // cannot be simulated: CGEvent.postToPid to Doot's own pid was
+            // never delivered without Accessibility (DECISIONS, M3).
+            capture.toggle()
+        case .activate(let bundleID):
+            broughtOtherAppForward = true
+            open(["-b", bundleID])
+            try? await Task.sleep(for: .seconds(0.7))
+        case .menuItem(let title):
+            MenuState.refreshMainMenu()
+            NSApp.mainMenu?.update()
+            guard let (menu, index) = findMenuItem(title, in: NSApp.mainMenu) else {
+                print("  EXPECT FAILED: no menu item \"\(title)\"")
+                finish(1)
+            }
+            menu.performActionForItem(at: index)
+        case .settingsReset:
+            KeyboardShortcuts.reset(.capture)
+            UserDefaults.standard.removeObject(forKey: Prefs.fetchLinkTitles)
+            LoginItem.shared.set(false)
         case .menu:
             // What a person sees on opening each menu.
             MenuState.refreshMainMenu()
             NSApp.mainMenu?.update()
             for item in NSApp.mainMenu?.items ?? [] { printMenu(item.submenu, path: item.title) }
         }
+    }
+
+    private static func screencapture(_ arguments: [String]) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = arguments
+        try? p.run()
+        p.waitUntilExit()
+        print("  screenshot: \(arguments.last!) (exit \(p.terminationStatus))")
+    }
+
+    private static func findMenuItem(_ title: String, in menu: NSMenu?) -> (NSMenu, Int)? {
+        for (i, item) in (menu?.items ?? []).enumerated() {
+            if item.title == title, !item.hasSubmenu { return (menu!, i) }
+            if let found = findMenuItem(title, in: item.submenu) { return found }
+        }
+        return nil
     }
 
     // MARK: Keys
@@ -184,7 +266,7 @@ enum Drive {
     // MARK: Output
 
     private static func dump(_ title: String, _ window: NSWindow, _ model: ListModel) {
-        let first = window.firstResponder
+        let first = (NSApp.keyWindow ?? window).firstResponder
         var responder = first.map { String(describing: type(of: $0)) } ?? "none"
         if let field = (first as? NSTextView)?.delegate as? NSView {
             responder += " in \(field.window.map { String(describing: type(of: $0)) } ?? "no window")"
@@ -193,9 +275,11 @@ enum Drive {
         let undo = window.undoManager.map { $0.canUndo ? "\"\($0.undoMenuItemTitle)\"" : "none" } ?? "no manager"
         let redo = window.undoManager.map { $0.canRedo ? "\"\($0.redoMenuItemTitle)\"" : "none" } ?? "no manager"
         print("[\(title)]")
-        print("  active=\(NSApp.isActive) key=\(window.isKeyWindow) responder=\(responder) undo=\(undo) redo=\(redo)")
+        print("  active=\(NSApp.isActive) frontmost=\(frontmostIsDoot ? "Doot" : NSWorkspace.shared.frontmostApplication?.localizedName ?? "none") key=\(window.isKeyWindow) responder=\(responder) undo=\(undo) redo=\(redo)")
         let all = model.allItems()
         let counts = ViewKind.allCases.compactMap { model.count($0, from: all) }.map(String.init).joined(separator: " ")
+        let shortcut = KeyboardShortcuts.getShortcut(for: .capture).map { "\($0)" } ?? "none"
+        print("  panel=\(capture.isOpen ? "open \"\(capture.text)\"" : "closed") keyWindow=\(NSApp.keyWindow.map { "\"\($0.title)\" \(type(of: $0))" } ?? "none") shortcut=\(shortcut) fetch=\(fetchLinkTitles) login=\(LoginItem.shared.isOn)")
         print("  view=\(model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
         let sections = model.sections(from: all)
         if sections.isEmpty { print("  (empty)") }
@@ -239,6 +323,14 @@ enum Drive {
         }
     }
 
+    private static var frontmostIsDoot: Bool {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+    }
+
+    private static var fetchLinkTitles: Bool {
+        UserDefaults.standard.object(forKey: Prefs.fetchLinkTitles) as? Bool ?? true
+    }
+
     /// nil when the expectation holds, else what was found.
     private static func check(_ e: DriveStep.Expectation, _ window: NSWindow, _ model: ListModel) -> String? {
         let rows = model.rows()
@@ -277,6 +369,24 @@ enum Drive {
         case .popover(let open):
             return (model.datePopoverID != nil) == open && (popoverWindow() != nil) == open
                 ? nil : "popover \(open ? "open" : "closed"), model \(model.datePopoverID != nil), window \(popoverWindow() != nil)"
+        case .panel(let open):
+            return capture.isOpen == open ? nil : "panel \(open ? "open" : "closed"), found \(capture.isOpen ? "open" : "closed")"
+        case .capture(let text):
+            let actual = capture.isOpen ? capture.text : nil
+            return actual == text ? nil : "capture \(text ?? "none"), " + found(actual)
+        case .active(let active):
+            // The frontmost app as the system sees it (it owns the menu bar).
+            // NSApp.isActive turns true whenever a Doot window is key, the
+            // non-activating panel included, so it cannot tell.
+            return frontmostIsDoot == active ? nil : "active \(active), frontmost is \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "none")"
+        case .shortcut(let text):
+            let actual = KeyboardShortcuts.getShortcut(for: .capture).map { "\($0)" }
+            return actual == text ? nil : "shortcut \(text ?? "none"), " + found(actual)
+        case .setting(let name, let on):
+            let actual = name == "fetch" ? fetchLinkTitles : LoginItem.shared.isOn
+            return actual == on ? nil : "setting \(name) \(on ? "on" : "off"), found \(actual ? "on" : "off")"
+        case .window(let title):
+            return NSApp.keyWindow?.title == title ? nil : "window \(title), " + found(NSApp.keyWindow?.title)
         case .focus(let what):
             let key = target(window)
             let responder = key.isVisible ? key.firstResponder : nil
@@ -287,7 +397,10 @@ enum Drive {
             let inPopover = key !== window || (fieldWindow != nil && fieldWindow === popoverWindow())
             // Two lists: the sidebar is the one at the window's left edge.
             let inSidebar = (responder as? NSView).map { $0.convert($0.bounds, to: nil).minX < 40 && $0.bounds.width < 400 } ?? false
-            let actual = responder is NSText ? (inPopover ? "popover" : "text")
+            let delegate = (responder as? NSTextView)?.delegate
+            let actual = fieldWindow is CapturePanel || responder is NSTextView && key is CapturePanel ? "panel"
+                : delegate.map { String(describing: type(of: $0)).contains("Recorder") } == true ? "recorder"
+                : responder is NSText ? (inPopover ? "popover" : "text")
                 : name.contains("List") ? (inSidebar ? "sidebar" : "list") : name
             return actual == what ? nil : "focus \(what), found \(actual)"
         }
@@ -304,6 +417,12 @@ enum Drive {
         case .wait(let s): "wait \(s)"
         case .shot(let p): "shot \(p)"
         case .menu: "menu"
+        case .shotPanel(let p): "shot panel \(p)"
+        case .shotWindow(let p): "shot window \(p)"
+        case .hotkey: "hotkey"
+        case .activate(let b): "activate \(b)"
+        case .menuItem(let t): "menuitem \(t)"
+        case .settingsReset: "settings reset"
         }
     }
 }

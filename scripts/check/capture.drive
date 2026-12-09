@@ -1,0 +1,57 @@
+# M3: the capture panel's keys. `hotkey` makes the call the global hotkey
+# makes (a real press cannot be sent without Accessibility; DECISIONS, M3).
+seed
+expect view "Today"
+expect selected "ENG-482 Fix webhook retry"
+expect undo none
+# The hotkey opens the panel with the field focused.
+hotkey
+expect panel open
+expect focus panel
+expect capture ""
+# Return saves and closes. Runs of spaces collapse, the ends are trimmed.
+type   Buy   milk 
+key return
+expect panel closed
+# ⇧Return saves and keeps the panel open and empty, for another task.
+hotkey
+type Call mum
+key shift+return
+expect panel open
+expect capture ""
+type Book flights
+key shift+return
+expect capture ""
+# Esc discards what was typed.
+type Throw this away
+key esc
+expect panel closed
+# The hotkey again closes and discards too; the next open starts empty.
+hotkey
+type Also thrown away
+hotkey
+expect panel closed
+hotkey
+expect capture ""
+# A blank Return saves nothing and closes; a blank ⇧Return stays open.
+key space
+key space
+key shift+return
+expect panel open
+key return
+expect panel closed
+# The main window was left alone: same view, same selection, no undo step
+# (a capture is not undoable from the main window; delete it instead).
+expect view "Today"
+expect selected "ENG-482 Fix webhook retry"
+expect undo none
+# Captures are undated, so they land in the Inbox.
+expect counts 6 4 6 3 11 2
+key cmd+1
+expect todo "Buy milk"
+expect todo "Call mum"
+expect todo "Book flights"
+expect missing "Throw this away"
+expect missing "Also thrown away"
+expect missing ""
+expect due "Buy milk" none

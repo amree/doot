@@ -1,0 +1,41 @@
+# M3: no main-window command fires while the panel is key (RESEARCH Part 2,
+# capture panel). The text keys still reach the field.
+seed
+expect view "Today"
+expect counts 3 4 6 3 11 2
+hotkey
+type Draft
+key cmd+n
+key cmd+1
+key cmd+3
+key cmd+k
+key shift+cmd+k
+key cmd+t
+key shift+cmd+d
+key cmd+delete
+key cmd+}
+key cmd+,
+key cmd+w
+key cmd+q
+# Nothing happened to the main window, and the panel is open with its text.
+expect panel open
+expect focus panel
+expect capture "Draft"
+expect view "Today"
+expect counts 3 4 6 3 11 2
+expect inprogress "ENG-482 Fix webhook retry"
+expect undo none
+# ⌘A selects the field's text, so typing replaces it.
+key cmd+a
+type Replaced
+expect capture "Replaced"
+# ⌘Z and ⇧⌘Z undo and redo typing in the field.
+key cmd+z
+expect capture "Draft"
+key shift+cmd+z
+expect capture "Replaced"
+key return
+expect panel closed
+key cmd+1
+expect todo "Replaced"
+expect missing "Draft"

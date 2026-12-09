@@ -143,6 +143,15 @@ final class ListModel {
         draft = ""
     }
 
+    /// The capture panel's save: an undated task, so it lands in the Inbox
+    /// (PLAN 3.4). No undo step and no selection change: the capture happens
+    /// in another app, and the main window stays as it was (RESEARCH Part 2,
+    /// 3 and 7). Delete the task to take it back.
+    func capture(_ title: String) {
+        context.insert(TodoItem(title: title, createdAt: now()))
+        save()
+    }
+
     /// Return or double-click on a row: open it as a card.
     func openTask(_ id: UUID? = nil) {
         guard let id = id ?? rows().first(where: { selection.contains($0.id) })?.id,

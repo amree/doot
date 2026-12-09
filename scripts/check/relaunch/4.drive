@@ -1,0 +1,15 @@
+# M3, part 1: a captured task, Fetch Link Titles off and a new capture
+# shortcut, then quit.
+settings reset
+hotkey
+type Captured before quitting
+key return
+menuitem Fetch Link Titles
+expect setting fetch off
+key cmd+,
+wait 0.5
+key tab
+expect focus recorder
+key ctrl+opt+k
+expect shortcut "⌃⌥K"
+key cmd+q

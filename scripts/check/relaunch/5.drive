@@ -1,0 +1,8 @@
+# M3, part 2: all three survived the relaunch. Then back to the defaults.
+expect setting fetch off
+expect shortcut "⌃⌥K"
+key cmd+1
+expect todo "Captured before quitting"
+settings reset
+expect setting fetch on
+expect shortcut "⌥Space"
