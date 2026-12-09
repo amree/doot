@@ -1,0 +1,18 @@
+# Esc on a card with no edits closes it and changes nothing (unchanged
+# rule); a status change made in the card stays (its own undo step).
+seed
+key cmd+1
+key return
+expect editing "acme/api#42 Crash on launch"
+key esc
+expect editing none
+expect selected "acme/api#42 Crash on launch"
+expect undo none
+expect focus list
+# Status changed in the card, title untouched: Esc keeps the status.
+key return
+key cmd+k
+key esc
+expect editing none
+expect done "acme/api#42 Crash on launch"
+expect undo "Undo Mark as Done"

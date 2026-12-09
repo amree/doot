@@ -1,0 +1,42 @@
+# Esc on a new, never-saved task discards it (decided 2026-12-10; no
+# confirmation, undo instead). With text, ⌘Z brings it back open with the
+# text; empty, there is nothing to undo.
+seed
+key cmd+1
+expect count 3
+expect undo none
+# Empty: discarded, no undo step.
+key cmd+n
+expect editing ""
+key esc
+expect editing none
+expect count 3
+expect undo none
+# With text: discarded, and ⌘Z restores it open with the text.
+key cmd+n
+type Buy milk
+expect editing "Buy milk"
+key esc
+expect editing none
+expect missing "Buy milk"
+expect count 3
+expect undo "Undo Discard New Task"
+key cmd+z
+wait 0.3
+expect editing "Buy milk"
+expect focus text
+# Esc again discards it again, and ⌘Z brings it back again. (While the
+# title is open, ⌘Z and ⇧⌘Z belong to the text field.)
+key esc
+expect missing "Buy milk"
+key cmd+z
+wait 0.3
+expect editing "Buy milk"
+expect focus text
+# Still a new task: Return saves it as one.
+type  and eggs
+key return
+expect editing none
+expect todo "Buy milk and eggs"
+expect undo "Undo New Task"
+expect count 4

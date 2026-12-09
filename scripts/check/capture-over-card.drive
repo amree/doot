@@ -30,7 +30,7 @@ key esc
 expect focus text
 type Y
 expect editing "Send November invoice EDITED mYXore"
-key esc
+key cmd+return
 # The date popover is transient: the panel taking the keys closes it with
 # no change, as Esc would. Nothing typed in it is applied.
 key d

@@ -163,7 +163,8 @@ final class ListModel {
         draft = item.title
     }
 
-    /// Return, Esc, ⌘↩ or focus leaving the field: keep the title. An empty
+    /// Return, ⌘↩ or focus leaving the field: keep the title (Esc is
+    /// `cancelEditor`). An empty
     /// new task is discarded; an emptied existing title is left as it was.
     func closeEditor() {
         guard let id = editingID else { return }
@@ -186,6 +187,54 @@ final class ListModel {
         }
         editingIsNew = false
         save()
+    }
+
+    /// Esc in the card (decided 2026-12-10, no confirmation; undo instead).
+    /// A new task is discarded; if it had text, ⌘Z ("Undo Discard New Task")
+    /// brings it back open with the text. An existing title goes back to what
+    /// it was when the card opened; if it had changed, ⌘Z ("Undo Revert
+    /// Title") puts the typed title in. With nothing typed it just closes.
+    func cancelEditor() {
+        guard let id = editingID, let item = item(id) else { return closeEditor() }
+        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if editingIsNew {
+            var fields = TodoFields(item)
+            fields.title = typed
+            draft = ""
+            closeEditor()
+            if !typed.isEmpty { registerUndo("Discard New Task") { $0.restoreNew(fields) } }
+        } else {
+            draft = item.title
+            closeEditor()
+            guard !typed.isEmpty, typed != item.title else { return }
+            var fields = TodoFields(item)
+            fields.title = typed
+            registerUndo("Revert Title") { $0.replace([fields], name: "Revert Title") }
+        }
+    }
+
+    /// Undo of a discarded new task: back, open with its text, still new (so
+    /// Esc discards it again and Return saves it as "New Task").
+    private func restoreNew(_ fields: TodoFields) {
+        closeEditor()
+        var stored = fields
+        stored.title = ""
+        context.insert(stored.makeItem())
+        save()
+        reveal([fields.id])
+        selection = [fields.id]
+        // Opened on the next turn: opened inside the undo, the card's title
+        // never took the keys (the list kept them).
+        DispatchQueue.main.async {
+            self.editingID = fields.id
+            self.editingIsNew = true
+            self.draft = fields.title
+        }
+        registerUndo("Discard New Task") { model in
+            model.draft = ""
+            model.closeEditor()
+            model.registerUndo("Discard New Task") { $0.restoreNew(fields) }
+        }
     }
 
     /// Space, ⌘K and the status circle: Done ↔ Todo for the whole selection.

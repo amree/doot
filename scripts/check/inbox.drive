@@ -24,7 +24,7 @@ expect done "Call the bank"
 expect selected "Call the bank"
 key return
 type  (dry clean)
-key esc
+key cmd+return
 expect done "Call the bank (dry clean)"
 expect undo "Undo Edit Title"
 key return

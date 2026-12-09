@@ -53,7 +53,7 @@ struct DatePopover: View {
                     }
                 }
                 .onChange(of: text) { _, text in
-                    let day = DateParser.parse(text, now: model.today, calendar: cal).map { $0.day.start(in: cal) }
+                    let day = DateParser.parse(text, now: model.today, calendar: cal, mode: .dateOnly).map { $0.day.start(in: cal) }
                     highlight = day.map { d in presets.firstIndex { $0.date == d } } ?? DateRules.presetIndex(matching: text, in: presets)
                     parsed = highlight == nil ? day : nil
                 }

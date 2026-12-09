@@ -85,6 +85,30 @@ key cmd+right
 type  3pm
 expect chip none
 key esc
+# A removed "Friday" does not block a later "next friday" (review M4).
+hotkey
+type Read the Friday report
+key cmd+left
+key delete
+key cmd+right
+type  by next friday
+expect chip "Fri 18 Dec"
+key esc
+# Not dates in a title (decided 2026-12-10, review M4): a number with a
+# slash, a time alone, a phrase that looks back. They stay in the title.
+hotkey
+type 24/7 support rota
+expect chip none
+key shift+return
+type Call mum at 3pm
+expect chip none
+key shift+return
+type yesterday's standup notes
+expect chip none
+key return
+expect due "24/7 support rota" none
+expect due "Call mum at 3pm" none
+expect due "yesterday's standup notes" none
 # A later phrase gets its own chip; Esc discards both and the next open
 # starts with nothing removed.
 hotkey

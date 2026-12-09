@@ -22,44 +22,72 @@ public enum DateParser {
         public var range: NSRange
     }
 
+    /// Where the text comes from. A title (the capture panel) keeps words
+    /// that are only probably dates; the date popover's field has no title
+    /// to protect, so it reads everything the detector reads.
+    public enum Mode: Sendable { case title, dateOnly }
+
     /// The last date phrase in `text` (PLAN 6: "use the last date match").
-    /// Phrases in `ignoring` (lowercased) are skipped: ones the user removed
-    /// with ⌫, or that came in by paste. So is a phrase that contains one or
-    /// is part of one, so "fri" removed stays removed when typing on makes
-    /// it "fri 3pm".
-    public static func parse(_ text: String, now: Date, calendar cal: Calendar, ignoring: Set<String> = []) -> Match? {
-        all(text, now: now, calendar: cal)
-            .filter { m in
-                let p = m.phrase.lowercased()
-                return !ignoring.contains { p.contains($0) || $0.contains(p) }
-            }
+    /// A phrase overlapping a range in `ignoring` is skipped: one the user
+    /// removed with ⌫, or text that came in by paste. Ranges, not words, so
+    /// a removed "fri" stays removed as typing makes it "fri 3pm", and a
+    /// removed "Friday" does not block a later "next friday".
+    public static func parse(_ text: String, now: Date, calendar cal: Calendar, mode: Mode = .title,
+                             ignoring: [NSRange] = []) -> Match? {
+        all(text, now: now, calendar: cal, mode: mode)
+            .filter { m in !ignoring.contains { NSIntersectionRange($0, m.range).length > 0 } }
             .max { $0.range.location < $1.range.location }
     }
 
-    /// The phrases (lowercased) in the part of `after` that a paste put in:
-    /// what differs from `before`. PLAN 6: pasted text is never read for dates.
-    public static func pastedPhrases(before: String, after: String, now: Date, calendar cal: Calendar) -> Set<String> {
-        let a = after as NSString, b = before as NSString
+    /// The one edit that turns `old` into `new`: where, how many UTF-16 units
+    /// went, how many came. The common start and end are taken as untouched.
+    public nonisolated static func edit(from old: String, to new: String) -> (location: Int, removed: Int, inserted: Int) {
+        let a = old as NSString, b = new as NSString
         var start = 0, end = 0
         while start < min(a.length, b.length), a.character(at: start) == b.character(at: start) { start += 1 }
         while end < min(a.length, b.length) - start,
               a.character(at: a.length - 1 - end) == b.character(at: b.length - 1 - end) { end += 1 }
-        let inserted = NSRange(location: start, length: a.length - end - start)
-        return Set(all(after, now: now, calendar: cal)
-            .filter { NSIntersectionRange($0.range, inserted).length > 0 }
-            .map { $0.phrase.lowercased() })
+        return (start, a.length - end - start, b.length - end - start)
+    }
+
+    /// What a paste put in: the part of `after` that differs from `before`.
+    public nonisolated static func pastedRange(before: String, after: String) -> NSRange {
+        let e = edit(from: before, to: after)
+        return NSRange(location: e.location, length: e.inserted)
+    }
+
+    /// Ignored ranges, moved through an edit of the text. Text typed before a
+    /// range moves it; text typed after it (even right after) leaves it; an
+    /// edit inside or across it stretches it over the edit.
+    public nonisolated static func shift(_ ranges: [NSRange], from old: String, to new: String) -> [NSRange] {
+        let e = edit(from: old, to: new)
+        let delta = e.inserted - e.removed, editEnd = e.location + e.removed
+        return ranges.compactMap { r in
+            if e.location >= NSMaxRange(r) { return r }
+            if editEnd <= r.location { return NSRange(location: r.location + delta, length: r.length) }
+            let start = min(r.location, e.location), end = max(NSMaxRange(r), editEnd) + delta
+            return end > start ? NSRange(location: start, length: end - start) : nil
+        }
     }
 
     /// Every date phrase in `text`, detector matches first, then the
-    /// pre-pass's where they do not overlap one.
-    public static func all(_ text: String, now: Date, calendar cal: Calendar) -> [Match] {
+    /// pre-pass's where they do not overlap one. In a title, these are not
+    /// dates (decided 2026-12-10, review M4): numbers with a slash, dash or
+    /// dot ("24/7", "12/25", "1/2"); phrases that look back ("yesterday",
+    /// "last tue"); a time on its own ("at 3pm", "9am"); a phrase followed
+    /// by 's ("next week's sprint goals").
+    public static func all(_ text: String, now: Date, calendar cal: Calendar, mode: Mode = .title) -> [Match] {
         let ns = text as NSString
         let whole = NSRange(location: 0, length: ns.length)
         guard whole.length > 0 else { return [] }
         let today = CalendarDay(now, calendar: cal)
         var found: [Match] = []
+        // Words the detector read but a title keeps: nothing inside them is
+        // read either ("last tue" does not leave a "tue").
+        var kept: [NSRange] = []
         func add(_ range: NSRange, _ day: CalendarDay) {
-            guard !found.contains(where: { NSIntersectionRange($0.range, range).length > 0 }) else { return }
+            guard !(found.map(\.range) + kept).contains(where: { NSIntersectionRange($0, range).length > 0 }) else { return }
+            guard mode == .dateOnly || isTitleDate(ns, range) else { return kept.append(range) }
             found.append(Match(day: day, phrase: ns.substring(with: range), range: range))
         }
 
@@ -86,13 +114,21 @@ public enum DateParser {
             (#"\bnext month\b"#, { ViewRules.interval(.nextMonth, now: now, calendar: cal)!.start }),
             (#"\bnext weekend\b"#, { cal.date(byAdding: .day, value: 7, to: saturday)! }),
             (#"\b(this )?weekend\b"#, { saturday }),
-            // The detector skips these abbreviations. Only as the last word,
-            // so a title like "wed photos" stays a title. Not "sat" or "sun":
-            // "read sat report" must stay a title (PLAN 6).
+        ] + (mode == .title ? [
+            // The detector skips these abbreviations. In a title only as the
+            // last word, so "wed photos" stays a title, and not "sat" or
+            // "sun": "read sat report" must stay a title (PLAN 6).
             (#"\bmon\W*$"#, { upcoming(2) }),
             (#"\btues?\W*$"#, { upcoming(3) }),
             (#"\bwed\W*$"#, { upcoming(4) }),
-        ]
+        ] : [
+            // The popover's field: anywhere, "sat" and "sun" too.
+            (#"\bmon\b"#, { upcoming(2) }),
+            (#"\btues?\b"#, { upcoming(3) }),
+            (#"\bwed\b"#, { upcoming(4) }),
+            (#"\bsat\b"#, { upcoming(7) }),
+            (#"\bsun\b"#, { upcoming(1) }),
+        ])
         for (pattern, date) in prePass {
             let re = try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
             for m in re.matches(in: text, range: whole) {
@@ -104,6 +140,21 @@ public enum DateParser {
             }
         }
         return found
+    }
+
+    /// Whether a phrase in a title is read as a date (see `all`).
+    static func isTitleDate(_ text: NSString, _ range: NSRange) -> Bool {
+        let phrase = text.substring(with: range)
+        func has(_ pattern: String, _ s: String = phrase) -> Bool {
+            s.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+        if has(#"\d\s*[/.\-]\s*\d"#) || has(#"\b(yesterday|last|ago)\b"#) { return false }
+        if has(#"['’]s$"#) || has(#"^['’]s\b"#, text.substring(from: NSMaxRange(range))) { return false }
+        // A time on its own: nothing left once the times are taken out.
+        let rest = phrase.replacingOccurrences(
+            of: #"\b(at|noon|midnight)\b|\d{1,2}([:.]\d{2})?\s*(am|pm|a\.m\.|p\.m\.)?"#, with: "",
+            options: [.regularExpression, .caseInsensitive])
+        return rest.contains { $0.isLetter || $0.isNumber }
     }
 
     /// A month and day with no year that is already past ("dec 24" typed on

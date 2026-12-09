@@ -12,15 +12,22 @@ import SwiftUI
 /// The typed text stays in the field as typed; the last date phrase in it
 /// (PLAN 6) is tinted, shown as a chip, and taken out of the title on save.
 /// ⌫ at the start of the field (or the chip's x) removes the chip: the words
-/// stay in the title and that phrase is not read as a date again.
+/// stay in the title and are not read as a date again where they stand.
 @Observable
 final class CaptureController: NSObject, NSWindowDelegate {
-    var text = "" { didSet { if text != oldValue { reparse() } } }
+    var text = "" {
+        didSet {
+            guard text != oldValue else { return }
+            ignored = DateParser.shift(ignored, from: oldValue, to: text)
+            reparse()
+        }
+    }
     /// The date phrase the capture will save as its due day.
     private(set) var match: DateParser.Match?
-    /// Phrases (lowercased) not to read as dates: removed with ⌫, or pasted
-    /// (PLAN 6: only typed text is parsed). Cleared with the text.
-    @ObservationIgnored private var ignored: Set<String> = []
+    /// Where the text is not read for dates: phrases removed with ⌫, and
+    /// pasted text (PLAN 6: only typed text is parsed). Moved with each edit;
+    /// cleared with the text.
+    @ObservationIgnored private var ignored: [NSRange] = []
     @ObservationIgnored let model: ListModel
     @ObservationIgnored private(set) var panel: CapturePanel!
     @ObservationIgnored weak var field: NSTextField?
@@ -141,7 +148,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
 
     private func reparse() {
         let old = match
-        match = DateParser.parse(text, now: model.today, calendar: model.calendar, ignoring: ignored)
+        match = DateParser.parse(text, now: model.today, calendar: model.calendar, mode: .title, ignoring: ignored)
         tintPhrase()
         // The words stay put, so say that a date was found (RESEARCH Part 2, 6).
         if let spokenDate, match?.day != old?.day {
@@ -164,17 +171,17 @@ final class CaptureController: NSObject, NSWindowDelegate {
     /// ⌫ at the start of the field, the chip's x: the words stay in the title.
     func removeDate() {
         guard let match else { return }
-        ignored.insert(match.phrase.lowercased())
+        ignored.append(match.range)
         reparse()
     }
 
     /// ⌘V: date phrases in what was pasted are not read (PLAN 6).
     func pasted(before: String) {
         let after = field?.stringValue ?? text
-        // ponytail: ignored by wording, so the same words typed later are
-        // not read either; per-range tracking if that ever matters.
-        ignored.formUnion(DateParser.pastedPhrases(before: before, after: after, now: model.today, calendar: model.calendar))
+        // The field's change may already have moved the ranges; set the
+        // text first, then mark what the paste put in.
         text = after
+        ignored.append(DateParser.pastedRange(before: before, after: after))
         reparse()
     }
 

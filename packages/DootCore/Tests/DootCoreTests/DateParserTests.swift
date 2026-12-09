@@ -9,8 +9,8 @@ import Testing
     let cal = calendar()
     var thu: Date { cal.at(2026, 12, 10, 9) }
 
-    func day(_ text: String, now: Date? = nil, in c: Calendar? = nil) -> String? {
-        DateParser.parse(text, now: now ?? thu, calendar: c ?? cal)?.day.description
+    func day(_ text: String, now: Date? = nil, in c: Calendar? = nil, mode: DateParser.Mode = .title) -> String? {
+        DateParser.parse(text, now: now ?? thu, calendar: c ?? cal, mode: mode)?.day.description
     }
 
     func phrase(_ text: String) -> String? { DateParser.parse(text, now: thu, calendar: cal)?.phrase }
@@ -30,8 +30,12 @@ import Testing
         ("fri 3pm", "2026-12-11"),
     ])
     func detectorRows(text: String, expected: String) {
-        #expect(day(text) == expected)
-        #expect(phrase(text) == text)
+        #expect(day(text, mode: .dateOnly) == expected)
+        // In a title, a number with a slash is not a date (decided 2026-12-10).
+        if text.contains("/") { #expect(day(text) == nil) } else {
+            #expect(day(text) == expected)
+            #expect(phrase(text) == text)
+        }
     }
 
     /// PLAN 6, rows the detector misses, handled by the pre-pass: next week is
@@ -88,9 +92,11 @@ import Testing
         #expect(day("dec 24", now: eve) == "2027-12-24")
         #expect(day("dec 9") == "2027-12-09")
         // A typed year, or a phrase that looks back, is kept (it is overdue).
+        // In a title, looking back is not a date at all.
         #expect(day("dec 24 2025") == "2025-12-24")
-        #expect(day("yesterday") == "2026-12-09")
-        #expect(day("last tue") == "2026-12-01")
+        #expect(day("yesterday", mode: .dateOnly) == "2026-12-09")
+        #expect(day("last tue", mode: .dateOnly) == "2026-12-01")
+        #expect(day("yesterday") == nil)
     }
 
     @Test func leapDayRollsToTheLastDayOfFebruary() {
@@ -122,9 +128,9 @@ import Testing
         #expect(m?.phrase == "Friday")
         #expect(m?.day.description == "2026-12-11")
         #expect(DateParser.title("Friday standup notes", removing: m) == "standup notes")
-        #expect(DateParser.parse("Read the Friday report", now: thu, calendar: cal, ignoring: ["friday"]) == nil)
+        #expect(DateParser.parse("Read the Friday report", now: thu, calendar: cal, ignoring: [NSRange(location: 9, length: 6)]) == nil)
         // An earlier phrase takes over when the last one was removed.
-        #expect(DateParser.parse("call bob tomorrow about friday", now: thu, calendar: cal, ignoring: ["friday"])?.phrase == "tomorrow")
+        #expect(DateParser.parse("call bob tomorrow about friday", now: thu, calendar: cal, ignoring: [NSRange(location: 24, length: 6)])?.phrase == "tomorrow")
     }
 
     @Test func titleWithoutThePhrase() {
@@ -152,37 +158,88 @@ import Testing
     let cal = calendar()
     var thu: Date { cal.at(2026, 12, 10, 9) }
 
-    /// A removed phrase stays removed when typing on makes it longer.
-    @Test func removedPhraseStaysRemovedAsItGrows() {
-        #expect(DateParser.parse("Call fri 3pm", now: thu, calendar: cal, ignoring: ["fri"]) == nil)
-        #expect(DateParser.parse("Call friday", now: thu, calendar: cal, ignoring: ["fri"]) == nil)
-        #expect(DateParser.parse("Call fri tomorrow", now: thu, calendar: cal, ignoring: ["fri"])?.phrase == "tomorrow")
+    func parse(_ text: String, ignoring: [NSRange] = [], mode: DateParser.Mode = .title) -> DateParser.Match? {
+        DateParser.parse(text, now: thu, calendar: cal, mode: mode, ignoring: ignoring)
     }
 
-    /// PLAN 6: only typed text is read. The pasted part is what differs.
-    @Test func pastedPhrases() {
-        func pasted(_ before: String, _ after: String) -> Set<String> {
-            DateParser.pastedPhrases(before: before, after: after, now: thu, calendar: cal)
-        }
-        #expect(pasted("", "Notes from dec 24") == ["from dec 24"])
-        // Mid-text. The detector reads the pasted words and the typed "fri"
-        // as one phrase, so the whole phrase is ignored.
-        #expect(pasted("Read  fri", "Read Meeting next week fri") == ["next week fri"])
-        #expect(pasted("Call  later", "Call Bob tomorrow later") == ["tomorrow"])
-        // Pasted over a selection ("XYZ" replaced).
-        #expect(pasted("Read XYZ fri", "Read tomorrow fri") == ["tomorrow"])
-        #expect(pasted("Buy ", "Buy milk") == [])
-        #expect(pasted("Ship fri", "Ship fri") == [])
+    /// A removed phrase stays removed when typing on makes it longer, and
+    /// does not block the same word elsewhere (review M4, should-fix 5).
+    @Test func removedPhrasesByRange() {
+        let fri = NSRange(location: 5, length: 3) // "Call fri"
+        #expect(parse("Call fri 3pm", ignoring: fri.list) == nil)
+        #expect(parse("Call friday", ignoring: fri.list) == nil)
+        #expect(parse("Call fri tomorrow", ignoring: fri.list)?.phrase == "tomorrow")
+        let friday = NSRange(location: 9, length: 6) // "Read the Friday report"
+        #expect(parse("Read the Friday report by next friday", ignoring: friday.list)?.phrase == "next friday")
     }
 
-    /// A time alone means today (the detector's reading); the time leaves
-    /// the title like any date phrase.
-    @Test func timeAlone() {
-        let m = DateParser.parse("Standup 9am", now: thu, calendar: cal)
-        #expect(m?.day.description == "2026-12-10")
-        #expect(DateParser.title("Standup 9am", removing: m) == "Standup")
-        let n = DateParser.parse("Call mum at 3pm", now: thu, calendar: cal)
-        #expect(n?.day.description == "2026-12-10")
-        #expect(DateParser.title("Call mum at 3pm", removing: n) == "Call mum")
+    /// Ignored ranges follow the text as it is edited.
+    @Test func shiftingRanges() {
+        let r = [NSRange(location: 5, length: 3)] // "fri" in "Call fri now"
+        #expect(DateParser.shift(r, from: "Call fri now", to: "Call fri 3pm now") == r)
+        #expect(DateParser.shift(r, from: "Call fri", to: "Call fri 3pm") == r)
+        #expect(DateParser.shift(r, from: "Call fri", to: "Do: Call fri") == [NSRange(location: 9, length: 3)])
+        #expect(DateParser.shift(r, from: "Call fri", to: "Call fiveri") == [NSRange(location: 5, length: 6)])
+        #expect(DateParser.shift(r, from: "Call fri", to: "Call ") == [])
+    }
+
+    /// PLAN 6: only typed text is read. The pasted part is what differs, and
+    /// it is ignored by range, so a weekday pasted in a title does not stop
+    /// the same weekday being typed as the deadline (review M4, should-fix 5).
+    @Test func pasted() {
+        #expect(DateParser.pastedRange(before: "", after: "Notes from dec 24") == NSRange(location: 0, length: 17))
+        #expect(DateParser.pastedRange(before: "Call  later", after: "Call Bob tomorrow later") == NSRange(location: 5, length: 12))
+        #expect(DateParser.pastedRange(before: "Read XYZ fri", after: "Read tomorrow fri") == NSRange(location: 5, length: 8))
+        let text = "Fix Friday deploy script fri"
+        let pasted = DateParser.pastedRange(before: "", after: "Fix Friday deploy script")
+        #expect(parse(text, ignoring: [pasted])?.phrase == "fri")
+        #expect(parse("Fix Friday deploy script", ignoring: [pasted]) == nil)
+    }
+
+    /// Decided 2026-12-10 (review M4): in a title these stay words.
+    @Test(arguments: [
+        "24/7 support rota", "PR 12/25 fix flaky test", "Pay 1/2 of rent", "Re: Invoice 2026-11-30 overdue",
+        "yesterday's standup notes", "Notes from last tue", "next week's sprint goals", "Friday's demo",
+        "Call mum at 3pm", "Standup 9am", "Flight MH370 9:15", "Lunch at noon",
+        "Mon ami booking", "Tue standup notes",
+    ])
+    func notDatesInATitle(text: String) {
+        #expect(parse(text) == nil)
+        #expect(DateParser.title(text, removing: parse(text)) == text)
+    }
+
+    /// A date with a time still reads, and the time leaves the title with it.
+    @Test func dateWithTime() {
+        let m = parse("Call mum fri at 3pm")
+        #expect(m?.day.description == "2026-12-11")
+        #expect(DateParser.title("Call mum fri at 3pm", removing: m) == "Call mum")
+    }
+
+    /// The popover's field reads what a title does not.
+    @Test func popoverReadsMore() {
+        #expect(parse("sat", mode: .dateOnly)?.day.description == "2026-12-12")
+        #expect(parse("sun", mode: .dateOnly)?.day.description == "2026-12-13")
+        #expect(parse("mon 9am", mode: .dateOnly)?.day.description == "2026-12-14")
+        #expect(parse("12/25", mode: .dateOnly)?.day.description == "2026-12-25")
+        #expect(parse("3pm", mode: .dateOnly)?.day.description == "2026-12-10")
+        #expect(parse("read sat report") == nil)
+    }
+
+    /// Review M4, should-fix 6: Saturday is "weekend" on a Saturday.
+    @Test func weekendOnASaturday() {
+        #expect(DateParser.parse("weekend", now: cal.at(2026, 12, 12, 9), calendar: cal)?.day.description == "2026-12-12")
+        #expect(DateParser.parse("weekend", now: cal.at(2026, 12, 13, 9), calendar: cal)?.day.description == "2026-12-19")
+    }
+
+    /// Review M4, should-fix 6: the detector gets the calendar's zone. Just
+    /// after midnight on Kiritimati (UTC+14) it is still the 10th in most
+    /// places; "tomorrow" there is the 12th.
+    @Test func referenceTimeZone() {
+        let kiri = calendar("Pacific/Kiritimati")
+        #expect(DateParser.parse("tomorrow", now: kiri.at(2026, 12, 11, 0) + 1800, calendar: kiri)?.day.description == "2026-12-12")
+        let pago = calendar("Pacific/Pago_Pago") // UTC-11
+        #expect(DateParser.parse("tomorrow", now: pago.at(2026, 12, 10, 23) + 1800, calendar: pago)?.day.description == "2026-12-11")
     }
 }
+
+extension NSRange { var list: [NSRange] { [self] } }

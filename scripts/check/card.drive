@@ -71,9 +71,13 @@ key cmd+return
 expect editing none
 expect focus list
 expect selected "Review launch checklist"
-# Esc closes too and keeps the title.
+# Esc closes and reverts the title (decided 2026-12-10); ⌘Z brings the
+# typed title back. esc-edit-title.drive has the rest.
 key return
 type  (Esc)
 key esc
 expect editing none
+expect todo "Review launch checklist"
+expect undo "Undo Revert Title"
+key cmd+z
 expect todo "Review launch checklist (Esc)"

@@ -360,7 +360,7 @@ struct TaskRow: View {
                     .textFieldStyle(.plain)
                     .focused(focus, equals: .title(item.id))
                     .onSubmit { model.closeEditor() }
-                    .onExitCommand { model.closeEditor() }
+                    .onExitCommand { model.cancelEditor() }
                     // Focus set in the same update that inserts the field is
                     // often dropped; set it once it is on screen, then put the
                     // cursor at the end instead of selecting the title.

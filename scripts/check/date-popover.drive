@@ -135,6 +135,15 @@ wait 0.3
 expect due "Review launch checklist" 2026-12-11
 key cmd+z
 expect due "Review launch checklist" 2026-12-10
+# "sat" is a date here (no title to protect): Sat 12 Dec.
+key cmd+shift+d
+wait 0.5
+type sat
+key return
+wait 0.3
+expect due "Review launch checklist" 2026-12-12
+key cmd+z
+expect due "Review launch checklist" 2026-12-10
 # Text that is no date and no preset leaves the popover open, no change.
 key cmd+shift+d
 wait 0.5
