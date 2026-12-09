@@ -24,11 +24,30 @@ public enum DateParser {
 
     /// The last date phrase in `text` (PLAN 6: "use the last date match").
     /// Phrases in `ignoring` (lowercased) are skipped: ones the user removed
-    /// with ⌫, or that came in by paste.
+    /// with ⌫, or that came in by paste. So is a phrase that contains one or
+    /// is part of one, so "fri" removed stays removed when typing on makes
+    /// it "fri 3pm".
     public static func parse(_ text: String, now: Date, calendar cal: Calendar, ignoring: Set<String> = []) -> Match? {
         all(text, now: now, calendar: cal)
-            .filter { !ignoring.contains($0.phrase.lowercased()) }
+            .filter { m in
+                let p = m.phrase.lowercased()
+                return !ignoring.contains { p.contains($0) || $0.contains(p) }
+            }
             .max { $0.range.location < $1.range.location }
+    }
+
+    /// The phrases (lowercased) in the part of `after` that a paste put in:
+    /// what differs from `before`. PLAN 6: pasted text is never read for dates.
+    public static func pastedPhrases(before: String, after: String, now: Date, calendar cal: Calendar) -> Set<String> {
+        let a = after as NSString, b = before as NSString
+        var start = 0, end = 0
+        while start < min(a.length, b.length), a.character(at: start) == b.character(at: start) { start += 1 }
+        while end < min(a.length, b.length) - start,
+              a.character(at: a.length - 1 - end) == b.character(at: b.length - 1 - end) { end += 1 }
+        let inserted = NSRange(location: start, length: a.length - end - start)
+        return Set(all(after, now: now, calendar: cal)
+            .filter { NSIntersectionRange($0.range, inserted).length > 0 }
+            .map { $0.phrase.lowercased() })
     }
 
     /// Every date phrase in `text`, detector matches first, then the
@@ -98,14 +117,14 @@ public enum DateParser {
     }
 
     /// The title a capture saves: `text` without the date phrase (and a "by",
-    /// "on" or "due" just before it), whitespace collapsed as `CaptureRules`
+    /// "on", "at" or "due" just before it), whitespace collapsed as `CaptureRules`
     /// does. If only the phrase was typed, the phrase stays as the title, so
     /// "tomorrow" alone does not save a blank task.
     public nonisolated static func title(_ text: String, removing match: Match?) -> String? {
         guard let match else { return CaptureRules.title(text) }
         let ns = text as NSString
         var before = ns.substring(to: match.range.location)
-        if let r = before.range(of: #"\b(by|on|due)\s*$"#, options: [.regularExpression, .caseInsensitive]) {
+        if let r = before.range(of: #"\b(by|on|at|due)\s*$"#, options: [.regularExpression, .caseInsensitive]) {
             before.removeSubrange(r)
         }
         let after = ns.substring(from: NSMaxRange(match.range))

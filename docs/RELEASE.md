@@ -25,7 +25,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ### Still needs a human
 
-- [ ] **The parser in the sandboxed release build** (`make open`): type "fri" in the panel and check the chip and the saved date. `NSSpellChecker` talks to the system spelling service; drive only ran the unsandboxed debug build.
+- [ ] **The parser in the sandboxed release build, first** (`make open`): type "fri" in the panel and check the chip and the saved date, and "next fri" in the date popover. `NSSpellChecker` (the one new system dependency) talks to the system spelling service; every M4 check ran on the unsandboxed debug build.
 - [ ] **⌘V in the panel** does not read dates in what was pasted (paste "Meeting notes Dec 2026": no chip); typed words after it still are.
 - [ ] **Clicking the chip's x** removes the date and keeps the words.
 - [ ] **VoiceOver**: the chip reads "Deadline, Friday 11 December, remove, button"; typing "fri" announces "Deadline set to Friday 11 December".

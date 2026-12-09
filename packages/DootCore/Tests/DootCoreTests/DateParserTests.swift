@@ -147,3 +147,42 @@ import Testing
         #expect(DateParser.chipText(CalendarDay(year: 2025, month: 12, day: 24), now: thu, calendar: cal) == "Wed, 24 Dec 2025")
     }
 }
+
+@MainActor @Suite struct DateParserEdgeTests {
+    let cal = calendar()
+    var thu: Date { cal.at(2026, 12, 10, 9) }
+
+    /// A removed phrase stays removed when typing on makes it longer.
+    @Test func removedPhraseStaysRemovedAsItGrows() {
+        #expect(DateParser.parse("Call fri 3pm", now: thu, calendar: cal, ignoring: ["fri"]) == nil)
+        #expect(DateParser.parse("Call friday", now: thu, calendar: cal, ignoring: ["fri"]) == nil)
+        #expect(DateParser.parse("Call fri tomorrow", now: thu, calendar: cal, ignoring: ["fri"])?.phrase == "tomorrow")
+    }
+
+    /// PLAN 6: only typed text is read. The pasted part is what differs.
+    @Test func pastedPhrases() {
+        func pasted(_ before: String, _ after: String) -> Set<String> {
+            DateParser.pastedPhrases(before: before, after: after, now: thu, calendar: cal)
+        }
+        #expect(pasted("", "Notes from dec 24") == ["from dec 24"])
+        // Mid-text. The detector reads the pasted words and the typed "fri"
+        // as one phrase, so the whole phrase is ignored.
+        #expect(pasted("Read  fri", "Read Meeting next week fri") == ["next week fri"])
+        #expect(pasted("Call  later", "Call Bob tomorrow later") == ["tomorrow"])
+        // Pasted over a selection ("XYZ" replaced).
+        #expect(pasted("Read XYZ fri", "Read tomorrow fri") == ["tomorrow"])
+        #expect(pasted("Buy ", "Buy milk") == [])
+        #expect(pasted("Ship fri", "Ship fri") == [])
+    }
+
+    /// A time alone means today (the detector's reading); the time leaves
+    /// the title like any date phrase.
+    @Test func timeAlone() {
+        let m = DateParser.parse("Standup 9am", now: thu, calendar: cal)
+        #expect(m?.day.description == "2026-12-10")
+        #expect(DateParser.title("Standup 9am", removing: m) == "Standup")
+        let n = DateParser.parse("Call mum at 3pm", now: thu, calendar: cal)
+        #expect(n?.day.description == "2026-12-10")
+        #expect(DateParser.title("Call mum at 3pm", removing: n) == "Call mum")
+    }
+}

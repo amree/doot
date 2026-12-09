@@ -75,6 +75,16 @@ key return
 expect due "Friday standup notes v" none
 key cmd+1
 expect todo "Friday standup notes v"
+# A removed "fri" stays removed when typing on makes it "fri 3pm".
+hotkey
+type Call fri
+key cmd+left
+key delete
+expect chip none
+key cmd+right
+type  3pm
+expect chip none
+key esc
 # A later phrase gets its own chip; Esc discards both and the next open
 # starts with nothing removed.
 hotkey

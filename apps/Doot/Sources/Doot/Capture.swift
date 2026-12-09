@@ -168,22 +168,13 @@ final class CaptureController: NSObject, NSWindowDelegate {
         reparse()
     }
 
-    /// ⌘V: date phrases in what was pasted are not read (PLAN 6). The pasted
-    /// part is what differs between the text before and after.
+    /// ⌘V: date phrases in what was pasted are not read (PLAN 6).
     func pasted(before: String) {
-        let after = (field?.stringValue ?? text) as NSString, old = before as NSString
-        var start = 0, end = 0
-        while start < min(old.length, after.length), old.character(at: start) == after.character(at: start) { start += 1 }
-        while end < min(old.length, after.length) - start,
-              old.character(at: old.length - 1 - end) == after.character(at: after.length - 1 - end) { end += 1 }
-        let inserted = NSRange(location: start, length: after.length - end - start)
+        let after = field?.stringValue ?? text
         // ponytail: ignored by wording, so the same words typed later are
         // not read either; per-range tracking if that ever matters.
-        for m in DateParser.all(after as String, now: model.today, calendar: model.calendar)
-        where NSIntersectionRange(m.range, inserted).length > 0 {
-            ignored.insert(m.phrase.lowercased())
-        }
-        text = after as String
+        ignored.formUnion(DateParser.pastedPhrases(before: before, after: after, now: model.today, calendar: model.calendar))
+        text = after
         reparse()
     }
 

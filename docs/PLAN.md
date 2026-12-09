@@ -213,7 +213,7 @@ Default shortcut: Option-Space, changeable in Settings (decided 2026-12-10 in M3
 
 **Panel.** `NSPanel` subclass with `.nonactivatingPanel`, floating level, `canBecomeKey = true`; it joins all Spaces and appears over full-screen apps. It does not activate Doot, so the previous app keeps its place and gets focus back on close. Content is a SwiftUI view on a Liquid Glass background. It closes on Esc, on save, and when it loses key status.
 
-Keys: Return saves and closes. Shift-Return saves and keeps the panel open for another task. Cmd-V pastes. Backspace at the start of the field removes the last chip. Esc, or the hotkey again, closes and discards. The panel's footer shows three key hints: ↩ Save, ⇧↩ Save and add another, Esc Discard.
+Keys: Return saves and closes. Shift-Return saves and keeps the panel open for another task. Cmd-V pastes. Backspace at the start of the field removes the last chip. Esc, or the hotkey again, closes and discards. The panel's footer shows the keys that apply: empty, Esc Close; with text, ↩ Save, ⇧↩ Save and add another, Esc Discard; with a date chip, ⌘← ⌫ Remove date in front of those (decided in M4, DECISIONS).
 
 ## 8. UI design
 
