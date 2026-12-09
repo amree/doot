@@ -509,7 +509,7 @@ Content area empty except a centred block: a 48 px sun icon in Tertiary; headlin
 A standard popover with an arrow pointing at the row, 260 px wide, radius 12, shadow. The text field shows the focus ring. Top: a text field with the typed text "next fri" and, right-aligned in Secondary, "Fri 18 Dec". Then five rows with a right-aligned weekday in Secondary: "Today  Thu" · "Tomorrow  Fri" · "Next week  Mon 14" · "Next month  Fri 1 Jan" · "No date". Then a month grid for December 2026 with 10 circled in accent.
 
 **Frame 10. Capture panel, empty**
-Panel 640 x 112 px, radius 20, centred horizontally, top edge 220 px from the top of the canvas, panel background as specified, shadow (0, 24, blur 80, black 30%).
+Panel 640 x 112 px, radius 24 (as on the canvas and in the app; was 20), centred horizontally, top edge 220 px from the top of the canvas, panel background as specified, shadow (0, 24, blur 80, black 30%).
 - Line 1, 24 px from top and left: an empty 20 px status circle, then the placeholder "New task" (22, Tertiary), with a thin accent text cursor before it.
 - Line 2, 20 px from the bottom: left, a link icon and "Link on clipboard: press ⌘V" (12, Secondary).
 - Footer, below a hairline, right-aligned (11, Secondary), each with its key in a rounded outline: "↩ Save" · "⇧↩ Save and add another" · "Esc Discard". The panel is about 144 px tall with the footer.

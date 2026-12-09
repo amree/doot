@@ -128,9 +128,12 @@ expect active yes / no            whether Doot is the frontmost app (owns the me
 expect shortcut "⌥Space"          the stored capture hotkey (or: none)
 expect setting fetch on / login off   the Settings switches
 expect window "Doot Settings"     the key window's title
+expect mainwindow shown / hidden  the main window is on screen (and Doot not hidden)
+expect hotkey registered          the hotkey's handler is registered and its shortcut held
+unhide             unhide Doot, as a Dock click does
 ```
 
-**The global hotkey cannot be pressed by drive.** Posting the key event to Doot's own pid (`CGEvent.postToPid`) is not delivered without Accessibility, so `hotkey` calls the method the hotkey handler calls. A real press from another app is on the human list. `CapturePanel` is non-activating: with it key, `NSApp.isActive` reads true while the other app stays frontmost, so `expect active` reads the frontmost app.
+**The global hotkey cannot be pressed by drive.** Posting the key event to Doot's own pid (`CGEvent.postToPid`) is not delivered without Accessibility, so `hotkey` runs the closure `CaptureController.registerHotkey()` handed to KeyboardShortcuts (and fails if it was never registered); `expect hotkey registered` checks that this process holds the shortcut as a Carbon hotkey. A real press from another app is on the human list. `CapturePanel` is non-activating: with it key, `NSApp.isActive` reads true while the other app stays frontmost, so `expect active` reads the frontmost app.
 
 **Settings scripts touch real defaults.** The capture shortcut and Fetch Link Titles are stored in the debug build's `UserDefaults` (`dev.amree.doot.mac`, the unsandboxed domain; the sandboxed app has its own), so scripts that change them start and end with `settings reset`, and `make check` leaves a `make run` shortcut at the default. Launch at Login is simulated in drive mode and never registers a login item.
 

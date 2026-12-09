@@ -1,6 +1,8 @@
 # M3: the capture panel's keys. `hotkey` makes the call the global hotkey
 # makes (a real press cannot be sent without Accessibility; DECISIONS, M3).
 seed
+# The hotkey's handler is registered and KeyboardShortcuts holds ⌥Space.
+expect hotkey registered
 expect view "Today"
 expect selected "ENG-482 Fix webhook retry"
 expect undo none

@@ -16,11 +16,17 @@ enum Prefs {
 
 /// Launch at login through `SMAppService.mainApp` (PLAN 3.3). The system owns
 /// the state (System Settings > Login Items shows the same switch), so it is
-/// read again whenever Settings opens.
+/// read again when Settings opens and whenever Doot becomes active.
 @Observable
 final class LoginItem {
     static let shared = LoginItem()
+    /// Registered, whether or not the user has approved it yet.
     private(set) var isOn = false
+    /// Registered, but System Settings > Login Items has it switched off.
+    private(set) var needsApproval = false
+    /// Why the last change failed, shown under the switch.
+    private(set) var error: String?
+    @ObservationIgnored private var observer: NSObjectProtocol?
 
     /// Drive runs must never add a login item to the Mac they run on, so in
     /// drive mode the switch only flips this value.
@@ -32,15 +38,22 @@ final class LoginItem {
         #endif
     }()
 
-    private init() { refresh() }
+    private init() {
+        refresh()
+        observer = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { _ in MainActor.assumeIsolated { LoginItem.shared.refresh() } }
+    }
 
     func refresh() {
         guard !simulated else { return }
-        // Registered but waiting for approval in System Settings still reads as on.
-        isOn = [.enabled, .requiresApproval].contains(SMAppService.mainApp.status)
+        let status = SMAppService.mainApp.status
+        isOn = status == .enabled || status == .requiresApproval
+        needsApproval = status == .requiresApproval
     }
 
     func set(_ on: Bool) {
+        error = nil
         if simulated {
             isOn = on
             return
@@ -48,7 +61,7 @@ final class LoginItem {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            print("Doot: launch at login: \(error)")
+            self.error = "Could not \(on ? "turn on" : "turn off") launch at login: \(error.localizedDescription)"
         }
         refresh()
     }
@@ -63,7 +76,17 @@ struct SettingsView: View {
     var body: some View {
         Form {
             KeyboardShortcuts.Recorder("Capture shortcut", name: .capture)
-            Toggle("Launch at login", isOn: Binding(get: { login.isOn }, set: { login.set($0) }))
+            Toggle(isOn: Binding(get: { login.isOn }, set: { login.set($0) })) {
+                Text("Launch at login")
+                if login.needsApproval {
+                    Text("Requires approval in System Settings > Login Items.")
+                } else if let error = login.error {
+                    Text(error)
+                }
+            }
+            if login.needsApproval {
+                Button("Open Login Items Settings…") { SMAppService.openSystemSettingsLoginItems() }
+            }
             Toggle(isOn: $fetchLinkTitles) {
                 Text("Fetch link titles")
                 Text("Titles are fetched directly from the link’s site. Turn off to keep Doot fully offline.")

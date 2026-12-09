@@ -17,6 +17,20 @@ expect focus text
 type  more
 key cmd+return
 expect todo "Send November invoice EDITED more"
+# Review M3 should-fix 3: the cursor comes back where it was, not at the end.
+key return
+key left
+key left
+key left
+type X
+key left
+hotkey
+expect panel open
+key esc
+expect focus text
+type Y
+expect editing "Send November invoice EDITED mYXore"
+key esc
 # The date popover is transient: the panel taking the keys closes it with
 # no change, as Esc would. Nothing typed in it is applied.
 key d
@@ -28,7 +42,7 @@ expect popover closed
 type Second
 key esc
 expect panel closed
-expect due "Send November invoice EDITED more" 2026-12-10
+expect due "Send November invoice EDITED mYXore" 2026-12-10
 key cmd+1
 expect todo "From panel"
 expect missing "Second"

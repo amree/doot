@@ -12,7 +12,6 @@ key cmd+k
 key shift+cmd+k
 key cmd+t
 key shift+cmd+d
-key cmd+delete
 key cmd+}
 key cmd+,
 key cmd+w
@@ -34,6 +33,18 @@ key cmd+z
 expect capture "Draft"
 key shift+cmd+z
 expect capture "Replaced"
+# Review M3 should-fix 2: the field's own Command keys work. ⌘← and ⌘→ go
+# to the start and end of the line, ⌘⌫ deletes to the start.
+key cmd+left
+type X
+expect capture "XReplaced"
+key cmd+right
+type Y
+expect capture "XReplacedY"
+key cmd+delete
+expect capture ""
+expect counts 3 4 6 3 11 2
+type Replaced
 key return
 expect panel closed
 key cmd+1

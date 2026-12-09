@@ -5,6 +5,7 @@
 # Starts and ends on the defaults: these are the debug build's real defaults.
 settings reset
 expect shortcut "⌥Space"
+expect hotkey registered
 expect setting fetch on
 expect setting login off
 key cmd+,
@@ -15,6 +16,7 @@ key tab
 expect focus recorder
 key ctrl+opt+k
 expect shortcut "⌃⌥K"
+expect hotkey registered
 # Esc while recording cancels and keeps the shortcut.
 key shift+tab
 key tab
@@ -45,3 +47,4 @@ expect window "Today"
 expect focus list
 settings reset
 expect shortcut "⌥Space"
+expect hotkey registered

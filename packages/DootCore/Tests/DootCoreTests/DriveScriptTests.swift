@@ -93,6 +93,7 @@ import Testing
     @Test func parsesCaptureAndSettingsSteps() throws {
         let steps = try DriveStep.parse("""
             hotkey
+            unhide
             activate com.apple.finder
             menuitem Fetch Link Titles
             settings reset
@@ -106,13 +107,15 @@ import Testing
             expect setting fetch off
             expect window "Doot Settings"
             expect focus panel
+            expect mainwindow hidden
+            expect hotkey registered
             """)
         #expect(steps == [
-            .hotkey, .activate("com.apple.finder"), .menuItem("Fetch Link Titles"), .settingsReset,
+            .hotkey, .unhide, .activate("com.apple.finder"), .menuItem("Fetch Link Titles"), .settingsReset,
             .shotPanel("a.png"), .shotWindow("b.png"),
             .expect(.panel(true)), .expect(.capture("Buy milk")), .expect(.capture(nil)), .expect(.active(false)),
             .expect(.shortcut("⌥Space")), .expect(.setting("fetch", false)), .expect(.window("Doot Settings")),
-            .expect(.focus("panel")),
+            .expect(.focus("panel")), .expect(.mainWindow(false)), .expect(.hotkeyRegistered),
         ])
     }
 
@@ -120,5 +123,6 @@ import Testing
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("settings open") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect setting wifi on") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect active maybe") }
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect hotkey pressed") }
     }
 }

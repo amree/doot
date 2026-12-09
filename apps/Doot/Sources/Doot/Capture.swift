@@ -1,5 +1,6 @@
 import AppKit
 import DootCore
+import KeyboardShortcuts
 import SwiftUI
 
 /// The capture panel (PLAN 7, 8.3): a floating, non-activating panel over any
@@ -13,6 +14,21 @@ final class CaptureController: NSObject, NSWindowDelegate {
     @ObservationIgnored private let model: ListModel
     @ObservationIgnored private(set) var panel: CapturePanel!
     @ObservationIgnored weak var field: NSTextField?
+    /// Doot's windows that showing the panel unhid while Doot was hidden (⌘H):
+    /// ordered out at once, and hidden again with Doot when the panel closes.
+    @ObservationIgnored private var unhidden: [NSWindow] = []
+    @ObservationIgnored private var rehideOnClose = false
+
+    /// What the global hotkey runs, kept so drive's `hotkey` step runs the
+    /// very closure that was registered (nil until `registerHotkey()`).
+    @ObservationIgnored private(set) static var hotkeyAction: (() -> Void)?
+
+    /// Called once at launch. Drive fails if this was never called.
+    func registerHotkey() {
+        let action = { [weak self] in self?.toggle() ?? () }
+        Self.hotkeyAction = action
+        KeyboardShortcuts.onKeyDown(for: .capture, action: action)
+    }
 
     init(model: ListModel) {
         self.model = model
@@ -24,6 +40,13 @@ final class CaptureController: NSObject, NSWindowDelegate {
         panel.setContentSize(host.fittingSize)
         panel.delegate = self
         self.panel = panel
+        NotificationCenter.default.addObserver(self, selector: #selector(didUnhide), name: NSApplication.didUnhideNotification, object: nil)
+    }
+
+    @objc private func didUnhide() {
+        guard rehideOnClose, isOpen else { return }
+        unhidden = NSApp.windows.filter { $0 !== panel && $0.isVisible }
+        unhidden.forEach { $0.orderOut(nil) }
     }
 
     var isOpen: Bool { panel.isVisible }
@@ -41,6 +64,10 @@ final class CaptureController: NSObject, NSWindowDelegate {
             let size = panel.frame.size
             panel.setFrameTopLeftPoint(NSPoint(x: area.midX - size.width / 2, y: area.maxY - area.height * 0.22))
         }
+        // Ordering any window front unhides a hidden app, and the main window
+        // came up over the app you were in. The unhide lands a moment later
+        // (didUnhide), where those windows are put away again.
+        rehideOnClose = NSApp.isHidden
         panel.makeKeyAndOrderFront(nil)
         if let field { panel.makeFirstResponder(field) }
     }
@@ -51,6 +78,21 @@ final class CaptureController: NSObject, NSWindowDelegate {
         text = ""
         panel.undoManager?.removeAllActions()
         panel.orderOut(nil)
+        rehide()
+    }
+
+    /// Back to hidden, unless Doot came to the front meanwhile (a Dock click).
+    private func rehide() {
+        guard rehideOnClose else { return }
+        rehideOnClose = false
+        let windows = unhidden
+        unhidden = []
+        guard NSWorkspace.shared.frontmostApplication != NSRunningApplication.current else {
+            windows.forEach { $0.orderFront(nil) }
+            return
+        }
+        windows.forEach { $0.orderBack(nil) }
+        NSApp.hide(nil)
     }
 
     /// Return (`keepOpen` false) and ⇧Return. A blank field saves nothing;
@@ -98,25 +140,42 @@ final class CapturePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     /// No main-window command may fire while the panel is key (RESEARCH Part
-    /// 2): the text keys go to the field, every other Command shortcut is
-    /// swallowed, so ⌘N or ⌘1 never touch the hidden main window and ⌘Q
-    /// does not quit Doot from another app.
+    /// 2): no Command key reaches the main menu, so ⌘N or ⌘1 never touch the
+    /// hidden main window and ⌘Q does not quit Doot from another app. The
+    /// pasteboard and undo keys are sent as actions; ⌃⌘Space opens Emoji &
+    /// Symbols; every other Command key goes to the field as a key press, so
+    /// its text bindings (⌘← ⌘→ ⌘⌫ ⌘↑ ⌘↓) work and the rest do nothing.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard event.type == .keyDown, event.modifierFlags.contains(.command) else {
             return super.performKeyEquivalent(with: event)
         }
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        let action: String? = switch (flags, event.charactersIgnoringModifiers?.lowercased()) {
+        let action: String? = switch (flags, Self.key(event)) {
         case ([.command], "x"): "cut:"
         case ([.command], "c"): "copy:"
         case ([.command], "v"): "paste:"
         case ([.command], "a"): "selectAll:"
         case ([.command], "z"): "undo:"
         case ([.command, .shift], "z"): "redo:"
+        case ([.command, .control], " "): "orderFrontCharacterPalette:"
+        // ⌘⌫ by name: the key binding is for U+007F, and some events carry U+0008.
+        case ([.command], "\u{7f}"), ([.command], "\u{8}"): "deleteToBeginningOfLine:"
         default: nil
         }
-        if let action { NSApp.sendAction(Selector(action), to: nil, from: self) }
+        if let action {
+            NSApp.sendAction(Selector(action), to: nil, from: self)
+        } else if let editor = firstResponder as? NSTextView {
+            editor.interpretKeyEvents([event])
+        }
         return true
+    }
+
+    /// The key's letter. On a non-Latin input source the characters are not
+    /// Latin, so fall back to the key's place on a US keyboard.
+    private static func key(_ event: NSEvent) -> String? {
+        let chars = event.charactersIgnoringModifiers?.lowercased()
+        if let chars, chars.unicodeScalars.allSatisfy(\.isASCII) { return chars }
+        return [7: "x", 8: "c", 9: "v", 0: "a", 6: "z", 49: " "][Int(event.keyCode)]
     }
 }
 
@@ -132,7 +191,7 @@ struct CaptureView: View {
                 Image(systemName: "circle")
                     .resizable()
                     .frame(width: 20, height: 20)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.55))
                     .accessibilityHidden(true)
                 CaptureField(capture: capture)
                     .frame(height: 28)
@@ -169,10 +228,10 @@ struct KeyHint: View {
             if let label { Text(label) }
         }
         .font(.subheadline)
-        // PLAN 9.1's metadata grey, not .secondary: measured on the panel
-        // over Finder, .secondary was 3.1:1 in dark (metadata 5.0:1); in light
-        // over a dark window it was 4.5:1 (metadata 2.3:1). DECISIONS, M3.
-        .foregroundStyle(Color.metadata)
+        // On glass a fixed grey cannot pass both ways: the metadata grey was
+        // 2.3:1 in light over a dark window, .secondary 3.1:1 in dark. The
+        // primary label colour, slightly softened, is measured in DECISIONS.
+        .foregroundStyle(.primary.opacity(0.8))
         .accessibilityElement(children: .combine)
     }
 }

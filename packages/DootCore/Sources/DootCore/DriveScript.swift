@@ -18,6 +18,7 @@ import Foundation
 ///     hotkey               call what the capture hotkey calls (toggle the panel)
 ///     activate com.apple.finder   make another app frontmost
 ///     menuitem Fetch Link Titles  choose a main-menu item by its title
+///     unhide               unhide Doot, as a click on its Dock icon does
 ///     settings reset       the capture shortcut, Fetch Link Titles and Launch
 ///                          at Login back to their defaults
 ///     expect …             check the state; a mismatch exits non-zero (`Expectation`)
@@ -38,6 +39,7 @@ public enum DriveStep: Equatable, Sendable {
     case activate(String)
     case menuItem(String)
     case settingsReset
+    case unhide
 
     /// `expect` lines. Titles may be quoted; `none` means nothing.
     public enum Expectation: Equatable, Sendable {
@@ -77,6 +79,11 @@ public enum DriveStep: Equatable, Sendable {
         case setting(String, Bool)
         /// `expect window "Doot Settings"`: the key window's title.
         case window(String)
+        /// `expect mainwindow shown` or `hidden`: the main window is on screen (and Doot not hidden).
+        case mainWindow(Bool)
+        /// `expect hotkey registered`: the capture hotkey's handler is registered
+        /// and its shortcut is held as a system hotkey by this process.
+        case hotkeyRegistered
     }
 
     public struct KeyPress: Equatable, Sendable {
@@ -129,6 +136,7 @@ public enum DriveStep: Equatable, Sendable {
                 else if rest.hasPrefix("window ") { steps.append(.shotWindow(String(rest.dropFirst(7)))) }
                 else { steps.append(.shot(rest)) }
             case ("hotkey", true): steps.append(.hotkey)
+            case ("unhide", true): steps.append(.unhide)
             case ("activate", false): steps.append(.activate(rest))
             case ("menuitem", false): steps.append(.menuItem(rest))
             case ("settings", false):
@@ -181,6 +189,8 @@ public enum DriveStep: Equatable, Sendable {
         case "active": return ["yes", "no"].contains(arg) ? .active(arg == "yes") : nil
         case "shortcut": return .shortcut(optional)
         case "window": return .window(arg)
+        case "mainwindow": return ["shown", "hidden"].contains(arg) ? .mainWindow(arg == "shown") : nil
+        case "hotkey": return arg == "registered" ? .hotkeyRegistered : nil
         case "setting":
             let parts = arg.split(separator: " ").map(String.init)
             guard parts.count == 2, ["fetch", "login"].contains(parts[0]), ["on", "off"].contains(parts[1]) else { return nil }

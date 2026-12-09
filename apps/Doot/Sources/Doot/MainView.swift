@@ -272,6 +272,12 @@ struct TaskRow: View {
     @Bindable var model: ListModel
     var focus: FocusState<MainView.Focus?>.Binding
     @State private var titleSelection: TextSelection?
+    /// The title's selection when the main window last lost the keys.
+    @State private var savedRange: NSRange?
+
+    private func mainWindow(_ note: Notification) -> NSWindow? {
+        (note.object as? NSWindow).flatMap { $0.identifier?.rawValue.hasPrefix("main") == true ? $0 : nil }
+    }
 
     private var isOpen: Bool { model.editingID == item.id }
 
@@ -365,12 +371,20 @@ struct TaskRow: View {
                     }
                     // Back from the capture panel (or another app) the field
                     // came back with the cursor at the start, and typing went
-                    // in front of the title (capture-over-card.drive).
+                    // in front of the title (capture-over-card.drive). Keep the
+                    // cursor where it was when the window lost the keys.
+                    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { note in
+                        guard let window = mainWindow(note) else { return }
+                        savedRange = (window.firstResponder as? NSTextView)?.selectedRange()
+                    }
                     .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
-                        guard let window = note.object as? NSWindow, window.identifier?.rawValue.hasPrefix("main") == true else { return }
+                        guard let window = mainWindow(note) else { return }
+                        let range = savedRange
                         DispatchQueue.main.async {
                             guard let editor = window.firstResponder as? NSTextView else { return }
-                            editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+                            let length = (editor.string as NSString).length
+                            let r = range.map { NSRange(location: min($0.location, length), length: min($0.length, length - min($0.location, length))) }
+                            editor.setSelectedRange(r ?? NSRange(location: length, length: 0))
                         }
                     }
             }

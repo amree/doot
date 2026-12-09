@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import Carbon.HIToolbox
 import DootCore
 import KeyboardShortcuts
 
@@ -164,7 +165,11 @@ enum Drive {
             // The same call the KeyboardShortcuts handler makes. A real press
             // cannot be simulated: CGEvent.postToPid to Doot's own pid was
             // never delivered without Accessibility (DECISIONS, M3).
-            capture.toggle()
+            guard let action = CaptureController.hotkeyAction else {
+                print("  EXPECT FAILED: the capture hotkey was never registered")
+                finish(1)
+            }
+            action()
         case .activate(let bundleID):
             broughtOtherAppForward = true
             open(["-b", bundleID])
@@ -177,6 +182,9 @@ enum Drive {
                 finish(1)
             }
             menu.performActionForItem(at: index)
+        case .unhide:
+            NSApp.unhide(nil)
+            try? await Task.sleep(for: .seconds(0.3))
         case .settingsReset:
             KeyboardShortcuts.reset(.capture)
             UserDefaults.standard.removeObject(forKey: Prefs.fetchLinkTitles)
@@ -390,6 +398,20 @@ enum Drive {
             return actual == on ? nil : "setting \(name) \(on ? "on" : "off"), found \(actual ? "on" : "off")"
         case .window(let title):
             return NSApp.keyWindow?.title == title ? nil : "window \(title), " + found(NSApp.keyWindow?.title)
+        case .mainWindow(let shown):
+            let actual = !NSApp.isHidden && NSApp.windows.contains { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }
+            return actual == shown ? nil : "mainwindow \(shown ? "shown" : "hidden"), found \(actual ? "shown" : "hidden")"
+        case .hotkeyRegistered:
+            guard CaptureController.hotkeyAction != nil else { return "hotkey registered, but registerHotkey() was never called" }
+            guard let shortcut = KeyboardShortcuts.getShortcut(for: .capture) else { return "hotkey registered, but no shortcut is set" }
+            // Carbon refuses a second registration of a key combination this
+            // process already holds: if ours succeeds, KeyboardShortcuts did not
+            // register it (or another app holds it and it failed for us too).
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(UInt32(shortcut.carbonKeyCode), UInt32(shortcut.carbonModifiers),
+                                             EventHotKeyID(signature: 0x44525654, id: 1), GetEventDispatcherTarget(), 0, &ref)
+            if let ref { UnregisterEventHotKey(ref) }
+            return status == eventHotKeyExistsErr ? nil : "hotkey registered, but \(shortcut) is not held (RegisterEventHotKey returned \(status))"
         case .focus(let what):
             let key = target(window)
             let responder = key.isVisible ? key.firstResponder : nil
@@ -426,6 +448,7 @@ enum Drive {
         case .activate(let b): "activate \(b)"
         case .menuItem(let t): "menuitem \(t)"
         case .settingsReset: "settings reset"
+        case .unhide: "unhide"
         }
     }
 }

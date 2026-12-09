@@ -18,10 +18,11 @@ Doot is not released. This file tracks what is built, what a person still has to
 ### Verified
 
 - [x] `make test`: `CaptureRules` (blank saves nothing; whitespace and line breaks collapse) and the new drive steps parse
-- [x] `make check`: the M1 and M2 scripts plus `capture`, `capture-other-app`, `capture-keys`, `capture-over-card`, `settings`, and `relaunch/4` and `5`, all with `expect` steps, on the `swift build` debug binary
+- [x] `make check`: the M1 and M2 scripts plus `capture`, `capture-other-app`, `capture-keys`, `capture-over-card`, `capture-hidden`, `settings`, and `relaunch/4` and `5`, all with `expect` steps, on the `swift build` debug binary
 - [x] Keys checked by drive in the panel: Return (saves to the Inbox, closes), `⇧Return` (saves, stays open and empty), Esc (discards), the hotkey's handler again (closes and discards), a blank Return and `⇧Return`, `⌘A`, `⌘Z`, `⇧⌘Z`; and that `⌘N`, `⌘1`, `⌘3`, `⌘K`, `⇧⌘K`, `⌘T`, `⇧⌘D`, `⌘⌫`, `⌘}`, `⌘,`, `⌘W`, `⌘Q` do nothing while it is key (the last would quit Doot without the filter)
 - [x] The panel over Finder: Finder stays the frontmost app while the panel takes the keys, and after a save (full-screen captures show Finder's menu bar both times); losing key status closes it and discards
-- [x] With a card open, a capture leaves its draft and the cursor comes back at the end of the title; an open date popover closes with no change
+- [x] With a card open, a capture leaves its draft and the cursor comes back where it was; an open date popover closes with no change
+- [x] Review M3 fixes: the hotkey leaves a hidden Doot hidden (`capture-hidden`); ⌘← ⌘→ ⌘⌫ work in the field; `make check` fails if the hotkey is not registered (two mutations checked)
 - [x] A capture leaves the main window's view and selection alone and adds no undo step; it is undated, in the Inbox
 - [x] Settings by keyboard: `⌘,` opens "Doot Settings"; Tab reaches the recorder; a press records (`⌃⌥K`), Esc cancels, `⌫` clears; Doot > Fetch Link Titles and Doot > Launch at Login flip the switches; `⌘W` gives the keys back to the main window
 - [x] A capture, the recorded shortcut and Fetch Link Titles off survive a relaunch (`relaunch/4`, `5`)
@@ -33,15 +34,17 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ### Still needs a human
 
-- [ ] **Re-sign the M3 commits.** 1Password could not sign (locked), so the M3 commits were made with `commit.gpgsign=false`. Unlock it and re-sign, e.g. `git rebase --exec 'git commit --amend --no-edit -S' 445fd24`.
+- [ ] **Re-sign the M3 commits** (including the review fixes). 1Password could not sign (locked), so the M3 commits were made with `commit.gpgsign=false`. Unlock it and re-sign, e.g. `git rebase --exec 'git commit --amend --no-edit -S' 445fd24`.
 - [ ] **Relaunch with the main window closed**: quitting with only the capture panel's app running (main window closed) relaunches with no window, as macOS restores the last windows. Decide whether Doot should always open its window at launch.
-- [ ] **The hotkey pressed from another app in the sandboxed build** (`make open`, then ⌥Space in Safari or Finder): the panel opens over that app, typing goes in, Return saves, focus goes back to the app. Pressing it again closes the panel. Drive only calls the hotkey's handler.
+- [ ] **The hotkey pressed from another app in the sandboxed build** (the only check that a real press reaches the panel; drive checks the handler is registered and the shortcut held, not a press) (`make open`, then ⌥Space in Safari or Finder): the panel opens over that app, typing goes in, Return saves, focus goes back to the app. Pressing it again closes the panel. Drive only calls the hotkey's handler.
 - [ ] **The ⌃⌥Space clash, by hand.** With only U.S. installed, ⌃⌥Space may do nothing system-wide; with a second input source it switches layouts. Decide whether ⌥Space (which then no longer types a non-breaking space in any app while Doot runs) is the default you want; record ⌃⌥Space in Settings to compare (the recorder warns about the system shortcut).
 - [ ] **A recorded shortcut works**: record another shortcut in Settings, press it from another app.
-- [ ] **Launch at Login**: the switch in the sandboxed, signed build adds Doot to System Settings > Login Items and starts it after a restart; turning it off there shows off in Settings. Drive simulates the switch and never calls `SMAppService`.
+- [ ] **Launch at Login**: the switch in the sandboxed, signed build adds Doot to System Settings > Login Items and starts it after a restart; turning it off there shows off in Settings and in the Doot menu after switching back to Doot; "Requires approval" shows its line and the button opens Login Items; a failed register shows its message.
+- [ ] **With Doot hidden (⌘H)**, the hotkey leaves the main window hidden, and a Dock click afterwards brings it back.
+- [ ] **⌃⌘Space in the capture field** opens Emoji & Symbols, and **⌘V on a non-Latin input source** pastes. Drive simulates the switch and never calls `SMAppService`.
 - [ ] **`⌘V` in the panel** pastes text (drive does not touch the clipboard).
 - [ ] **The panel over a full-screen app and on another Space**, and on the screen with the pointer when there are two displays.
-- [ ] **Liquid Glass look** of the panel: in light appearance over a dark window the glass reads mid-grey and the footer hints measure 2.3:1 (5.0:1 in dark); over light windows it should read as the canvas's pale panel. Compare with the canvas by eye.
+- [ ] **Liquid Glass look** of the panel: in light appearance over a dark window the glass reads mid-grey and the footer hints measure 7.1:1 (7.8:1 in dark) since the review fixes; over light windows it should read as the canvas's pale panel. Compare with the canvas by eye.
 - [ ] **VoiceOver**: the panel reads "New Task", the field "New task"; the Settings rows and the recorder are reachable.
 - [ ] **Clicking**: the recorder's clear button, the two switches in Settings, a click outside the panel (discards).
 

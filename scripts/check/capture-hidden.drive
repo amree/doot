@@ -1,0 +1,28 @@
+# Review M3 must-fix 1: with Doot hidden (⌘H), the hotkey unhid the whole app
+# and the main window came up over the app you were in. It stays hidden while
+# the panel is open, after a save and after Esc, and comes back when Doot is
+# unhidden (a Dock click).
+seed
+key cmd+h
+wait 0.5
+expect active no
+expect mainwindow hidden
+hotkey
+expect panel open
+expect focus panel
+expect mainwindow hidden
+type Captured while hidden
+key return
+expect panel closed
+wait 0.3
+expect mainwindow hidden
+expect active no
+hotkey
+expect mainwindow hidden
+key esc
+wait 0.3
+expect mainwindow hidden
+unhide
+expect mainwindow shown
+key cmd+1
+expect todo "Captured while hidden"

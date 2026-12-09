@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return event
         }
         capture = CaptureController(model: .main)
-        KeyboardShortcuts.onKeyDown(for: .capture) { [capture] in capture?.toggle() }
+        capture.registerHotkey()
         #if DEBUG
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshots"), i + 1 < args.count {
