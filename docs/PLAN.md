@@ -269,7 +269,7 @@ The sketch above shows structure only. The look follows the Things 3 inspiration
 - Row: status circle, title, then right-aligned source host (grey, with a link glyph; clickable, opens the link) and due text. Due text appears only where the section header does not already say it. Overdue text is red with a small flag.
 - Return or double-click opens the row in place as a card: the title becomes editable and one line of chips shows the task's status, date and link. The rest of the list dims. Cmd-Return or Esc closes it. There is no notes field and no separate detail pane. Clicking the date chip, or the due text on a closed row, opens the date popover.
 - Keyboard. The full map, with scopes, lives in RESEARCH.md (Part 2, section 2) and is the source; this is the summary.
-  - Views: Cmd-1 to Cmd-7 in sidebar order, Cmd-} and Cmd-{ for next and previous view, Cmd-0 shows the main window, Control-Cmd-S hides the sidebar, Cmd-F filters.
+  - Views: Cmd-1 to Cmd-7 in sidebar order, Cmd-} and Cmd-{ for next and previous view, Cmd-0 shows the main window, Control-Cmd-S hides the sidebar, Cmd-F searches every task (section 8.2.1).
   - List: arrows (or J and K) move, Shift-arrows extend, Cmd-A selects all, Return opens the task as a card, Cmd-N adds a task and opens it.
   - Status: Space or Cmd-K toggles Done, P or Shift-Cmd-K toggles In progress, Option-Cmd-K marks as Todo.
   - Dates: Shift-Cmd-D (or D) opens the date popover, Cmd-T (or T) due today, Shift-Cmd-T due tomorrow, Shift-Cmd-I clears the date (moves to Inbox), Shift-Cmd-R reschedules overdue to today. Cmd-S is left unbound so Save is not redefined.
@@ -277,6 +277,18 @@ The sketch above shows structure only. The look follows the Things 3 inspiration
   - Card: Cmd-Return or Esc closes and keeps the changes (Cmd-Z reverts them); Cmd-Delete deletes. Single-letter keys are off while a card is open.
 - The right-click menu on a row: Todo, In progress, Done (check on the current one), Set Date…, Open Link, Delete. It shows no keyboard shortcuts, and Open Link is left out when the task has no link. Every item also exists in the menu bar (section 8.6).
 - Completing a task: the check draws in (about 200 ms), the title fades to grey and is struck through, and the row stays where it is. With Reduce Motion on, the state changes without animation.
+
+### 8.2.1 Search
+
+One global search, in the system search field at the trailing end of the toolbar (`.searchable`). Research, the full key and focus tables and the implementation notes are in RESEARCH.md, Part 4; this is the summary.
+
+- **Scope.** Every task, Done included, whatever view was showing. It is not a filter of the current view: the views overlap, and a task due after next month is in none of them, so search is the only way to reach it.
+- **Matching.** The title and the link (the whole URL, so the host too). Every word typed must be found; case and accents are ignored; a word matches anywhere ("new" finds "renewal"). Dates are not matched ("fri" finds only titles containing "fri"). No operators, scopes, saved searches, recents or suggestions.
+- **Results** replace the list as you type; the toolbar title reads "Search" with "4 results" under it, and no sidebar row is selected. Each task appears once: live tasks first with no header (by due date, undated last; a task completed today stays here, struck through), then a "Done" header and earlier completions, newest first. Every row says where it lives at the right: its due text ("2d late", "Today", "Sat", "Mon 4 Jan"), "Inbox" for no date, the completion day under Done. The matched letters of the title or host are semibold.
+- **Results are the ordinary list.** Return opens the card in place; Space, P, T, D, O and every Task command work on the selection.
+- **Keys.** Cmd-F focuses the field and selects its text. Down-arrow or Return moves to the first result. Esc, in the field or in the results, clears the search and returns to the view and row from before it. Cmd-1 to Cmd-7, the sidebar and Cmd-N also leave the search.
+- **Empty field:** the current view is unchanged. **No results:** the system's `ContentUnavailableView.search`: "No Results for “dentsit”", "Check the spelling or try a new search."
+- **VoiceOver.** The result count is announced when typing pauses; a row always reads its date.
 
 ### 8.3 Capture panel
 
@@ -310,7 +322,7 @@ One pane: hotkey recorder, launch at login, fetch link titles.
 
 The app follows the macOS HIG. In practice:
 
-- **Structure.** A standard `NavigationSplitView` sidebar with a unified toolbar. The toolbar holds the view title and subtitle on the left and one group on the right: Filter (magnifying glass, Cmd-F) and New Task (plus, Cmd-N). The sidebar has the standard hide-sidebar button.
+- **Structure.** A standard `NavigationSplitView` sidebar with a unified toolbar. The toolbar holds the view title and subtitle on the left and, on the right, New Task (plus, Cmd-N) and the system search field (Cmd-F, section 8.2.1). The canvas frames made before the search design draw a magnifying-glass button in its place; the system does not offer that on macOS. The sidebar has the standard hide-sidebar button.
 - **Controls.** Standard controls throughout: `List` rows, a context `Menu`, a `popover` with an arrow, `Form` with `.formStyle(.grouped)` and `Toggle` switches in Settings, and bordered or prominent push buttons. The Settings window has only its close button enabled.
 - **Type.** The macOS text styles, never web sizes: Body 13 for task titles and sidebar items, Headline 13 semibold for section headers, Title 2 17 for day numbers, Subheadline 11 for metadata, counts and the toolbar subtitle, Footnote 10 for weekday initials, Title 1 22 for the capture field.
 - **Colour.** Semantic colours in code, so light, dark and Increase Contrast are handled by the system, with two exceptions for contrast (decided 2026-12-10): the metadata grey (#5C5C61 light, #AEAEB2 dark; the system's secondary label colour is 3.9:1 on white) and the overdue red (#D92D20 light, #FF6B61 dark; `systemRed` is 3.6:1 on white) are code-defined dynamic colours, and under Increase Contrast they become `labelColor` and `systemRed`. Otherwise: `labelColor`, `secondaryLabelColor`, `tertiaryLabelColor` / `placeholderTextColor`, `separatorColor`, the app accent colour (indigo, from the asset catalog with light, dark and high-contrast variants), and `systemRed`, `systemOrange`, `systemGreen` for overdue, in progress and done. The hex values in section 9 are stand-ins for drawing mockups. State is never shown by colour alone: overdue has a flag and the word "late", statuses have distinct glyph shapes.
@@ -325,7 +337,7 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 |---|---|
 | Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles · Services · Hide Doot, Hide Others, Show All · Quit Doot |
 | File | New Task `⌘N` · Open Task (Return, handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
-| Edit | Undo, Redo · Cut, Copy, Paste, Delete, Select All · Find > Filter `⌘F` |
+| Edit | Undo, Redo · Cut, Copy, Paste, Delete, Select All · Find > Search `⌘F` |
 | View | Inbox … Done `⌘1`–`⌘7` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Enter Full Screen `⌃⌘F` |
 | Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Reschedule Overdue `⇧⌘R` |
 | Window | Minimize, Zoom · Bring All to Front · Today (the main window) `⌘0` |
@@ -375,7 +387,7 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | Magic Plus drag | It is a touch gesture for placing items in projects and headings. Doot has a plus button, Cmd-N and the hotkey. |
 | Calendar events in Today | Needs calendar permission and a second data source. |
 | Quick Entry with Autofill | It reads the frontmost app through a helper; capture is paste only by decision. |
-| Type Travel and Quick Find | Seven views fit on Cmd-1 to Cmd-7. |
+| Type Travel and Quick Find | Seven views fit on Cmd-1 to Cmd-7. Search is the toolbar field on Cmd-F (section 8.2.1), not a popover opened by typing: bare letters are list commands. |
 | Mini month grid | Tried, removed for simplicity. |
 | Manual reordering | The model has no order field; rows sort by date, then creation. |
 
@@ -390,14 +402,14 @@ The design follows Apple's macOS Human Interface Guidelines (section 8.5). Where
 | 20 pt day numbers | 17 pt (Title 2). |
 | Soft tinted row selection | The standard list selection: accent fill with white text while the list has focus. |
 | Things' custom dark When sheet | A standard popover with an arrow, a text field with the system focus ring, and the system graphical date picker. |
-| A floating round plus button | Toolbar items in one glass group: Filter and New Task. |
+| A floating round plus button | Toolbar items: New Task and the system search field. |
 | Cmd-S for the date popover | Shift-Cmd-D. Cmd-S means Save on the Mac and is left unbound. |
 
 Two Things-style choices are kept and flagged for the HIG audit in RESEARCH.md. The status control is a circle, not the square macOS checkbox, because it has three states; it uses the SF Symbols `circle` family as Reminders does. The open-in-place card is a custom content view; it is built from a standard text field and buttons and uses no glass.
 
 ## 9. Mockup brief (for Canva)
 
-This section is written to be turned straight into Canva designs. Twelve frames, plus one optional dark frame, plus frame 14 (a task open as a card). The mockups now live on a Claude Design canvas, which also holds a status-menu frame and a link-resolving capture frame.
+This section is written to be turned straight into Canva designs. Twelve frames, plus one optional dark frame, plus frame 14 (a task open as a card), plus frames 15 and 16 (search). The mockups now live on a Claude Design canvas, which also holds a status-menu frame and a link-resolving capture frame.
 
 ### 9.1 Shared specifications
 
@@ -531,6 +543,15 @@ A small window, 480 x 260 px, centred, title bar text "Doot Settings". Only the 
 
 **Frame 14. Task open as a card** (frame 1 with "Review launch checklist" open)
 The row becomes a white card, radius 10, 12 px wider than the list on each side, shadow (0, 10, blur 30, black 16%). Line 1: status circle and the title (13 regular) with a text cursor. Line 2, indented to the title: three chips (chip fill, 12 medium): circle "Todo" · calendar "Today" · link "3.basecamp.com/…/todos/789"; right, key hint "⌘↩". Every other row and header is at 40% opacity.
+
+**Frame 15. Search, with results** (no sidebar row selected)
+Title "Search", subtitle "4 results". The toolbar's right side is not the capsule of the other frames: a round glass button (36 px) with the plus, then the system search field, a glass capsule 240 x 36 px with a 14 px magnifying glass in Secondary, the typed text "new" (13 regular, Primary), a grey clear button at its right end, and the focus ring (accent at 45%, 3.5 px) because the field has focus. In each title the letters that match, "new", are 13 bold.
+- No header: (todo) "Reply to landlord about renewal" · right: link glyph "Mail" · "2d late" in red with the flag. This row is selected while focus is in the field, so its fill is grey #E4E4E9 and its text stays Primary. · (todo) "Renew car insurance" · right: "Sat" · (todo) "Renew domain name" · right: "Mon 4 Jan"
+- Section "Done": (done) "Order new keyboard" · right: "Wed 9 Dec"
+- No "+ New task" row.
+
+**Frame 16. Search, no results** (no sidebar row selected)
+Title "Search", subtitle "No results". The same toolbar with "dentsit" in the field. Content area empty except a centred block, laid out as in frame 8: a 48 px magnifying glass in Tertiary; headline "No Results for “dentsit”" (17 semibold, Primary); line "Check the spelling or try a new search." (13, Secondary). No button.
 
 ## 10. Tech stack
 
@@ -726,7 +747,7 @@ Each step leaves a working app. Estimates are focused working time for one devel
 | 3 | Capture panel and global hotkey: `NSPanel`, `KeyboardShortcuts`, Settings pane with recorder. Verify the Swift 6 build and the sandboxed hotkey. Verify that Control-Option-Space does not clash with the system's "Select next input source" shortcut; if it does, make Option-Space the default. | Capture from any app. | 1.5 days |
 | 4 | Date parser (pre-pass plus `NSDataDetector`), date chip in the panel, parser in the date popover. Tests from the table in section 6. | "fri" works. | 1 day |
 | 5 | Links: paste handling, clipboard title, per-host rules, `LPMetadataProvider` fetch with the login-page check, link chip, clipboard hint via the detect API. Tests for the host rules. Verify the detect API, clipboard titles, and LinkPresentation under strict concurrency. | Pasted links get titles. | 2 days |
-| 6 | Polish: launch at login, empty states, keyboard shortcuts, VoiceOver labels, Liquid Glass pass on panel and window, Filter (`⌘F`, the toolbar search button) and Window > Today `⌘0`. | **v1: daily-driver quality.** | 1 day |
+| 6 | Polish: launch at login, empty states, keyboard shortcuts, VoiceOver labels, Liquid Glass pass on panel and window, Search (`⌘F`: one global search in the toolbar's system search field, section 8.2.1 and RESEARCH Part 4; `Search` rules and tests in `DootCore` first, then `.searchable`, with `↓`, `Esc` and focus checked by drive) and Window > Today `⌘0`. | **v1: daily-driver quality.** | 1 day |
 | 7 | Final app icon in Icon Composer. | A real icon. | 1 day |
 | 8 | App Store preparation, following section 12.1: privacy manifest, `LISTING.md`, screenshots, site with privacy and support pages, review notes and recording, security pass, TestFlight, submit. | Submitted. | 2 days |
 
@@ -818,6 +839,7 @@ Each has a default that the plan already assumes. Nothing is blocked on these.
 15. **Shortcut for Set Date.** Decided: Shift-Cmd-D. Cmd-S is left unbound.
 16. **Scope adds from the research** (command palette, one day later or earlier, Copy Link, drag and drop). Decided: all skipped for v1; listed under "Later" in section 4.
 17. **App icon.** Decided: concept 1, the two glass beads. Master at `design/icon.svg`; build notes in section 11.
+18. **What Return does on a search result.** Default: it opens the card in place, as in every list. The alternative is to leave the search and show the task in its view, as Things does; RESEARCH Part 4, section 6, has the reasons for the default.
 
 ## 15. Sources
 
