@@ -85,7 +85,11 @@ public enum ViewRules {
     /// The sections of a view, top to bottom. A task appears at most once per
     /// view. Done tasks stay in place until the end of the day they were
     /// completed (PLAN 3.4); the Done view lists every completed task.
-    public static func sections(_ kind: ViewKind, tasks: [TaskInfo], now: Date, calendar cal: Calendar) -> [ListSection] {
+    /// `markedDoneFromInProgress`: tasks that went from In progress to Done
+    /// today. They stay in Today's In progress section, where they were,
+    /// rather than vanish from Today (review M2, must-fix 1).
+    public static func sections(_ kind: ViewKind, tasks: [TaskInfo], markedDoneFromInProgress kept: Set<UUID> = [],
+                                now: Date, calendar cal: Calendar) -> [ListSection] {
         let visible = tasks.filter {
             ListRules.isVisible(status: $0.status, completedAt: $0.completedAt, now: now, calendar: cal)
         }
@@ -104,8 +108,9 @@ public enum ViewRules {
         case .today:
             // In progress first, whatever its date; then overdue (Done ones
             // finished today stay there); then today's.
-            let inProgress = byDue(visible.filter { $0.status == .inProgress })
-            let rest = visible.filter { $0.status != .inProgress }
+            let isInProgress = { (t: TaskInfo) in t.status == .inProgress || (t.status == .done && kept.contains(t.id)) }
+            let inProgress = byDue(visible.filter(isInProgress))
+            let rest = visible.filter { !isInProgress($0) }
             let overdue = byDue(rest.filter { $0.due.map { $0 < today } ?? false })
             let due = byDue(rest.filter { $0.due.map { cal.isDate($0, inSameDayAs: today) } ?? false })
             return [(ListSection.Kind.inProgress, inProgress), (.overdue, overdue), (.today, due)]
@@ -136,6 +141,17 @@ public enum ViewRules {
         let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return sections(kind, tasks: tasks, now: now, calendar: cal)
             .flatMap(\.ids).filter { byID[$0]?.status != .done }.count
+    }
+
+    /// The first view, in sidebar order, that shows any of `ids`: where undo
+    /// goes when what it restored is not in the current view (RESEARCH Part 3,
+    /// 11). Nil when no view shows them (a date beyond next month).
+    public static func view(showing ids: Set<UUID>, tasks: [TaskInfo], markedDoneFromInProgress kept: Set<UUID> = [],
+                            now: Date, calendar cal: Calendar) -> ViewKind? {
+        ViewKind.allCases.first { kind in
+            sections(kind, tasks: tasks, markedDoneFromInProgress: kept, now: now, calendar: cal)
+                .contains { !ids.isDisjoint(with: $0.ids) }
+        }
     }
 
     /// The date a task added in this view gets, so it stays in the view

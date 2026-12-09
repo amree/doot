@@ -224,6 +224,61 @@ extension Calendar {
         #expect(next.contains("Send invoice"))
     }
 
+    @Test func inProgressMarkedDoneStaysInTodayUntilTheDayEnds() {
+        // Follow up (due Mon 14) is In progress, so it is in Today; marked
+        // Done it stays there, struck through, and is not counted.
+        var c = canvas
+        let id = c.tasks[9].id
+        c.tasks[9].status = .done
+        c.tasks[9].completedAt = now
+        let kept: Set<UUID> = [id]
+        let v = ViewRules.sections(.today, tasks: c.tasks, markedDoneFromInProgress: kept, now: now, calendar: cal)
+        #expect(v.map(\.kind) == [.inProgress, .overdue, .today])
+        #expect(v[0].ids.map { c.names[$0]! } == ["ENG-482", "Follow up"])
+        #expect(ViewRules.count(.today, tasks: c.tasks, now: now, calendar: cal) == 4)
+        // Without the mark it would have left Today at once.
+        #expect(!ViewRules.sections(.today, tasks: c.tasks, now: now, calendar: cal).flatMap(\.ids).contains(id))
+        // Only marked tasks stay: another task Done today, due Wednesday,
+        // does not join Today.
+        c.tasks[10].status = .done
+        c.tasks[10].completedAt = now
+        #expect(!ViewRules.sections(.today, tasks: c.tasks, markedDoneFromInProgress: kept, now: now, calendar: cal)
+            .flatMap(\.ids).contains(c.tasks[10].id))
+        // The next day it is gone.
+        let tomorrow = cal.at(2026, 12, 11, 9)
+        #expect(!ViewRules.sections(.today, tasks: c.tasks, markedDoneFromInProgress: kept, now: tomorrow, calendar: cal)
+            .flatMap(\.ids).contains(id))
+    }
+
+    @Test func viewShowingFindsWhereUndoGoes() {
+        let c = canvas
+        let ids = { (name: String) in Set(c.names.filter { $0.value == name }.keys) }
+        let view = { (name: String) in ViewRules.view(showing: ids(name), tasks: c.tasks, now: now, calendar: cal) }
+        #expect(view("Call the bank") == .inbox)
+        #expect(view("Send invoice") == .today)
+        #expect(view("Draft Q1") == .thisWeek)
+        #expect(view("Follow up") == .nextWeek)
+        #expect(view("Domain") == .nextMonth)
+        #expect(view("Keyboard") == .done)
+        let far = TaskInfo(id: UUID(), status: .todo, due: cal.at(2027, 6, 1), createdAt: now, completedAt: nil)
+        #expect(ViewRules.view(showing: [far.id], tasks: [far], now: now, calendar: cal) == nil)
+    }
+
+    /// Review M2, should-fix 6: a range start that skipped `startOfDay`
+    /// would carry Santiago's 01:00 day start into next week.
+    @Test func nextWeekFromTheDayWithNoMidnightStartsAtMidnight() throws {
+        let santiago = calendar("America/Santiago", firstWeekday: 1)
+        let next = try #require(range(.nextWeek, santiago.at(2026, 9, 6, 12), santiago))
+        #expect(next.0 == santiago.at(2026, 9, 13))
+        #expect(santiago.dateComponents([.hour, .minute], from: next.0) == DateComponents(hour: 0, minute: 0))
+    }
+
+    /// Review M2, should-fix 6: Done groups by completion day, not due day.
+    @Test func doneGroupsByCompletionDay() {
+        let t = TaskInfo(id: UUID(), status: .done, due: cal.at(2026, 12, 3), createdAt: now, completedAt: cal.at(2026, 12, 9, 15))
+        #expect(ViewRules.sections(.done, tasks: [t], now: now, calendar: cal).map(\.kind) == [day(9)])
+    }
+
     @Test func overdueIsBeforeTodayAndNotDone() {
         let t = { (due: Date?, s: Status) in TaskInfo(id: UUID(), status: s, due: due, createdAt: now, completedAt: nil) }
         #expect(ViewRules.isOverdue(t(cal.at(2026, 12, 9), .todo), now: now, calendar: cal))

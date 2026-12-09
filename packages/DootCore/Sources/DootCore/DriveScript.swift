@@ -141,7 +141,7 @@ public enum DriveStep: Equatable, Sendable {
         case "missing": return .missing(arg)
         case "editing": return .editing(optional)
         case "undo": return .undo(optional)
-        case "focus": return ["text", "list", "popover"].contains(arg) ? .focus(arg) : nil
+        case "focus": return ["text", "list", "popover", "sidebar"].contains(arg) ? .focus(arg) : nil
         default: return nil
         }
     }

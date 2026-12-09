@@ -83,7 +83,7 @@ import Testing
     }
 
     @Test func rejectsBadExpectations() {
-        for line in ["now tomorrow", "expect due Call 2026", "expect due \"Call\" soon", "expect counts 1 x", "expect popover maybe", "expect count many", "expect focus sidebar", "expect colour red", "expect done", "appearance blue", "seed 0"] {
+        for line in ["now tomorrow", "expect due Call 2026", "expect due \"Call\" soon", "expect counts 1 x", "expect popover maybe", "expect count many", "expect focus window", "expect colour red", "expect done", "appearance blue", "seed 0"] {
             #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse(line) }
         }
     }

@@ -19,6 +19,13 @@ import Testing
         #expect(p[2].hint == "Mon 4 Jan")
     }
 
+    /// Review M2, should-fix 6: Tomorrow is the next calendar day, not
+    /// 24 hours on: New York's 1 November 2026 has 25 hours.
+    @Test func tomorrowOnA25HourDay() {
+        let ny = calendar("America/New_York")
+        #expect(DateRules.presets(now: ny.at(2026, 11, 1, 9), calendar: ny)[1].date == ny.at(2026, 11, 2))
+    }
+
     @Test func typedTextPicksAPreset() {
         let p = DateRules.presets(now: now, calendar: cal)
         #expect(DateRules.presetIndex(matching: "tom", in: p) == 1)
@@ -41,6 +48,8 @@ import Testing
         #expect(text(11, 12, .todo, false)! == ("Tomorrow", false))
         #expect(text(16, 12, .todo, false)! == ("Wed", false))
         #expect(text(18, 12, .todo, false)! == ("Fri 18 Dec", false))
+        // Exactly a week ahead is a date, not a weekday (should-fix 6).
+        #expect(text(17, 12, .todo, false)! == ("Thu 17 Dec", false))
         #expect(text(4, 1, .todo, false)?.text == "Mon, 4 Jan 2027")  // the locale adds the comma with a year
         // Today's In progress section: today goes without saying, other dates show.
         #expect(DateRules.dueText(cal.at(2026, 12, 10), status: .inProgress, headerSaysDate: false, inToday: true, now: now, calendar: cal) == nil)
