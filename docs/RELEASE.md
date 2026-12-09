@@ -17,16 +17,17 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 - [x] `make test`: `Status`, `ListRules` (visibility, order, selection after delete, J/K) and the drive script parser pass
 - [x] `make build`, `make xcbuild`, and `make app` (release; `strings` finds no `--drive`, `--snapshots` or `DOOT_STORE` in the binary)
-- [x] `make drive` on the Xcode Debug bundle: `⌘N`, typing, Return, `↑`, `K`, `↓`, Space, `⌫`, `⌘Z`, Return to edit, Esc, `⌘K`, `⌘⌫`, and Esc discarding an empty new task, each with the expected rows, selection and undo title; screenshots in `.build/drive/`
+- [x] `make drive` on the Xcode Debug bundle: `⌘N`, typing, Return, `↑`, `K`, `↓`, Space, `⌫`, `⌘Z`, Return to edit, Esc, `⌘A` and `⌘↩` in the title, `⌘A` and `⌘K` on the list, `⌘⌫`, and an empty or deleted new task leaving no undo step, each with the expected rows, selection and undo title; screenshots in `.build/drive/`
+- [x] Tasks saved to a file store reload on the next launch (two drive runs with `DOOT_STORE` on a scratch file, debug build)
 - [x] Every M1 shortcut is a menu item (drive's `menu` step): New Task `⌘N`, Open Task, Close Task `⌘↩`, Delete `⌘⌫`, Mark as Done `⌘K`, Undo and Redo
 - [x] `make snapshots`: Inbox, Inbox with a Done row, empty Inbox, light and dark; rows 28 pt, compared with the canvas Inbox frame
 
 ### Still needs a human
 
 - [ ] **Real key presses.** Drive posts real `NSEvent`s inside the app, but nobody has pressed Space, Return, `⌫`, `⌘K`, `⌘⌫`, `⌘Z` on a keyboard in the sandboxed build. Especially `⌘K` and `⌘⌫` right after moving the selection (the stale-menu fix, DECISIONS).
-- [ ] **Redo with `⇧⌘Z`.** Drive could not trigger it; check that it redoes a delete and a Mark as Done.
+- [ ] **Redo with `⇧⌘Z`.** Drive could not trigger it, with or without the menu-refresh monitor; check that it redoes a delete and a Mark as Done.
 - [ ] **Menus opened with the mouse** show the right enabled state and "Undo Delete Task"-style names.
-- [ ] **Tasks survive a relaunch** of the sandboxed build (`make open`, add a task, quit, reopen). Drive and snapshots use an in-memory store.
+- [ ] **Tasks survive a relaunch of the sandboxed build** (`make open`, add a task, quit, reopen). Only the unsandboxed debug build was checked, on a scratch store.
 - [ ] **Clicking**: the status circle toggles Done, double-click opens a row, the host opens the link, clicking away from an open title keeps it.
 - [ ] **VoiceOver** reads a row as one element ("Call the bank, to do, has link") with Mark as done and Delete actions.
 - [ ] **Light appearance on screen.** The machine was in dark mode; light was only seen in snapshots, where the sidebar does not render.

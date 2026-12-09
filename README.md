@@ -64,7 +64,7 @@ make clean
 
 ## Test tools
 
-Both are compiled into debug builds only (`#if DEBUG`), and both force an in-memory store however they are launched, so they never touch saved tasks.
+Both are compiled into debug builds only (`#if DEBUG`) and never open the real store: snapshots are always in memory, and drive is in memory unless `DOOT_STORE` names a file (to check that tasks survive a relaunch).
 
 ### `make snapshots`
 
