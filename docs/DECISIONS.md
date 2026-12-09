@@ -11,7 +11,7 @@ Design only, for M6; no code yet. Research and the full spec: RESEARCH Part 4. S
 **Decided by Claude overnight, user may revisit:**
 - **`⌘F` is a global search, not a filter of the current view** (it was "Filter" in PLAN and RESEARCH Part 2). It lives in the system toolbar search field (`.searchable`), matches the title and the link, and covers every task, Done included. The views overlap and a task due after next month is in none, so a filter of one view cannot answer "where is that task?".
 - **Results are the ordinary task list**, each task once: live tasks by due date, then "Done". Each row says its date, or "Inbox". The matched letters are semibold.
-- **Return on a result opens the card in place**, as in every list. The alternative (leave the search and show the task in its view) is PLAN open question 18.
+- **Return on a result opens the card in place**, as in every list. This departs from the brief for the search research, which asked for "Return opens the task in its view"; that behaviour is specified in RESEARCH Part 4, section 6, and is PLAN open question 18.
 - **No date matching ("fri"), no operators, scopes, saved searches, recents or suggestions; no Quick Find popover; no type-to-search**, since the bare letters are list commands.
 - **The toolbar shows the system search field, not the canvas's magnifying-glass button**: `SearchToolbarBehavior.minimize` is unavailable on macOS (read from the 27.2 SDK).
 
