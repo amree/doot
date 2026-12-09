@@ -39,6 +39,7 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
     ListRules.swift         Done visibility, order, where selection goes, link labels
     Views.swift             the seven views: date ranges, sections, counts, new-task dates
     DateRules.swift         presets, due text ("2d late"), day headers, whole-day counts
+    CalendarDay.swift       a due date as a calendar day (yyyymmdd), the same in any time zone
     DriveScript.swift       the drive-mode script format and its parser
   Tests/                    Swift Testing, one test per stated rule
 
@@ -109,7 +110,7 @@ expect done "X" / expect todo "X" a row with this title and status
 expect missing "X"                no row has this title
 expect editing "draft"            the open row's draft (or: none)
 expect undo "Undo Delete Task"    the undo title (or: none)
-expect focus text / list / popover   what has keyboard focus (popover: its field)
+expect focus text / list / sidebar / popover   what has keyboard focus (popover: its field)
 ```
 
 A failed `expect` prints `EXPECT FAILED` with what it found and exits 1, so `make check` stops. Every bug fixed in the app gets a script in `scripts/check/` that fails before the fix and passes after.

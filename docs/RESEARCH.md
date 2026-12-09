@@ -242,7 +242,8 @@ Two things are tracked: which region has keyboard focus (sidebar, list, a text f
 | Moment | Focus | Selection |
 |---|---|---|
 | Launch, or window reopened | List, in Today | First row (In progress, else Overdue, else Today). |
-| Switch view (`⌘1`–`⌘7`, sidebar) | List | The row last selected in that view if it is still there, else the first row. |
+| Switch view (`⌘1`–`⌘7`, `⌘}` `⌘{`) | List | The row last selected in that view if it is still there, else the first row. |
+| Switch view in the sidebar (`↑` `↓`, click) | Stays in the sidebar; `→` or Return enters the list (decided 2026-12-10, matching the mouse-free audit) | Same as above. |
 | Capture panel opens | Panel text field | Main window untouched. |
 | Capture saved | Back to the previous app. Doot is never activated. | If the main window is visible, the new row appears but selection does not move. |
 | `⌘N` | Title field of the new card | After `⌘↩` or `Esc`, the new row is selected. |

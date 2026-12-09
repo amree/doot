@@ -17,7 +17,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 ### Verified
 
 - [x] `make test`: view ranges (week start Monday and Sunday, month edges, leap February, year rollover, DST in New York and Santiago), Today's sections and their priority, day groups, Done view, sidebar counts, new-task dates, subtitles, presets, due text, day headers, link chip, drive parser
-- [x] `make check`: the M1 scripts plus `views`, `status`, `dates`, `date-popover`, `card`, `new-task-views`, `day-change`, `undo-other-view` and `popover-long-list`, all with `expect` steps, on the `swift build` debug binary
+- [x] `make check`: the M1 scripts plus `views`, `status`, `dates`, `date-popover`, `card`, `new-task-views`, `day-change`, `undo-other-view`, `popover-long-list`, `popover-cmd-delete` and `sidebar`, all with `expect` steps, on the `swift build` debug binary
 - [x] Keys checked by drive: `⌘1`–`⌘7`, `⌘}`, `⌘{`; Space, P, `⌘K`, `⇧⌘K`, `⌥⌘K`; T, `⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`; D and `⇧⌘D`, then `↓` `↑` Return, typed preset names, Esc, and the calendar by arrows and Return; Return to open a card, the Task menu on the open card, `⌘↩` and Esc; `⌘N` in each view; `⇧⌘Z` redo
 - [x] The midnight refresh: drive moves the clock and posts the day-change notification; Done rows leave and Overdue moves (`day-change.drive`)
 - [x] Every M2 command is a menu item with its shortcut (drive's `menu` step): the View menu's seven views, Next and Previous View, and the Task menu's eight items
@@ -28,6 +28,8 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 - [ ] **The right-click menu** (canvas "Status menu"): Todo, In progress, Done with a check on the current one, Set Date…, Delete. Drive cannot open a context menu, so it was not compared with the canvas; the same commands were checked through the Task menu.
 - [ ] **Clicking**: the status chip's menu, the date chip and the due text opening the popover, a preset or a calendar day picked with the mouse, the link chip, Reschedule, the sidebar rows.
+- [ ] **Opening the date popover with a click** (the date chip, the due text) leaves the date as it was and the popover open (review M2 should-fix 2, fixed by reading the code).
+- [ ] **Travelling**: a task due 12 Dec stays due 12 Dec after changing the Mac's time zone (tests cover the rule).
 - [ ] **The calendar's month arrows**: clicking them shows another month and leaves the popover open; clicking a day then picks it.
 - [ ] **A real midnight** with the app open, and waking from sleep on a later day: Done rows leave, Today's date and the counts move. Drive only simulates the notification.
 - [ ] **Real key presses** of the M2 shortcuts in the sandboxed build, especially `⇧⌘K`, `⇧⌘D`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R` (drive builds them through `CGEvent` inside the app) and the calendar's arrow keys.
