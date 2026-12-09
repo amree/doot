@@ -363,6 +363,16 @@ struct TaskRow: View {
                         await Task.yield()
                         titleSelection = TextSelection(insertionPoint: model.draft.endIndex)
                     }
+                    // Back from the capture panel (or another app) the field
+                    // came back with the cursor at the start, and typing went
+                    // in front of the title (capture-over-card.drive).
+                    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+                        guard let window = note.object as? NSWindow, window.identifier?.rawValue.hasPrefix("main") == true else { return }
+                        DispatchQueue.main.async {
+                            guard let editor = window.firstResponder as? NSTextView else { return }
+                            editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+                        }
+                    }
             }
             .frame(height: 22)
             HStack(spacing: 8) {

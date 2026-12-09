@@ -138,7 +138,7 @@ Drive fails if Doot quits before the script's last step (only the relaunch scrip
 
 A failed `expect` prints `EXPECT FAILED` with what it found and exits 1, so `make check` stops. Every bug fixed in the app gets a script in `scripts/check/` that fails before the fix and passes after.
 
-`SCRIPT=path` runs another script. The `swift build` binary has no asset catalog, so selection draws in the system blue; for the real indigo accent, run `make xcbuild` first and then `make drive DRIVE_BIN=.build/xcode/Build/Products/Debug/Doot.app/Contents/MacOS/Doot`.
+`SCRIPT=path` runs another script. The Makefile passes `-ApplePersistenceIgnoreState YES` so a run never restores the last run's windows (the Xcode bundle otherwise relaunched with no main window after a script closed it); add it when running the binary by hand. The `swift build` binary has no asset catalog, so selection draws in the system blue; for the real indigo accent, run `make xcbuild` first and then `make drive DRIVE_BIN=.build/xcode/Build/Products/Debug/Doot.app/Contents/MacOS/Doot`.
 
 Needs Xcode 27 and, for `make xcodeproj` and `make xcbuild`, [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 

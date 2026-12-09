@@ -1,0 +1,34 @@
+# M3: the hotkey while the main window is mid-edit. A card's draft survives
+# a capture, and the cursor comes back at the end of the title: before the
+# fix it came back at the start and " more" went in front of the title.
+seed
+key down
+key down
+key return
+type  EDITED
+expect editing "Send November invoice EDITED"
+hotkey
+expect panel open
+type From panel
+key return
+expect panel closed
+expect editing "Send November invoice EDITED"
+expect focus text
+type  more
+key cmd+return
+expect todo "Send November invoice EDITED more"
+# The date popover is transient: the panel taking the keys closes it with
+# no change, as Esc would. Nothing typed in it is applied.
+key d
+expect popover open
+type tom
+hotkey
+expect panel open
+expect popover closed
+type Second
+key esc
+expect panel closed
+expect due "Send November invoice EDITED more" 2026-12-10
+key cmd+1
+expect todo "From panel"
+expect missing "Second"

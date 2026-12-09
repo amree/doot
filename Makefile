@@ -24,22 +24,25 @@ snapshots: ## render every screen, light + dark, to SNAP_DIR (default .build/sna
 # blue. For the real indigo accent: make xcbuild && make drive DRIVE_BIN=$(XCODE_DEBUG_BIN)
 XCODE_DEBUG_BIN := .build/xcode/Build/Products/Debug/Doot.app/Contents/MacOS/Doot
 DRIVE_BIN ?= $(APP_DIR)/.build/debug/Doot
+# The Xcode bundle restores its last windows; after a script closed the main
+# window it relaunched with none. Drive always starts from a fresh window.
+DRIVE_ARGS := -ApplePersistenceIgnoreState YES
 
 drive: ## run a key-press script inside the app, print the state after each step (SCRIPT=scripts/screenshots.drive)
 	cd $(APP_DIR) && swift build
 	mkdir -p .build/drive
-	$(DRIVE_BIN) --drive $(or $(SCRIPT),scripts/screenshots.drive)
+	$(DRIVE_BIN) --drive $(or $(SCRIPT),scripts/screenshots.drive) $(DRIVE_ARGS)
 
 CHECK_STORE := $(CURDIR)/.build/check/Doot.store
 
 check: test ## core tests, then every drive script in scripts/check (each must pass its expect steps)
 	cd $(APP_DIR) && swift build
 	@set -e; for s in scripts/check/*.drive; do \
-	  echo "== $$s"; $(DRIVE_BIN) --drive $$s > .build/check.log 2>&1 || { cat .build/check.log; echo "FAILED: $$s"; exit 1; }; \
+	  echo "== $$s"; $(DRIVE_BIN) --drive $$s $(DRIVE_ARGS) > .build/check.log 2>&1 || { cat .build/check.log; echo "FAILED: $$s"; exit 1; }; \
 	done
 	@# Relaunch: each part quits with ⌘Q; the next launch reads the same store.
 	@rm -rf $(dir $(CHECK_STORE)); set -e; for s in scripts/check/relaunch/*.drive; do \
-	  echo "== $$s"; DOOT_STORE=$(CHECK_STORE) $(DRIVE_BIN) --drive $$s > .build/check.log 2>&1 || { cat .build/check.log; echo "FAILED: $$s"; exit 1; }; \
+	  echo "== $$s"; DOOT_STORE=$(CHECK_STORE) $(DRIVE_BIN) --drive $$s $(DRIVE_ARGS) > .build/check.log 2>&1 || { cat .build/check.log; echo "FAILED: $$s"; exit 1; }; \
 	done
 	@echo "make check: all drive scripts passed"
 

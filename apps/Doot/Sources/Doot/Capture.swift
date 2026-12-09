@@ -169,6 +169,9 @@ struct KeyHint: View {
             if let label { Text(label) }
         }
         .font(.subheadline)
+        // PLAN 9.1's metadata grey, not .secondary: measured on the panel
+        // over Finder, .secondary was 3.1:1 in dark (metadata 5.0:1); in light
+        // over a dark window it was 4.5:1 (metadata 2.3:1). DECISIONS, M3.
         .foregroundStyle(Color.metadata)
         .accessibilityElement(children: .combine)
     }

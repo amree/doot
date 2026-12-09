@@ -75,6 +75,9 @@ enum Drive {
             NSApp.activate()
             first.makeKeyAndOrderFront(nil)
             try? await Task.sleep(for: .seconds(0.5))
+            // M3: which candidate hotkeys the system already uses (symbolic hotkeys).
+            let taken = { (s: KeyboardShortcuts.Shortcut) in "\(s) taken by system: \(s.isTakenBySystem)" }
+            print("drive: \(taken(.init(.space, modifiers: [.control, .option]))); \(taken(.init(.space, modifiers: [.option])))")
             dump("0 start", first, model)
             var window = first
             for (n, step) in steps.enumerated() {
