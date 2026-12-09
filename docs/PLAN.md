@@ -188,14 +188,15 @@ Tested `NSDataDetector` on this Mac (Swift 6.4.2, macOS 27.2):
 | "next week", "next month", "eow" | No |
 | "may deploy the thing", "read sat report" | No (correctly ignored) |
 
-Design: a pre-pass handles the few phrases the detector misses ("next week" = first day of next week, "next month" = first day of next month, "weekend" = Saturday), then `NSDataDetector` handles the rest. No third-party parser. (Built in M4 through `NSSpellChecker`'s date checking, the same detectors with a reference date, so `now` can be injected; the words stay in the field and leave the title on save. DECISIONS, 2026-12-10.)
+Design: a pre-pass handles the few phrases the detector misses ("next week" = first day of next week, "next month" = first day of next month, "weekend" = Saturday), then the system's date detector handles the rest, reached through `NSSpellChecker`'s date checking (the same detectors as `NSDataDetector`, but with a reference date, so `now` can be injected; DECISIONS M4). No third-party parser.
 
 Rules:
 - Only text the user typed is parsed. Pasted text and resolved link titles are never scanned for dates, so a page title containing "Dec 2026" does not set a deadline.
-- Use the last date match in the typed text. Remove it from the title and show it as a date chip under the field, with the resolved date spelled out ("Fri 11 Dec").
-- Backspace at the chip, or clicking its x, restores the words to the title and clears the date (so "Read the Friday report" can stay a title).
+- Use the last date match in the typed text and show it as a date chip under the field, with the resolved date spelled out ("Fri 11 Dec"). **Departure from the first version of this plan and from the canvas frame** (decided 2026-12-10, user may revisit): the words are not taken out of the field as you type, because "fri" is a date on the way to "friday" and "dec 2" on the way to "dec 24". They stay in the field, drawn in the accent colour, and leave the title when the task is saved.
+- Backspace at the start of the field, or clicking the chip's x, removes the chip and clears the date; the words stay in the title (so "Read the Friday report" can stay a title) and are not read as a date again where they stand.
+- In a title these are never dates (decided 2026-12-10): numbers with a slash, dash or dot ("24/7", "12/25", "1/2"); phrases that look back ("yesterday", "last tue"); a time on its own ("at 3pm", "9am"); a phrase followed by 's ("next week's sprint goals"). A date with a time ("fri 3pm") sets the day, and the time leaves the title with it.
 - The detector returns noon; normalise to start of day. Time of day is dropped in v1.
-- The same parser backs the text field in the main window's date popover.
+- The same parser backs the text field in the main window's date popover, where there is no title to protect: it also reads numeric dates, "yesterday", a time alone (today), and "sat" and "sun".
 - Tests: the table above becomes the test cases.
 
 ## 7. Global hotkey and capture panel
@@ -267,14 +268,14 @@ Mobbin covers web and iOS apps only, so it has no macOS desktop screens. Coverag
 The sketch above shows structure only. The look follows the Things 3 inspiration section: sentence-case section headers with a hairline, day headers as a bold day number plus the weekday, and grey metadata.
 
 - Row: status circle, title, then right-aligned source host (grey, with a link glyph; clickable, opens the link) and due text. Due text appears only where the section header does not already say it. Overdue text is red with a small flag.
-- Return or double-click opens the row in place as a card: the title becomes editable and one line of chips shows the task's status, date and link. The rest of the list dims. Cmd-Return or Esc closes it. There is no notes field and no separate detail pane. Clicking the date chip, or the due text on a closed row, opens the date popover.
+- Return or double-click opens the row in place as a card: the title becomes editable and one line of chips shows the task's status, date and link. The rest of the list dims. Cmd-Return closes it and keeps the changes; Esc closes it and reverts the title (a new task is discarded), and Cmd-Z brings the typed text back. There is no notes field and no separate detail pane. Clicking the date chip, or the due text on a closed row, opens the date popover.
 - Keyboard. The full map, with scopes, lives in RESEARCH.md (Part 2, section 2) and is the source; this is the summary.
   - Views: Cmd-1 to Cmd-7 in sidebar order, Cmd-} and Cmd-{ for next and previous view, Cmd-0 shows the main window, Control-Cmd-S hides the sidebar, Cmd-F searches every task (section 8.2.1).
   - List: arrows (or J and K) move, Shift-arrows extend, Cmd-A selects all, Return opens the task as a card, Cmd-N adds a task and opens it.
   - Status: Space or Cmd-K toggles Done, P or Shift-Cmd-K toggles In progress, Option-Cmd-K marks as Todo.
   - Dates: Shift-Cmd-D (or D) opens the date popover, Cmd-T (or T) due today, Shift-Cmd-T due tomorrow, Shift-Cmd-I clears the date (moves to Inbox), Shift-Cmd-R reschedules overdue to today. Cmd-S is left unbound so Save is not redefined.
   - Other: Cmd-O (or O) opens the link, Cmd-C copies title and link, Delete or Cmd-Delete removes with no confirmation, Cmd-Z and Shift-Cmd-Z undo and redo everything, Cmd-/ shows the keyboard shortcuts window.
-  - Card: Cmd-Return or Esc closes and keeps the changes (Cmd-Z reverts them); Cmd-Delete deletes. Single-letter keys are off while a card is open.
+  - Card: Cmd-Return (or Return) closes and keeps the changes, Cmd-Z reverts them. Esc discards a new task and reverts an edited title, with no confirmation; Cmd-Z after Esc brings the typed text back (decided 2026-12-10). Cmd-Delete deletes. Single-letter keys are off while a card is open.
 - The right-click menu on a row: Todo, In progress, Done (check on the current one), Set Date…, Open Link, Delete. It shows no keyboard shortcuts, and Open Link is left out when the task has no link. Every item also exists in the menu bar (section 8.6).
 - Completing a task: the check draws in (about 200 ms), the title fades to grey and is struck through, and the row stays where it is. With Reduce Motion on, the state changes without animation.
 

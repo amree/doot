@@ -15,6 +15,28 @@ Design only, for M6; no code yet. Research and the full spec: RESEARCH Part 4. S
 - **No date matching ("fri"), no operators, scopes, saved searches, recents or suggestions; no Quick Find popover; no type-to-search**, since the bare letters are list commands.
 - **The toolbar shows the system search field, not the canvas's magnifying-glass button**: `SearchToolbarBehavior.minimize` is unavailable on macOS (read from the 27.2 SDK).
 
+## 2026-12-10 (milestone 4 review fixes, and Esc in the card)
+
+Fixes for `docs/reviews/M4.md`, and the Esc rule the user reported (Esc on a new task still saved it).
+
+**Decided by Claude overnight, user may revisit:**
+- **In a title, numbers with a slash, dash or dot are never dates** (must-fix 1): "24/7 support rota", "PR 12/25 fix flaky test", "Pay 1/2 of rent", "Re: Invoice 2026-11-30 overdue" stay whole and undated. The date popover's field still reads them (no title to protect there): "12/25" is 25 December.
+- **Phrases that look back are not dates in a title** (should-fix 2): "yesterday's standup notes", "Notes from last tue" stay whole. Nothing inside such a phrase is read either ("last tue" no longer leaves a "tue"). The popover still reads "yesterday" and "last tue".
+- **A phrase followed by 's is not a date** (should-fix 2): "next week's sprint goals", "Friday's demo".
+- **A time on its own is not a date** (should-fix 3): "Call mum at 3pm", "Standup 9am", "Flight MH370 9:15", "Lunch at noon" stay whole with no deadline. "fri 3pm" still gives Friday, and the time leaves the title with the day, as before. In the popover a time alone is today.
+- **The popover reads "sat" and "sun"** (should-fix 4), and "mon", "tue", "wed" anywhere. In a title they stay as before ("sat" and "sun" never, the other three as the last word only).
+- **A removed chip and pasted text are remembered by where they are, not by their words** (should-fix 5; was cheap enough). The ranges move as the text is edited (`DateParser.shift`: typing before moves them, typing right after leaves them, an edit across stretches them). So "fri" removed then " 3pm" typed still has no chip, while "Read the Friday report" removed then " by next friday" gets Fri 18 Dec, and a pasted "Fix Friday deploy script" then a typed "fri" gets a chip. Supersedes the M4 "by its wording" lines.
+- **Three mutations now fail** (should-fix 6): "mon" read anywhere in a title ("Mon ami booking", "Tue standup notes"), Saturday not counting as weekend on a Saturday, and the reference time zone left out (Kiritimati just after midnight; Pago Pago). Each was applied and fails `make test`.
+- **The words stay in the field, tinted** (should-fix 7): kept. PLAN 6's rule lines are rewritten to say so as a departure, not annotated.
+- **Esc in the card discards or reverts, with no confirmation** (user report; M6-EXTRAS). A new, never-saved task: Esc discards it; with text, ⌘Z ("Undo Discard New Task") brings it back open with the text, still new (Esc discards it again, Return saves it as "New Task"). An existing title: Esc puts back the title it had when the card opened; if it had changed, ⌘Z ("Undo Revert Title") puts the typed title in. No edits: Esc closes, as before. ⌘↩, Return and focus leaving the field still keep; status and date changes made in the card are their own undo steps and stay. The capture panel (Esc discards) and the popovers (Esc closes with no change) are unchanged. Supersedes "Both close and keep the changes" (RESEARCH Part 2, the card) and M1's "Esc keeps the title". While the restored title is open, ⌘Z and ⇧⌘Z belong to the text field, so the redo of a discard is reached only after closing it.
+- **Left, for the user:** a task due after next month is in no view (the plan has no later view), and "dec 24" typed on 31 December means December next year; the Inbox does not show it either. "Feb 30" is read as 2 March (nit). Right-click Paste and drops are read for dates (M5 rewrites paste). RESEARCH's "a typed date is applied on click-outside" in the popover: M6.
+
+**How it is built:**
+- `DateParser.parse` takes a `mode` (`.title` for the capture panel, `.dateOnly` for the popover) and `ignoring: [NSRange]`; `pastedRange`, `edit` and `shift` are pure and tested. Time-only means nothing is left of the phrase once times ("3pm", "9:15", "at", "noon") are taken out.
+- **Finding: undo cannot open the card in the same turn.** Opened inside the undo, the card's title field showed but the list kept the keys (the focus state read "title"). Going through the list and back did not help; opening the card on the next run-loop turn does.
+- **Drive runs are disturbed by the user's own use of this Mac**: a few runs failed with `frontmost=Herdr` or `Dictation` (Doot lost the keys mid-script) and passed when re-run. The user's own Doot (`apps/Doot/.build/Doot.app`) was left running; no Doot was killed by name.
+- Scripts: `esc-new-task`, `esc-edit-title`, `esc-card-no-edit` (one per rule; the panel's Esc is in `capture.drive`, the popover's in `date-popover.drive`); `capture-date.drive` adds "24/7 support rota", "Call mum at 3pm", "yesterday's standup notes" saved whole and undated, and a removed "Friday" not blocking "next friday"; `date-popover.drive` adds "sat".
+
 ## 2026-12-10 (milestone 4)
 
 **Decided by Claude overnight, user may revisit:**

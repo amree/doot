@@ -16,6 +16,12 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ## Milestone 4
 
+### Review fixes and Esc in the card (verified)
+
+- [x] `make test`: numbers with a slash or dash, phrases that look back, a time alone and a phrase followed by 's stay whole in a title (14 titles from the review); the popover reads "sat", "sun", "12/25", "3pm"; removed and pasted text ignored by range, moved with edits; the review's three surviving mutations (mon anywhere, weekend on a Saturday, no reference time zone) each fail a test
+- [x] Drive: `capture-date` ("24/7 support rota", "Call mum at 3pm", "yesterday's standup notes" saved whole and undated; a removed "Friday" does not block "next friday"), `date-popover` ("sat" → Sat 12 Dec), and one script per Esc rule: `esc-new-task`, `esc-edit-title`, `esc-card-no-edit`
+- [ ] **Esc in the card by a real key press** in the sandboxed build: on a new task with text it discards and ⌘Z brings it back open; on an edited title it reverts and ⌘Z puts the typed title back; Edit > Undo shows "Undo Discard New Task" / "Undo Revert Title".
+
 ### Verified
 
 - [x] `make test`: `DateParser` for every row of PLAN 6's table ("tomorrow", "today", "fri", "friday", "next fri", "mon 9am", "dec 20", "12/25", "in 3 days", "next week", "next month"; "may deploy the thing", "read sat report", "eow" ignored), plus "dec 24", "fri 3pm", weekends, a trailing "tue", past weekdays rolling forward (Friday 11), year rollover (31 December, 23:00), past month-days moving to next year, the calendar's time zone (Kuala Lumpur against Honolulu), the last match winning, a word in the middle of a title, the title without the phrase, the chip text. A mutation (the real clock as reference) fails five tests

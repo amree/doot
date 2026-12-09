@@ -208,11 +208,12 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Change status | `⌘K`, `⇧⌘K`, `⌥⌘K` | E | The status chip is a button, so Tab does not reach it by default; the menu commands act on the open task. |
 | Change date | `⇧⌘D`, `⌘T`, `⇧⌘T`, `⇧⌘I` | E | `⇧⌘D` opens the popover anchored to the date chip. |
 | Open link | `⌘O` | E | |
-| Close | `⌘↩` or `Esc` | E | Both close and keep the changes (PLAN.md 8.2). `⌘Z` after closing reverts them. The row stays selected. |
+| Close | `⌘↩` | E | Closes and keeps the changes (PLAN.md 8.2). `⌘Z` after closing reverts them. The row stays selected. |
+| Close and revert | `Esc` | E | Decided 2026-12-10, no confirmation: a new, never-saved task is discarded (with text, `⌘Z` "Undo Discard New Task" brings it back open with the text); an existing title goes back to what it was when the card opened (if it had changed, `⌘Z` "Undo Revert Title" puts the typed title in); with nothing typed it just closes. Status and date changes made in the card stay: each is its own undo step. |
 | Close with Return | Return | E | Suggestion, not in PLAN.md: the title is a single line, so plain Return can close too. |
 | Delete | `⌘⌫` | E | Plain `⌫` edits the title. |
 
-Bare keys (Space, `P`, `T`, `D`, `O`, `J`, `K`) are off while a card is open, because a text field has focus. Standard text shortcuts (`⌘A`, `⌘Z`, `⌥←`) belong to the field. An empty new task is discarded on close.
+Bare keys (Space, `P`, `T`, `D`, `O`, `J`, `K`) are off while a card is open, because a text field has focus. Standard text shortcuts (`⌘A`, `⌘Z`, `⌥←`) belong to the field. An empty new task is discarded on close. `Esc` discards or reverts; `⌘↩` and Return keep (decided 2026-12-10).
 
 **Capture panel**
 
@@ -246,7 +247,7 @@ Two things are tracked: which region has keyboard focus (sidebar, list, a text f
 | Switch view in the sidebar (`↑` `↓`, click) | Stays in the sidebar; `→` or Return enters the list (decided 2026-12-10, matching the mouse-free audit) | Same as above. |
 | Capture panel opens | Panel text field | Main window untouched. |
 | Capture saved | Back to the previous app. Doot is never activated. | If the main window is visible, the new row appears but selection does not move. |
-| `⌘N` | Title field of the new card | After `⌘↩` or `Esc`, the new row is selected. |
+| `⌘N` | Title field of the new card | After `⌘↩`, the new row is selected. After `Esc` it is discarded and the neighbouring row is selected. |
 | Open a task (Return) | Title field of the card | The row stays selected underneath. |
 | Close a card | List | The same row. |
 | Mark Done | List | Stays on the same row, because Done tasks stay in place until the end of the day. Space again undoes it. |
