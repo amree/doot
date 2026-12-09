@@ -2,7 +2,7 @@
 
 A minimal macOS todo app: press a hotkey in any app, type or paste a task, and it lands in a list sorted by when it is due. Local only. No accounts, no server, no sync.
 
-**Status: milestone 1.** A plain todo list: the Inbox shows undated tasks; you can add one inline, edit its title, toggle Done and delete with Undo, all from the keyboard. Dates, the other views and the capture hotkey come next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
+**Status: milestone 2.** The full main window: Inbox, Today, This Week, Next Week, This Month, Next Month and Done in the sidebar with counts (`⌘1`–`⌘7`); three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. The capture hotkey and the date parser come next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
 
 ## Start here
 
@@ -23,8 +23,10 @@ apps/Doot/                  the app (SwiftPM executable)
     App.swift               @main scene, AppDelegate (closing the window does not quit),
                             the menu bar commands, the capture hotkey's name
     TodoItem.swift          the one @Model, with every field PLAN 3.1 lists
-    ListModel.swift         selection, the open row, every task command and its undo
-    MainView.swift          sidebar, the Inbox list, rows, status glyphs, empty state
+    ListModel.swift         the current view, selection, the open card, the popover, every
+                            task command and its undo, the day-change refresh
+    MainView.swift          sidebar, section headers, rows, the open card, empty states
+    DatePopover.swift       the date popover: field, presets, calendar, its keys
     Store.swift             the SwiftData container and the DOOT_STORE override
     Debug/                  debug builds only: Snapshots (make snapshots), Drive (make drive)
     Resources/              Info.plist, entitlements (ad-hoc and Mac App Store),
@@ -33,8 +35,10 @@ apps/Doot/                  the app (SwiftPM executable)
 packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
   Sources/DootCore/
     StoreLocation.swift     what a DOOT_STORE value means
-    Status.swift            Todo, In progress, Done; what "toggle Done" sets
-    ListRules.swift         what a list shows, its order, where selection goes
+    Status.swift            Todo, In progress, Done; what the toggles set
+    ListRules.swift         Done visibility, order, where selection goes, link labels
+    Views.swift             the seven views: date ranges, sections, counts, new-task dates
+    DateRules.swift         presets, due text ("2d late"), day headers, whole-day counts
     DriveScript.swift       the drive-mode script format and its parser
   Tests/                    Swift Testing, one test per stated rule
 
@@ -71,15 +75,15 @@ Both are compiled into debug builds only (`#if DEBUG`) and never open the real s
 
 ### `make snapshots`
 
-`Doot --snapshots <dir>` renders each screen offscreen, in light and dark, to PNGs, from the canvas's sample tasks with "today" pinned to Thursday 10 December 2026. `SNAP_DIR=...` changes the folder. Use it as the before and after record for any UI change. Add a screen by adding a line to the `shots` list in `Debug/Snapshots.swift`.
+`Doot --snapshots <dir>` renders each screen offscreen, in light and dark, to PNGs, from the canvas's sample tasks with "today" pinned to Thursday 10 December 2026 and weeks starting on Monday: the seven views, the empty Today and a task open as a card. `SNAP_DIR=...` changes the folder. Use it as the before and after record for any UI change. Add a screen by adding a line to the `shots` list in `Debug/Snapshots.swift`.
 
 Offscreen the window is never key, so selection draws grey, the glass sidebar comes out blank, and an open title field looks like plain text. Drive screenshots cover those.
 
 ### `make drive`
 
-`Doot --drive <script>` runs a script of key presses inside the app and prints the state after each step: whether the app and window are active, the first responder, the undo and redo titles, and every row (`>` selected, `[x]` done, `✎` being edited). It then quits. A watchdog kills it if a step hangs.
+`Doot --drive <script>` runs a script of key presses inside the app and prints the state after each step: whether the app and window are active, the first responder, the undo and redo titles, the view, the sidebar counts, whether the date popover is open, and every section header and row (`>` selected, `[x]` done, `[~]` in progress, `✎` open as a card, the due date). It then quits. A watchdog kills it if a step hangs. The clock is pinned to Thursday 10 December 2026 (it still ticks) and weeks start on Monday, so scripts do not depend on the day they run.
 
-The keys are real `NSEvent`s posted to the app's own event queue, so they take the same route as a person's: menu key equivalents first, then the focused list or text field, and the undo group closes after each one. Nothing leaves the process, so no Accessibility or Input Monitoring permission is needed. Screenshots use `screencapture -l` on the window, which needs Screen Recording for the terminal.
+The keys are real `NSEvent`s posted to the app's own event queue, so they take the same route as a person's: menu key equivalents first, then the focused list or text field (or the date popover's window while it is open), and the undo group closes after each one. Command shortcuts with Shift or Option are built from the key code through `CGEvent`, so their characters come from the keyboard layout as in a real press; without that, `⇧⌘K` and `⇧⌘Z` never matched their menu items. Nothing leaves the process, so no Accessibility or Input Monitoring permission is needed. Screenshots use `screencapture -l` on the window, or the window's screen area while a popover is open; both need Screen Recording for the terminal.
 
 ```
 # comment
@@ -92,13 +96,20 @@ seed 30            insert 30 numbered tasks, for long-list cases
 shot path.png      screenshot of the main window
 menu               print every menu item with its shortcut and enabled state
 appearance light   force the app's appearance (light, dark, system); the system's is untouched
-expect count 3                    rows in the list
+now 2026-12-11     move the clock to 9:00 that day and post the day-change notification
+expect count 3                    rows in the current view
+expect view "This Week"           the view shown
+expect sections "In progress | Overdue | Today"   the section headers, top to bottom
+expect counts 3 4 6 3 11 2        sidebar counts, Inbox to Next Month
+expect due "X" 2026-12-11         a task's due date (or: none); any view
+expect inprogress "X"             a row with this status (also done, todo)
+expect popover open / closed      the date popover
 expect selected "Call the bank"   the only selected row (or: none)
 expect done "X" / expect todo "X" a row with this title and status
 expect missing "X"                no row has this title
 expect editing "draft"            the open row's draft (or: none)
 expect undo "Undo Delete Task"    the undo title (or: none)
-expect focus text / list          what has keyboard focus
+expect focus text / list / popover   what has keyboard focus (popover: its field)
 ```
 
 A failed `expect` prints `EXPECT FAILED` with what it found and exits 1, so `make check` stops. Every bug fixed in the app gets a script in `scripts/check/` that fails before the fix and passes after.

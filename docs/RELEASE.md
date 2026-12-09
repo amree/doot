@@ -8,8 +8,32 @@ Doot is not released. This file tracks what is built, what a person still has to
 |---|---|
 | 0. Project setup | Done. A sandboxed placeholder app launches; `make test` passes. |
 | 1. `TodoItem`, Inbox list, add, edit, Done, delete with Undo | Done. Keyboard flow checked with `make drive`. |
-| 2. Statuses, dates, the time views | Next |
-| 3 to 8 | Not started |
+| 2. Statuses, dates, the time views | Done. Every keyboard path checked by a `make check` drive script. |
+| 3. Capture panel and global hotkey | Next |
+| 4 to 8 | Not started |
+
+## Milestone 2
+
+### Verified
+
+- [x] `make test`: view ranges (week start Monday and Sunday, month edges, leap February, year rollover, DST in New York and Santiago), Today's sections and their priority, day groups, Done view, sidebar counts, new-task dates, subtitles, presets, due text, day headers, link chip, drive parser
+- [x] `make check`: the M1 scripts plus `views`, `status`, `dates`, `date-popover`, `card`, `new-task-views` and `day-change`, all with `expect` steps, on the `swift build` debug binary
+- [x] Keys checked by drive: `⌘1`–`⌘7`, `⌘}`, `⌘{`; Space, P, `⌘K`, `⇧⌘K`, `⌥⌘K`; T, `⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`; D and `⇧⌘D`, then `↓` `↑` Return, typed preset names, Esc, and the calendar by arrows and Return; Return to open a card, the Task menu on the open card, `⌘↩` and Esc; `⌘N` in each view; `⇧⌘Z` redo
+- [x] The midnight refresh: drive moves the clock and posts the day-change notification; Done rows leave and Overdue moves (`day-change.drive`)
+- [x] Every M2 command is a menu item with its shortcut (drive's `menu` step): the View menu's seven views, Next and Previous View, and the Task menu's eight items
+- [x] Real-window screenshots on the Xcode Debug bundle (indigo accent), light and dark, compared with the canvas frames Today, This Week, Next Week, This Month, Next Month, Done, Date popover and Task open as a card: `.build/drive/{light,dark}-*.png`. Offscreen snapshots of the same screens: `.build/snapshots/`
+- [x] `make build`, `make xcbuild`, and `make app` (release; `strings` finds no `--drive`, `--snapshots` or `DOOT_STORE`)
+
+### Still needs a human
+
+- [ ] **The right-click menu** (canvas "Status menu"): Todo, In progress, Done with a check on the current one, Set Date…, Delete. Drive cannot open a context menu, so it was not compared with the canvas; the same commands were checked through the Task menu.
+- [ ] **Clicking**: the status chip's menu, the date chip and the due text opening the popover, a preset or a calendar day picked with the mouse, the link chip, Reschedule, the sidebar rows.
+- [ ] **A real midnight** with the app open, and waking from sleep on a later day: Done rows leave, Today's date and the counts move. Drive only simulates the notification.
+- [ ] **Real key presses** of the M2 shortcuts in the sandboxed build, especially `⇧⌘K`, `⇧⌘D`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R` (drive builds them through `CGEvent` inside the app) and the calendar's arrow keys.
+- [ ] **VoiceOver**: rows read "Reply to landlord about renewal, to do, 2 days late"; section headers are headers; sidebar rows read "Today, 4 tasks"; the popover's presets and the card's chips are reachable.
+- [ ] **Week start**: with Sunday set as the first day of the week in System Settings, This Week and Next Week start on Sunday (tests cover the rule; the app reads `Calendar.autoupdatingCurrent`).
+- [ ] **Liquid Glass look** of the popover and the sidebar on screen; the card's shadow and dark surface by eye.
+- [ ] **Increase Contrast**: the overdue red switches to `systemRed`.
 
 ## Milestone 1
 
@@ -27,7 +51,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 ### Still needs a human
 
 - [ ] **Real key presses.** Drive posts real `NSEvent`s inside the app, but nobody has pressed Space, Return, `⌫`, `⌘K`, `⌘⌫`, `⌘Z` on a keyboard in the sandboxed build. Especially `⌘K` and `⌘⌫` right after moving the selection (the stale-menu fix, DECISIONS).
-- [ ] **Redo with `⇧⌘Z`.** Drive could not trigger it, with or without the menu-refresh monitor; check that it redoes a delete and a Mark as Done.
+- [x] **Redo with `⇧⌘Z`.** Checked by drive in M2 (`status.drive`) once shifted shortcuts were sent through `CGEvent`; a real key press is still on the M2 list.
 - [ ] **Menus opened with the mouse** show the right enabled state and "Undo Delete Task"-style names.
 - [ ] **Tasks survive a relaunch of the sandboxed build** (`make open`, add a task, quit, reopen). Only the unsandboxed debug build was checked, on a scratch store.
 - [ ] **Clicking**: the status circle toggles Done, double-click opens a row, the host opens the link, clicking away from an open title keeps it.
