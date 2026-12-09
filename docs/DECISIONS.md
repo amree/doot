@@ -73,8 +73,8 @@ Fixes for `docs/reviews/M3.md`. Each reproducible one has a drive script that fa
 Fixes for `docs/reviews/M2.md`. Each reproducible one has a drive script that fails before the fix.
 
 **Decided by Claude overnight, user may revisit:**
-- **Today's sidebar count** is the number of not-done rows Today shows, In progress rows included (In progress tasks show at the top of Today, PLAN open question 6), so the count matches what you see. PLAN 3.4 updated.
-- **Due dates are calendar days, independent of time zone.** A task due 12 December is due 12 December wherever you are. `TodoItem.dueDay` stores yyyymmdd (`CalendarDay` in `DootCore`); it becomes the start of that day in the current calendar only where the view rules need a `Date` (`ListModel.due`). Before, a task due 10 December set in Kuala Lumpur read as overdue on 10 December in London. Test: `CalendarDayTests`. No user data yet, so no migration; a dev store with the old `due` field must be deleted. PLAN 3.1 updated.
+- **Today's sidebar count** (confirmed by the user, 2026-12-10) is the number of not-done rows Today shows, In progress rows included (In progress tasks show at the top of Today, PLAN open question 6), so the count matches what you see. PLAN 3.4 updated.
+- **Due dates are calendar days, independent of time zone.** (Confirmed by the user, 2026-12-10.) A task due 12 December is due 12 December wherever you are. `TodoItem.dueDay` stores yyyymmdd (`CalendarDay` in `DootCore`); it becomes the start of that day in the current calendar only where the view rules need a `Date` (`ListModel.due`). Before, a task due 10 December set in Kuala Lumpur read as overdue on 10 December in London. Test: `CalendarDayTests`. No user data yet, so no migration; a dev store with the old `due` field must be deleted. PLAN 3.1 updated.
 - **The overdue red and metadata grey stay code-defined hex values** for contrast; under Increase Contrast they become the system's `systemRed` and `labelColor`. PLAN 8.5 updated.
 - **Filter `⌘F` and Window > Today `⌘0` belong to M6.** PLAN 13 updated.
 
