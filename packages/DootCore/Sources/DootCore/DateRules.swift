@@ -36,9 +36,9 @@ public enum DateRules {
 
     public static func presets(now: Date, calendar cal: Calendar) -> [Preset] {
         let today = cal.startOfDay(for: now)
-        let tomorrow = ViewRules.interval(.today, now: now, calendar: cal)!.end
-        let nextWeek = ViewRules.interval(.nextWeek, now: now, calendar: cal)!.start
-        let nextMonth = ViewRules.interval(.nextMonth, now: now, calendar: cal)!.start
+        let tomorrow = ViewRules.tomorrow(now: now, calendar: cal)
+        let nextWeek = ViewRules.period(.weekOfYear, offset: 1, now: now, calendar: cal).start
+        let nextMonth = ViewRules.period(.month, offset: 1, now: now, calendar: cal).start
         let sameMonth = { cal.isDate($0, equalTo: today, toGranularity: .month) }
         return [
             Preset(name: "Today", date: today, hint: format(today, "EEE", cal)),
@@ -60,16 +60,28 @@ public enum DateRules {
     }
 
     /// The due text on a row. Overdue is "2d late" (red, with a flag). Other
-    /// dates show only where `headerSaysDate` is false: "Today", "Tomorrow",
-    /// a weekday within the next six days, else "18 Dec". In the Today view
-    /// (`inToday`) a date of today goes without saying.
+    /// dates show only where `headerSaysDate` is false, as `rowDate` gives
+    /// them. In the Today view (`inToday`) a date of today goes without
+    /// saying, and an undated row (In progress) says "No date".
     public static func dueText(_ due: Date?, status: Status, headerSaysDate: Bool, inToday: Bool = false,
                                now: Date, calendar cal: Calendar) -> (text: String, overdue: Bool)? {
-        guard let due else { return nil }
+        guard let due else { return inToday && !headerSaysDate ? ("No date", false) : nil }
         let d = days(from: due, to: now, calendar: cal)
         if d > 0, status != .done { return ("\(d)d late", true) }
         if headerSaysDate || (inToday && d == 0) { return nil }
-        return (relative(due, now: now, calendar: cal), false)
+        return (d == 0 ? "Today" : rowDate(due, now: now, calendar: cal), false)
+    }
+
+    /// A date on a row (canvas, "Proposal (Q19)" frames): the weekday in the
+    /// current week ("Fri"), the weekday and day in the current month
+    /// ("Mon 14"), then the month ("Mon 4 Jan"), and the year when the date
+    /// is past or 11 months or more away, as the capture chip does.
+    public static func rowDate(_ due: Date, now: Date, calendar cal: Calendar) -> String {
+        let today = cal.startOfDay(for: now)
+        if cal.isDate(due, equalTo: today, toGranularity: .weekOfYear) { return format(due, "EEE", cal) }
+        if cal.isDate(due, equalTo: today, toGranularity: .month) { return format(due, "EEE d", cal) }
+        let soon = due >= today && due < cal.date(byAdding: .month, value: 11, to: today)!
+        return format(due, soon ? "EEE d MMM" : "EEE d MMM yyyy", cal)
     }
 
     /// "Today", "Tomorrow", "Yesterday", "Fri" within the coming week, else "Fri 18 Dec".

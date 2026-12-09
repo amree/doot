@@ -110,8 +110,8 @@ public enum DateParser {
         }
         let saturday = upcoming(7, includingToday: true)
         let prePass: [(String, () -> Date)] = [
-            (#"\bnext week\b"#, { ViewRules.interval(.nextWeek, now: now, calendar: cal)!.start }),
-            (#"\bnext month\b"#, { ViewRules.interval(.nextMonth, now: now, calendar: cal)!.start }),
+            (#"\bnext week\b"#, { ViewRules.period(.weekOfYear, offset: 1, now: now, calendar: cal).start }),
+            (#"\bnext month\b"#, { ViewRules.period(.month, offset: 1, now: now, calendar: cal).start }),
             (#"\bnext weekend\b"#, { cal.date(byAdding: .day, value: 7, to: saturday)! }),
             (#"\b(this )?weekend\b"#, { saturday }),
         ] + (mode == .title ? [

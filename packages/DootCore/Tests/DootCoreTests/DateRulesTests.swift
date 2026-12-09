@@ -45,15 +45,22 @@ import Testing
         #expect(text(8, 12, .done, true) == nil)
         #expect(text(10, 12, .todo, true) == nil)
         #expect(text(10, 12, .todo, false)! == ("Today", false))
-        #expect(text(11, 12, .todo, false)! == ("Tomorrow", false))
-        #expect(text(16, 12, .todo, false)! == ("Wed", false))
-        #expect(text(18, 12, .todo, false)! == ("Fri 18 Dec", false))
-        // Exactly a week ahead is a date, not a weekday (should-fix 6).
-        #expect(text(17, 12, .todo, false)! == ("Thu 17 Dec", false))
-        #expect(text(4, 1, .todo, false)?.text == "Mon, 4 Jan 2027")  // the locale adds the comma with a year
-        // Today's In progress section: today goes without saying, other dates show.
+        // Upcoming rows (canvas, "Proposal (Q19): Upcoming"): the weekday this
+        // week, then the day this month, then the month; never a weekday a
+        // week or more away (should-fix 6).
+        #expect(text(11, 12, .todo, false)! == ("Fri", false))
+        #expect(text(13, 12, .todo, false)! == ("Sun", false))
+        #expect(text(14, 12, .todo, false)! == ("Mon 14", false))
+        #expect(text(17, 12, .todo, false)! == ("Thu 17", false))
+        #expect(text(4, 1, .todo, false)! == ("Mon 4 Jan", false))
+        #expect(DateRules.dueText(cal.at(2027, 3, 2), status: .todo, headerSaysDate: false, now: now, calendar: cal)! == ("Tue 2 Mar", false))
+        // 11 months or more away, the year shows (as the capture chip).
+        #expect(DateRules.dueText(cal.at(2027, 11, 10), status: .todo, headerSaysDate: false, now: now, calendar: cal)?.text == "Wed, 10 Nov 2027")  // the locale adds the comma with a year
+        // Today's In progress section: today goes without saying, other dates
+        // show, and an undated row says so (canvas, "Proposal (Q19): Today").
         #expect(DateRules.dueText(cal.at(2026, 12, 10), status: .inProgress, headerSaysDate: false, inToday: true, now: now, calendar: cal) == nil)
-        #expect(DateRules.dueText(cal.at(2026, 12, 11), status: .inProgress, headerSaysDate: false, inToday: true, now: now, calendar: cal)! == ("Tomorrow", false))
+        #expect(DateRules.dueText(cal.at(2026, 12, 16), status: .inProgress, headerSaysDate: false, inToday: true, now: now, calendar: cal)! == ("Wed 16", false))
+        #expect(DateRules.dueText(nil, status: .inProgress, headerSaysDate: false, inToday: true, now: now, calendar: cal)! == ("No date", false))
         #expect(DateRules.dueText(nil, status: .todo, headerSaysDate: false, now: now, calendar: cal) == nil)
     }
 

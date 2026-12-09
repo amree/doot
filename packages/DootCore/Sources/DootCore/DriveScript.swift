@@ -57,13 +57,13 @@ public enum DriveStep: Equatable, Sendable {
         case undo(String?)
         /// `expect focus text`, `list` or `popover` (its text field): what has keyboard focus.
         case focus(String)
-        /// `expect view "This Week"`: the view shown.
+        /// `expect view "Upcoming"`: the view shown.
         case view(String)
         /// `expect due "X" 2026-12-11` or `expect due "X" none`: a row's due date.
         case due(String, String?)
         /// `expect sections "In progress | Overdue | Today"`: the headers, top to bottom.
         case sections(String)
-        /// `expect counts 3 4 6 3 11 2`: sidebar counts, Inbox to Next Month.
+        /// `expect counts 3 4 10`: sidebar counts, Inbox, Today and Upcoming.
         case counts([Int])
         /// `expect popover open` or `expect popover closed`: the date popover.
         case popover(Bool)

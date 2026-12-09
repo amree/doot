@@ -23,77 +23,54 @@ extension Calendar {
     /// "Today" in the canvas: Thursday 10 December 2026, 9:00.
     var now: Date { cal.at(2026, 12, 10, 9) }
 
-    func range(_ kind: ViewKind, _ now: Date? = nil, _ c: Calendar? = nil) -> (Date, Date)? {
-        ViewRules.interval(kind, now: now ?? self.now, calendar: c ?? cal)
+    func period(_ unit: Calendar.Component, _ offset: Int = 0, _ now: Date? = nil, _ c: Calendar? = nil) -> (Date, Date) {
+        ViewRules.period(unit, offset: offset, now: now ?? self.now, calendar: c ?? cal)
     }
 
-    @Test func rangesForTheCanvasWeek() throws {
-        #expect(try #require(range(.today)) == (cal.at(2026, 12, 10), cal.at(2026, 12, 11)))
-        #expect(try #require(range(.thisWeek)) == (cal.at(2026, 12, 7), cal.at(2026, 12, 14)))
-        #expect(try #require(range(.nextWeek)) == (cal.at(2026, 12, 14), cal.at(2026, 12, 21)))
-        #expect(try #require(range(.thisMonth)) == (cal.at(2026, 12, 1), cal.at(2027, 1, 1)))
-        #expect(try #require(range(.nextMonth)) == (cal.at(2027, 1, 1), cal.at(2027, 2, 1)))
-        #expect(range(.inbox) == nil)
-        #expect(range(.done) == nil)
+    @Test func periodsForTheCanvasWeek() {
+        #expect(period(.day) == (cal.at(2026, 12, 10), cal.at(2026, 12, 11)))
+        #expect(period(.weekOfYear) == (cal.at(2026, 12, 7), cal.at(2026, 12, 14)))
+        #expect(period(.weekOfYear, 1) == (cal.at(2026, 12, 14), cal.at(2026, 12, 21)))
+        #expect(period(.month) == (cal.at(2026, 12, 1), cal.at(2027, 1, 1)))
+        #expect(period(.month, 1) == (cal.at(2027, 1, 1), cal.at(2027, 2, 1)))
+        #expect(ViewRules.tomorrow(now: now, calendar: cal) == cal.at(2026, 12, 11))
     }
 
-    @Test func weekStartFollowsFirstWeekday() throws {
+    @Test func weekStartFollowsFirstWeekday() {
         let sunday = calendar(firstWeekday: 1)
-        let now = sunday.at(2026, 12, 10, 9)
-        #expect(try #require(range(.thisWeek, now, sunday)) == (sunday.at(2026, 12, 6), sunday.at(2026, 12, 13)))
+        #expect(period(.weekOfYear, 0, sunday.at(2026, 12, 10, 9), sunday) == (sunday.at(2026, 12, 6), sunday.at(2026, 12, 13)))
         // On the first weekday itself, the week starts that day.
-        let mon = cal.at(2026, 12, 7, 0)
-        #expect(try #require(range(.thisWeek, mon)) == (cal.at(2026, 12, 7), cal.at(2026, 12, 14)))
+        #expect(period(.weekOfYear, 0, cal.at(2026, 12, 7, 0)) == (cal.at(2026, 12, 7), cal.at(2026, 12, 14)))
         // Sunday night is still the Monday week.
-        let sun = cal.at(2026, 12, 13, 23)
-        #expect(try #require(range(.thisWeek, sun)).0 == cal.at(2026, 12, 7))
+        #expect(period(.weekOfYear, 0, cal.at(2026, 12, 13, 23)).0 == cal.at(2026, 12, 7))
     }
 
-    @Test func yearRollover() throws {
+    @Test func yearRolloverAndMonthEdges() {
         let nye = cal.at(2026, 12, 31, 22)
         // The week of Thu 31 Dec 2026 runs Mon 28 Dec to Sun 3 Jan.
-        #expect(try #require(range(.thisWeek, nye)) == (cal.at(2026, 12, 28), cal.at(2027, 1, 4)))
-        #expect(try #require(range(.nextWeek, nye)) == (cal.at(2027, 1, 4), cal.at(2027, 1, 11)))
-        #expect(try #require(range(.nextMonth, nye)) == (cal.at(2027, 1, 1), cal.at(2027, 2, 1)))
-        #expect(try #require(range(.today, nye)) == (cal.at(2026, 12, 31), cal.at(2027, 1, 1)))
-        #expect(ViewRules.subtitle(.thisWeek, doneCount: 0, now: nye, calendar: cal) == "28 Dec – 3 Jan")
-        #expect(ViewRules.subtitle(.nextMonth, doneCount: 0, now: nye, calendar: cal) == "January 2027")
-    }
-
-    @Test func monthEdges() throws {
+        #expect(period(.weekOfYear, 0, nye) == (cal.at(2026, 12, 28), cal.at(2027, 1, 4)))
+        #expect(period(.month, 1, nye) == (cal.at(2027, 1, 1), cal.at(2027, 2, 1)))
+        #expect(period(.day, 0, nye) == (cal.at(2026, 12, 31), cal.at(2027, 1, 1)))
         // 31 January: next month is February (28 days), not 3 March.
-        let jan31 = cal.at(2027, 1, 31, 12)
-        #expect(try #require(range(.nextMonth, jan31)) == (cal.at(2027, 2, 1), cal.at(2027, 3, 1)))
-        // Leap year February.
-        let feb = cal.at(2028, 2, 15)
-        #expect(try #require(range(.thisMonth, feb)) == (cal.at(2028, 2, 1), cal.at(2028, 3, 1)))
-        // Last second of the month is still this month; the next is not.
-        let end = try #require(range(.thisMonth))
-        let ids = (UUID(), UUID())
-        let tasks = [
-            TaskInfo(id: ids.0, status: .todo, due: cal.at(2026, 12, 31), createdAt: now, completedAt: nil),
-            TaskInfo(id: ids.1, status: .todo, due: end.1, createdAt: now, completedAt: nil),
-        ]
-        #expect(ViewRules.sections(.thisMonth, tasks: tasks, now: now, calendar: cal).flatMap(\.ids) == [ids.0])
-        #expect(ViewRules.sections(.nextMonth, tasks: tasks, now: now, calendar: cal).flatMap(\.ids) == [ids.1])
+        #expect(period(.month, 1, cal.at(2027, 1, 31, 12)) == (cal.at(2027, 2, 1), cal.at(2027, 3, 1)))
+        #expect(period(.month, 0, cal.at(2028, 2, 15)) == (cal.at(2028, 2, 1), cal.at(2028, 3, 1)))
     }
 
-    @Test func dstAtMidnight() throws {
+    @Test func dstAtMidnight() {
         // America/Santiago: clocks went from 00:00 to 01:00 on 6 Sep 2026,
         // so that day has no midnight and is 23 hours long.
         let santiago = calendar("America/Santiago")
         let day = santiago.at(2026, 9, 6, 12)
-        let today = try #require(range(.today, day, santiago))
+        let today = period(.day, 0, day, santiago)
         #expect(today.1.timeIntervalSince(today.0) == 23 * 3600)
         #expect(santiago.component(.day, from: today.0) == 6)
         #expect(santiago.component(.day, from: today.1) == 7)
         // The week holding it is still seven calendar days.
-        let week = try #require(range(.thisWeek, day, santiago))
+        let week = period(.weekOfYear, 0, day, santiago)
         #expect(santiago.dateComponents([.day], from: week.0, to: week.1).day == 7)
         #expect(santiago.component(.weekday, from: week.0) == 2)
         // The day before is 24 hours and ends at the 01:00 start.
-        let before = try #require(range(.today, santiago.at(2026, 9, 5, 12), santiago))
-        #expect(before.1 == today.0)
+        #expect(period(.day, 0, santiago.at(2026, 9, 5, 12), santiago).1 == today.0)
         // A task due that day is counted 1 day late the next day, and
         // tomorrow's preset from the day before lands on it.
         let due = santiago.startOfDay(for: day)
@@ -101,21 +78,70 @@ extension Calendar {
         #expect(DateRules.presets(now: santiago.at(2026, 9, 5, 20), calendar: santiago)[1].date == due)
         let t = TaskInfo(id: UUID(), status: .todo, due: due, createdAt: day, completedAt: nil)
         #expect(ViewRules.sections(.today, tasks: [t], now: day, calendar: santiago).flatMap(\.ids) == [t.id])
+        // From the day before, it is in Upcoming: tomorrow starts at 01:00.
+        #expect(ViewRules.home(t, now: santiago.at(2026, 9, 5, 20), calendar: santiago) == .upcoming)
     }
 
-    @Test func dstInTheMiddleOfTheNight() throws {
+    @Test func dstInTheMiddleOfTheNight() {
         // New York falls back on Sun 1 Nov 2026 (25-hour day) and springs
         // forward on Sun 8 Mar 2026 (23-hour day).
         let ny = calendar("America/New_York")
-        let back = try #require(range(.today, ny.at(2026, 11, 1, 12), ny))
+        let back = period(.day, 0, ny.at(2026, 11, 1, 12), ny)
         #expect(back.1.timeIntervalSince(back.0) == 25 * 3600)
-        let fwd = try #require(range(.today, ny.at(2026, 3, 8, 12), ny))
+        let fwd = period(.day, 0, ny.at(2026, 3, 8, 12), ny)
         #expect(fwd.1.timeIntervalSince(fwd.0) == 23 * 3600)
         // Next week from the Saturday before the change starts on a midnight.
-        let next = try #require(range(.nextWeek, ny.at(2026, 10, 31, 23), ny))
+        let next = period(.weekOfYear, 1, ny.at(2026, 10, 31, 23), ny)
         #expect(ny.dateComponents([.hour, .minute], from: next.0) == DateComponents(hour: 0, minute: 0))
         #expect(next.0 == ny.at(2026, 11, 2))
-        #expect(DateRules.days(from: ny.at(2026, 10, 31), to: ny.at(2026, 11, 2, 23), calendar: ny) == 2)
+    }
+
+    /// Review M2, should-fix 6: a range start that skipped `startOfDay`
+    /// would carry Santiago's 01:00 day start into next week.
+    @Test func nextWeekFromTheDayWithNoMidnightStartsAtMidnight() {
+        let santiago = calendar("America/Santiago", firstWeekday: 1)
+        let next = period(.weekOfYear, 1, santiago.at(2026, 9, 6, 12), santiago)
+        #expect(next.0 == santiago.at(2026, 9, 13))
+        #expect(santiago.dateComponents([.hour, .minute], from: next.0) == DateComponents(hour: 0, minute: 0))
+    }
+
+    // MARK: Upcoming's sections
+
+    /// The ranges on the four days of RESEARCH Part 6, 3 (Monday weeks):
+    /// each is `[start, end)`, and an empty one has start == end.
+    @Test func upcomingRangesOnFourDays() {
+        func ranges(_ y: Int, _ m: Int, _ d: Int, _ c: Calendar? = nil) -> [String] {
+            let c = c ?? cal
+            return UpcomingRange.allCases.map { r in
+                let (s, e) = ViewRules.range(r, now: c.at(y, m, d, 9), calendar: c)
+                let f = { DateRules.format($0, "d MMM", c) }
+                guard let e else { return "\(f(s)) on" }
+                return s == e ? "empty" : "\(f(s)) – \(f(c.date(byAdding: .day, value: -1, to: e)!))"
+            }
+        }
+        #expect(ranges(2026, 12, 10) == ["11 Dec – 13 Dec", "14 Dec – 20 Dec", "21 Dec – 31 Dec", "1 Jan – 31 Jan", "1 Feb on"])
+        #expect(ranges(2026, 12, 13) == ["empty", "14 Dec – 20 Dec", "21 Dec – 31 Dec", "1 Jan – 31 Jan", "1 Feb on"])
+        #expect(ranges(2026, 12, 24) == ["25 Dec – 27 Dec", "28 Dec – 3 Jan", "empty", "4 Jan – 31 Jan", "1 Feb on"])
+        #expect(ranges(2026, 12, 31) == ["1 Jan – 3 Jan", "4 Jan – 10 Jan", "empty", "11 Jan – 31 Jan", "1 Feb on"])
+        // Sunday weeks: Saturday's This Week is empty, Sunday's runs a week.
+        let sun = calendar(firstWeekday: 1)
+        #expect(ranges(2026, 12, 12, sun) == ["empty", "13 Dec – 19 Dec", "20 Dec – 31 Dec", "1 Jan – 31 Jan", "1 Feb on"])
+        #expect(ranges(2026, 12, 13, sun) == ["14 Dec – 19 Dec", "20 Dec – 26 Dec", "27 Dec – 31 Dec", "1 Jan – 31 Jan", "1 Feb on"])
+        // Next week running past the end of next month: Next Month is empty
+        // and Later starts where next week ends (Sat 30 Jan, Monday weeks).
+        #expect(ranges(2027, 1, 30) == ["31 Jan – 31 Jan", "1 Feb – 7 Feb", "empty", "8 Feb – 28 Feb", "1 Mar on"])
+    }
+
+    @Test func rangeLabels() {
+        let label = { (r: UpcomingRange, at: Date) in ViewRules.rangeLabel(r, now: at, calendar: cal) }
+        #expect(UpcomingRange.allCases.map { label($0, now) } == ["11 – 13 Dec", "14 – 20 Dec", "21 – 31 Dec", "January", nil])
+        // Across a month, one day, empty, and a month that is not whole.
+        let dec24 = cal.at(2026, 12, 24, 9)
+        #expect(label(.nextWeek, dec24) == "28 Dec – 3 Jan")
+        #expect(label(.thisMonth, dec24) == nil)
+        #expect(label(.nextMonth, dec24) == "4 – 31 Jan")
+        #expect(label(.thisWeek, cal.at(2026, 12, 12, 9)) == "Sun 13 Dec")
+        #expect(UpcomingRange.allCases.map(\.title) == ["This Week", "Next Week", "This Month", "Next Month", "Later"])
     }
 
     // MARK: Sections, from the canvas frames (PLAN 9.2)
@@ -133,7 +159,7 @@ extension Calendar {
                 let id = UUID()
                 t += 1
                 tasks.append(TaskInfo(
-                    id: id, status: status, due: due.map { cal.at(2026 + ($0.0 == 1 ? 1 : 0), $0.0, $0.1) },
+                    id: id, status: status, due: due.map { cal.at($0.0 < 6 ? 2027 : 2026, $0.0, $0.1) },
                     createdAt: now.addingTimeInterval(Double(t - 100) * 60),
                     completedAt: done.map { cal.at(2026, $0.0, $0.1, 8) }))
                 names[id] = name
@@ -153,12 +179,21 @@ extension Calendar {
             add("Back up", due: (12, 31))
             add("Domain", due: (1, 4))
             add("Taxes", due: (1, 15))
+            add("Passport", due: (3, 2))
             add("Keyboard", .done, due: (12, 9), done: (12, 9))
             add("Résumé", .done, due: (12, 7), done: (12, 7))
         }
 
-        func view(_ kind: ViewKind) -> [(ListSection.Kind, [String])] {
-            ViewRules.sections(kind, tasks: tasks, now: now, calendar: cal).map { ($0.kind, $0.ids.map { names[$0]! }) }
+        func id(_ name: String) -> UUID { names.first { $0.value == name }!.key }
+        func index(_ name: String) -> Int { tasks.firstIndex { $0.id == id(name) }! }
+
+        func view(_ kind: ViewKind, kept: Set<UUID> = [], at: Date? = nil) -> [(ListSection.Kind, [String])] {
+            ViewRules.sections(kind, tasks: tasks, markedDoneFromInProgress: kept, now: at ?? now, calendar: cal)
+                .map { ($0.kind, $0.ids.map { names[$0]! }) }
+        }
+
+        func counts(at: Date? = nil) -> [Int?] {
+            ViewKind.allCases.map { ViewRules.count($0, tasks: tasks, now: at ?? now, calendar: cal) }
         }
     }
 
@@ -171,13 +206,22 @@ extension Calendar {
         #expect(v.map(\.1) == [["ENG-482"], ["Reply to landlord"], ["Send invoice", "Review checklist", "Book dentist"]])
     }
 
-    @Test func weekAndMonthViewsAreByDayAndOverlap() {
-        let week = canvas.view(.thisWeek)
-        #expect(week.map(\.0) == [day(8), day(10), day(11), day(12)])
-        #expect(week[1].1 == ["ENG-482", "Send invoice", "Review checklist", "Book dentist"])
-        #expect(canvas.view(.nextWeek).map(\.1) == [["Follow up"], ["Prepare demo"], ["Expenses"]])
-        #expect(canvas.view(.thisMonth).map(\.0) == [day(8), day(10), day(11), day(12), day(14), day(16), day(18), day(21), day(31)])
-        #expect(canvas.view(.nextMonth).map(\.0) == [day(4, 1), day(15, 1)])
+    /// Canvas frame "Proposal (Q19): Upcoming, one list".
+    @Test func upcomingIsOneListInFiveSections() {
+        let v = canvas.view(.upcoming)
+        #expect(v.map(\.0) == UpcomingRange.allCases.map(ListSection.Kind.upcoming))
+        #expect(v.map(\.1) == [
+            ["Draft Q1", "Renew insurance"], ["Follow up", "Prepare demo", "Expenses"], ["Year-end", "Back up"],
+            ["Domain", "Taxes"], ["Passport"],
+        ])
+        // A range with no tasks is not drawn.
+        var c = canvas
+        c.tasks.removeAll { ["Year-end", "Back up"].contains(c.names[$0.id]) }
+        #expect(c.view(.upcoming).map(\.0) == [.upcoming(.thisWeek), .upcoming(.nextWeek), .upcoming(.nextMonth), .upcoming(.later)])
+        // On Sunday the 13th, This Week is empty and Draft Q1 is overdue in Today.
+        let sunday = cal.at(2026, 12, 13, 9)
+        #expect(canvas.view(.upcoming, at: sunday).first?.0 == .upcoming(.nextWeek))
+        #expect(canvas.view(.today, at: sunday).first { $0.0 == .overdue }?.1 == ["Reply to landlord", "Send invoice", "Review checklist", "Draft Q1", "Renew insurance"])
     }
 
     @Test func inboxAndDone() {
@@ -188,89 +232,80 @@ extension Calendar {
         #expect(canvas.view(.done).map(\.1) == [["Book dentist"], ["Keyboard"], ["Résumé"]])
     }
 
-    @Test func sidebarCountsMatchTheCanvas() {
-        let counts = ViewKind.allCases.map { ViewRules.count($0, tasks: canvas.tasks, now: now, calendar: cal) }
-        #expect(counts == [2, 4, 6, 3, 11, 2, nil])
+    /// Canvas frames "Proposal (Q19)": 2 + 6 + 9 = 17, with Prepare demo and
+    /// Call the bank started.
+    @Test func sidebarCountsAddUpToTheOpenTasks() {
+        #expect(canvas.counts() == [2, 4, 10, nil])
+        var c = canvas
+        c.tasks[c.index("Prepare demo")].status = .inProgress
+        c.tasks[c.index("Call the bank")].status = .inProgress
+        #expect(c.counts() == [1, 6, 9, nil])
+        #expect(c.tasks.filter { $0.status != .done }.count == 16)
     }
 
-    @Test func aTaskAppearsOnceInToday() {
-        // In progress and overdue: only under In progress.
+    /// Canvas frame "Proposal (Q19): Today, one home per task": In progress
+    /// is in Today only, whatever its date, and nowhere else.
+    @Test func inProgressLivesInTodayOnly() {
         var c = canvas
-        c.tasks[3].status = .inProgress
-        let v = c.view(.today)
-        #expect(v.map(\.1) == [["Reply to landlord", "ENG-482"], ["Send invoice", "Review checklist", "Book dentist"]])
-        let ids = ViewRules.sections(.today, tasks: c.tasks, now: now, calendar: cal).flatMap(\.ids)
-        #expect(Set(ids).count == ids.count)
-        // An undated or future In progress task is in Today too, and counted.
-        c.tasks[0].status = .inProgress
-        c.tasks[9].status = .inProgress
-        #expect(c.view(.today)[0].1 == ["Reply to landlord", "ENG-482", "Follow up", "Crash on launch"])
-        #expect(ViewRules.count(.today, tasks: c.tasks, now: now, calendar: cal) == 6)
+        c.tasks[c.index("Prepare demo")].status = .inProgress
+        c.tasks[c.index("Call the bank")].status = .inProgress
+        c.tasks[c.index("Reply to landlord")].status = .inProgress
+        #expect(c.view(.today).map(\.1) == [
+            ["Reply to landlord", "ENG-482", "Prepare demo", "Call the bank"], ["Send invoice", "Review checklist", "Book dentist"],
+        ])
+        #expect(!c.view(.upcoming).flatMap(\.1).contains("Prepare demo"))
+        #expect(!c.view(.inbox).flatMap(\.1).contains("Call the bank"))
     }
 
-    @Test func doneStaysUntilTheEndOfTheDay() {
-        // Overdue task marked Done today stays in Overdue, not counted.
+    @Test func doneStaysInItsOneHomeUntilTheDayEnds() {
         var c = canvas
-        c.tasks[3].status = .done
-        c.tasks[3].completedAt = now
+        for name in ["Reply to landlord", "Call the bank", "Follow up"] {
+            c.tasks[c.index(name)].status = .done
+            c.tasks[c.index(name)].completedAt = now
+        }
+        // Dimmed in place, once, and not counted.
         #expect(c.view(.today)[1] == (.overdue, ["Reply to landlord"]))
-        #expect(ViewRules.count(.today, tasks: c.tasks, now: now, calendar: cal) == 3)
-        // The next day, Done tasks have left every time view.
+        #expect(c.view(.inbox).flatMap(\.1) == ["Crash on launch", "Call the bank"])
+        #expect(c.view(.upcoming)[1].1 == ["Follow up", "Prepare demo", "Expenses"])
+        #expect(c.counts() == [1, 3, 9, nil])
+        // The next day they are only in Done.
         let tomorrow = cal.at(2026, 12, 11, 0)
-        let next = ViewRules.sections(.thisWeek, tasks: c.tasks, now: tomorrow, calendar: cal)
-            .flatMap(\.ids).map { c.names[$0]! }
-        #expect(!next.contains("Book dentist"))
-        #expect(!next.contains("Reply to landlord"))
-        #expect(next.contains("Send invoice"))
+        let shown = [ViewKind.inbox, .today, .upcoming].flatMap { c.view($0, at: tomorrow).flatMap(\.1) }
+        for name in ["Reply to landlord", "Call the bank", "Follow up", "Book dentist"] { #expect(!shown.contains(name)) }
+        #expect(c.view(.done, at: tomorrow).first?.1.contains("Follow up") == true)
     }
 
     @Test func inProgressMarkedDoneStaysInTodayUntilTheDayEnds() {
-        // Follow up (due Mon 14) is In progress, so it is in Today; marked
-        // Done it stays there, struck through, and is not counted.
+        // Follow up (due Mon 14) and Call the bank (no date) are In progress,
+        // so in Today; marked Done they stay there, struck through, and are
+        // not counted, nor shown in Upcoming or the Inbox.
         var c = canvas
-        let id = c.tasks[9].id
-        c.tasks[9].status = .done
-        c.tasks[9].completedAt = now
-        let kept: Set<UUID> = [id]
-        let v = ViewRules.sections(.today, tasks: c.tasks, markedDoneFromInProgress: kept, now: now, calendar: cal)
-        #expect(v.map(\.kind) == [.inProgress, .overdue, .today])
-        #expect(v[0].ids.map { c.names[$0]! } == ["ENG-482", "Follow up"])
-        #expect(ViewRules.count(.today, tasks: c.tasks, now: now, calendar: cal) == 4)
-        // Without the mark it would have left Today at once.
-        #expect(!ViewRules.sections(.today, tasks: c.tasks, now: now, calendar: cal).flatMap(\.ids).contains(id))
-        // Only marked tasks stay: another task Done today, due Wednesday,
-        // does not join Today.
-        c.tasks[10].status = .done
-        c.tasks[10].completedAt = now
-        #expect(!ViewRules.sections(.today, tasks: c.tasks, markedDoneFromInProgress: kept, now: now, calendar: cal)
-            .flatMap(\.ids).contains(c.tasks[10].id))
-        // The next day it is gone.
-        let tomorrow = cal.at(2026, 12, 11, 9)
-        #expect(!ViewRules.sections(.today, tasks: c.tasks, markedDoneFromInProgress: kept, now: tomorrow, calendar: cal)
-            .flatMap(\.ids).contains(id))
+        let ids: Set<UUID> = [c.id("Follow up"), c.id("Call the bank")]
+        for i in c.tasks.indices where ids.contains(c.tasks[i].id) {
+            c.tasks[i].status = .done
+            c.tasks[i].completedAt = now
+        }
+        let v = c.view(.today, kept: ids)
+        #expect(v.map(\.0) == [.inProgress, .overdue, .today])
+        #expect(v[0].1 == ["ENG-482", "Follow up", "Call the bank"])
+        #expect(!c.view(.upcoming, kept: ids).flatMap(\.1).contains("Follow up"))
+        #expect(!c.view(.inbox, kept: ids).flatMap(\.1).contains("Call the bank"))
+        #expect(c.counts() == [1, 4, 9, nil])
+        // Without the mark they would be in their dated or undated home.
+        #expect(c.view(.upcoming).flatMap(\.1).contains("Follow up"))
+        // The next day they are gone.
+        #expect(!c.view(.today, kept: ids, at: cal.at(2026, 12, 11, 9)).flatMap(\.1).contains("Follow up"))
     }
 
     @Test func viewShowingFindsWhereUndoGoes() {
         let c = canvas
-        let ids = { (name: String) in Set(c.names.filter { $0.value == name }.keys) }
-        let view = { (name: String) in ViewRules.view(showing: ids(name), tasks: c.tasks, now: now, calendar: cal) }
+        let view = { (name: String) in ViewRules.view(showing: [c.id(name)], tasks: c.tasks, now: now, calendar: cal) }
         #expect(view("Call the bank") == .inbox)
         #expect(view("Send invoice") == .today)
-        #expect(view("Draft Q1") == .thisWeek)
-        #expect(view("Follow up") == .nextWeek)
-        #expect(view("Domain") == .nextMonth)
+        #expect(view("Draft Q1") == .upcoming)
+        #expect(view("Passport") == .upcoming)
+        #expect(view("Book dentist") == .today)
         #expect(view("Keyboard") == .done)
-        let far = TaskInfo(id: UUID(), status: .todo, due: cal.at(2027, 6, 1), createdAt: now, completedAt: nil)
-        #expect(ViewRules.view(showing: [far.id], tasks: [far], now: now, calendar: cal) == nil)
-    }
-
-    /// Review M2, should-fix 6: a range start that skipped `startOfDay`
-    /// would carry Santiago's 01:00 day start into next week.
-    @Test func nextWeekFromTheDayWithNoMidnightStartsAtMidnight() throws {
-        let santiago = calendar("America/Santiago", firstWeekday: 1)
-        let next = try #require(range(.nextWeek, santiago.at(2026, 9, 6, 12), santiago))
-        #expect(next.0 == santiago.at(2026, 9, 13))
-        #expect(santiago.dateComponents([.hour, .minute], from: next.0) == DateComponents(hour: 0, minute: 0))
     }
 
     /// Review M2, should-fix 6: Done groups by completion day, not due day.
@@ -290,30 +325,123 @@ extension Calendar {
 
     @Test func newTaskDateKeepsItInTheView() {
         let due = { ViewRules.newTaskDue($0, now: now, calendar: cal) }
-        #expect(due(.inbox) == nil)
-        #expect(due(.done) == nil)
-        #expect(due(.today) == cal.at(2026, 12, 10))
-        #expect(due(.thisWeek) == cal.at(2026, 12, 10))
-        #expect(due(.thisMonth) == cal.at(2026, 12, 10))
-        #expect(due(.nextWeek) == cal.at(2026, 12, 14))
-        #expect(due(.nextMonth) == cal.at(2027, 1, 1))
-        for kind in ViewKind.allCases where kind != .inbox && kind != .done {
-            let t = TaskInfo(id: UUID(), status: .todo, due: due(kind), createdAt: now, completedAt: nil)
-            #expect(ViewRules.sections(kind, tasks: [t], now: now, calendar: cal).flatMap(\.ids) == [t.id])
-        }
+        #expect(ViewKind.allCases.map(due) == [nil, cal.at(2026, 12, 10), cal.at(2026, 12, 11), nil])
     }
 
     @Test func subtitles() {
         let s = { ViewRules.subtitle($0, doneCount: 3, now: now, calendar: cal) }
-        #expect(ViewKind.allCases.map(s) == [
-            "No date yet", "Thu 10 Dec", "7 – 13 Dec", "14 – 20 Dec", "December 2026", "January 2027", "3 completed",
-        ])
+        #expect(ViewKind.allCases.map(s) == ["No date yet", "Thu 10 Dec", "From tomorrow", "3 completed"])
     }
 
     @Test func nextAndPreviousViewWrap() {
         #expect(ViewKind.inbox.next(by: 1) == .today)
         #expect(ViewKind.done.next(by: 1) == .inbox)
         #expect(ViewKind.inbox.next(by: -1) == .done)
-        #expect(ViewKind.allCases.map(\.title) == ["Inbox", "Today", "This Week", "Next Week", "This Month", "Next Month", "Done"])
+        #expect(ViewKind.allCases.map(\.title) == ["Inbox", "Today", "Upcoming", "Done"])
+    }
+
+    // MARK: One home per task, over many generated tasks and days
+
+    /// SplitMix64, so a failure reproduces from its seed.
+    struct RNG: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    /// The rules restated plainly, not through `ViewRules.home`: for every
+    /// generated day and task list, each open task is in exactly one of
+    /// Inbox, Today and Upcoming, once, and in the one the four rules name;
+    /// a Done task completed today is in at most one; counts add up to the
+    /// open tasks; undo always finds a view; Upcoming's sections are in
+    /// order, hold dates inside their ranges, and none is empty; and a task
+    /// added in a view stays in it.
+    @Test(arguments: 0..<40) func oneHomePerTask(seed: UInt64) {
+        var rng = RNG(state: seed)
+        let zones = ["Asia/Kuala_Lumpur", "America/Santiago", "America/New_York", "Europe/London", "Pacific/Kiritimati", "Pacific/Pago_Pago"]
+        let c = calendar(zones.randomElement(using: &rng)!, firstWeekday: Int.random(in: 1...7, using: &rng))
+        // A day in 2026–2028, often a week, month or year end.
+        let base = c.at(2026, 1, 1, 0)
+        var now = c.date(byAdding: .day, value: Int.random(in: 0..<1095, using: &rng), to: base)!
+        if Bool.random(using: &rng) {
+            now = [c.at(2026, 12, 31), c.at(2027, 1, 31), c.at(2028, 2, 29), c.at(2026, 9, 6, 12), c.at(2026, 11, 1),
+                   c.at(2027, 6, 30)].randomElement(using: &rng)!
+        }
+        now = now.addingTimeInterval(Double(Int.random(in: 0..<86_000, using: &rng)))
+        let today = c.startOfDay(for: now)
+        let tomorrow = c.startOfDay(for: c.date(byAdding: .day, value: 1, to: today)!)
+        let dayAt = { (offset: Int) in c.startOfDay(for: c.date(byAdding: .day, value: offset, to: today)!) }
+
+        var tasks: [TaskInfo] = []
+        var kept: Set<UUID> = []
+        for i in 0..<Int.random(in: 0...60, using: &rng) {
+            let status = Status.allCases.randomElement(using: &rng)!
+            let due: Date? = Int.random(in: 0..<5, using: &rng) == 0 ? nil
+                : dayAt([Int.random(in: -400...(-1), using: &rng), 0, 1, Int.random(in: 1...70, using: &rng),
+                         Int.random(in: 60...900, using: &rng)].randomElement(using: &rng)!)
+            let completed: Date? = status != .done ? nil
+                : Bool.random(using: &rng) ? today.addingTimeInterval(Double(Int.random(in: 0..<80_000, using: &rng)))
+                : dayAt(-Int.random(in: 1...30, using: &rng))
+            let t = TaskInfo(id: UUID(), status: status, due: due, createdAt: now.addingTimeInterval(Double(i)), completedAt: completed)
+            if status == .done, completed.map({ $0 >= today }) ?? false, Int.random(in: 0..<4, using: &rng) == 0 { kept.insert(t.id) }
+            tasks.append(t)
+        }
+
+        func expected(_ t: TaskInfo) -> ViewKind {
+            if t.status == .inProgress || kept.contains(t.id) { return .today }
+            guard let due = t.due else { return .inbox }
+            return due < tomorrow ? .today : .upcoming
+        }
+        let views: [ViewKind] = [.inbox, .today, .upcoming]
+        let shown = Dictionary(uniqueKeysWithValues: views.map { kind in
+            (kind, ViewRules.sections(kind, tasks: tasks, markedDoneFromInProgress: kept, now: now, calendar: c).flatMap(\.ids))
+        })
+        for t in tasks {
+            let homes = views.flatMap { kind in shown[kind]!.filter { $0 == t.id }.map { _ in kind } }
+            let doneToday = t.status == .done && (t.completedAt.map { $0 >= today } ?? false)
+            if t.status != .done || doneToday {
+                #expect(homes == [expected(t)], "seed \(seed): \(t)")
+            } else {
+                #expect(homes.isEmpty, "seed \(seed): \(t)")
+            }
+            #expect(ViewRules.view(showing: [t.id], tasks: tasks, markedDoneFromInProgress: kept, now: now, calendar: c) != nil)
+        }
+        let counts = views.map { ViewRules.count($0, tasks: tasks, now: now, calendar: c)! }
+        #expect(counts.reduce(0, +) == tasks.filter { $0.status != .done }.count, "seed \(seed)")
+
+        // Upcoming: ranges cover tomorrow on with no gap; sections are in
+        // order, non-empty, and every date is inside its range.
+        var start = tomorrow
+        for r in UpcomingRange.allCases {
+            let range = ViewRules.range(r, now: now, calendar: c)
+            #expect(range.start == start, "seed \(seed): \(r)")
+            start = range.end ?? start
+        }
+        let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        var last = tomorrow
+        var order = -1
+        for s in ViewRules.sections(.upcoming, tasks: tasks, markedDoneFromInProgress: kept, now: now, calendar: c) {
+            guard case .upcoming(let r) = s.kind else { Issue.record("seed \(seed): \(s.kind)"); continue }
+            let i = UpcomingRange.allCases.firstIndex(of: r)!
+            #expect(i > order && !s.ids.isEmpty)
+            order = i
+            let (rs, re) = ViewRules.range(r, now: now, calendar: c)
+            for id in s.ids {
+                let due = byID[id]!.due!
+                #expect(rs <= due && (re.map { due < $0 } ?? true) && due >= last, "seed \(seed)")
+                last = due
+            }
+        }
+
+        // ⌘N in a view gives a date that keeps the task there.
+        for kind in views {
+            let t = TaskInfo(id: UUID(), status: .todo, due: ViewRules.newTaskDue(kind, now: now, calendar: c), createdAt: now, completedAt: nil)
+            #expect(ViewRules.home(t, now: now, calendar: c) == kind, "seed \(seed): \(kind)")
+        }
     }
 }

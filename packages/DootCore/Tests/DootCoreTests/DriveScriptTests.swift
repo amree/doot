@@ -64,20 +64,20 @@ import Testing
         #expect(try DriveStep.parse("""
             now 2026-12-11
             expect inprogress "ENG-482 Fix webhook retry"
-            expect view "This Week"
+            expect view "Upcoming"
             expect due "Send November invoice" 2026-12-11
             expect due "Call the bank" none
             expect sections "In progress | Overdue | Today"
-            expect counts 3 4 6 3 11 2
+            expect counts 3 4 10
             expect popover open
             key cmd+shift+}
             """) == [
             .now(year: 2026, month: 12, day: 11),
             .expect(.status("ENG-482 Fix webhook retry", .inProgress)),
-            .expect(.view("This Week")),
+            .expect(.view("Upcoming")),
             .expect(.due("Send November invoice", "2026-12-11")), .expect(.due("Call the bank", nil)),
             .expect(.sections("In progress | Overdue | Today")),
-            .expect(.counts([3, 4, 6, 3, 11, 2])), .expect(.popover(true)),
+            .expect(.counts([3, 4, 10])), .expect(.popover(true)),
             .key(.init(modifiers: [.cmd, .shift], key: "}")),
         ])
     }

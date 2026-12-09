@@ -1,17 +1,15 @@
 import Foundation
 
-/// The seven sidebar views, in sidebar order (PLAN 3.4). `⌘1`–`⌘7` follow it.
+/// The four sidebar views, in sidebar order (PLAN 3.4). `⌘1`–`⌘4` follow it.
+/// Every open task is in exactly one of Inbox, Today and Upcoming.
 public enum ViewKind: String, CaseIterable, Hashable, Sendable {
-    case inbox, today, thisWeek, nextWeek, thisMonth, nextMonth, done
+    case inbox, today, upcoming, done
 
     public var title: String {
         switch self {
         case .inbox: "Inbox"
         case .today: "Today"
-        case .thisWeek: "This Week"
-        case .nextWeek: "Next Week"
-        case .thisMonth: "This Month"
-        case .nextMonth: "Next Month"
+        case .upcoming: "Upcoming"
         case .done: "Done"
         }
     }
@@ -21,6 +19,22 @@ public enum ViewKind: String, CaseIterable, Hashable, Sendable {
         let all = Self.allCases
         let i = all.firstIndex(of: self)!
         return all[(i + delta + all.count) % all.count]
+    }
+}
+
+/// The sections of Upcoming, in order. They do not overlap: each takes what
+/// the one before it left, from tomorrow on (RESEARCH Part 6, 3).
+public enum UpcomingRange: CaseIterable, Hashable, Sendable {
+    case thisWeek, nextWeek, thisMonth, nextMonth, later
+
+    public var title: String {
+        switch self {
+        case .thisWeek: "This Week"
+        case .nextWeek: "Next Week"
+        case .thisMonth: "This Month"
+        case .nextMonth: "Next Month"
+        case .later: "Later"
+        }
     }
 }
 
@@ -43,7 +57,9 @@ public struct ListSection: Hashable, Sendable {
         /// Inbox: one section with no header.
         case plain
         case inProgress, overdue, today
-        /// Week, month and Done views: one section per day (start of day).
+        /// Upcoming: one section per range that has tasks.
+        case upcoming(UpcomingRange)
+        /// Done: one section per day it was completed (start of day).
         case day(Date)
     }
 
@@ -54,26 +70,67 @@ public struct ListSection: Hashable, Sendable {
 /// Which tasks each view shows, how they are grouped, and the counts.
 /// Every function takes `now` and the calendar, so tests pin both.
 public enum ViewRules {
-    /// The half-open range `[start, end)` of a time view; nil for Inbox and Done.
-    /// Week boundaries follow the calendar's `firstWeekday`.
-    public static func interval(_ kind: ViewKind, now: Date, calendar cal: Calendar) -> (start: Date, end: Date)? {
-        let today = cal.startOfDay(for: now)
+    /// The half-open calendar period `[start, end)` that holds today
+    /// (`offset` 0), or the one `offset` periods away: `.day`, `.weekOfYear`,
+    /// `.month`. Weeks follow the calendar's `firstWeekday`. Used by the
+    /// Upcoming ranges, the date presets and the parser's "next week".
+    public static func period(_ unit: Calendar.Component, offset: Int = 0, now: Date,
+                              calendar cal: Calendar) -> (start: Date, end: Date) {
         // Every boundary goes through startOfDay: where a DST change skips
         // midnight (Santiago, September) the day starts at 01:00, and adding
         // a unit to that would carry the 01:00 into the next boundary.
-        func range(_ unit: Calendar.Component, offset: Int) -> (Date, Date) {
-            let start = cal.dateInterval(of: unit, for: today)!.start
-            let s = cal.startOfDay(for: cal.date(byAdding: unit, value: offset, to: start)!)
-            return (s, cal.startOfDay(for: cal.date(byAdding: unit, value: offset + 1, to: start)!))
+        let start = cal.dateInterval(of: unit, for: cal.startOfDay(for: now))!.start
+        let s = cal.startOfDay(for: cal.date(byAdding: unit, value: offset, to: start)!)
+        return (s, cal.startOfDay(for: cal.date(byAdding: unit, value: offset + 1, to: start)!))
+    }
+
+    /// The start of tomorrow: where Upcoming begins.
+    public static func tomorrow(now: Date, calendar cal: Calendar) -> Date {
+        period(.day, now: now, calendar: cal).end
+    }
+
+    /// The range `[start, end)` of an Upcoming section; empty (start == end)
+    /// when the ranges before it took all of it, as This Week on a Sunday
+    /// with Monday weeks. Later has no end (nil). Each range starts where the
+    /// one before ended, so together they cover tomorrow on, once.
+    public static func range(_ r: UpcomingRange, now: Date, calendar cal: Calendar) -> (start: Date, end: Date?) {
+        let ends = [
+            period(.weekOfYear, now: now, calendar: cal).end,
+            period(.weekOfYear, offset: 1, now: now, calendar: cal).end,
+            period(.month, now: now, calendar: cal).end,
+            period(.month, offset: 1, now: now, calendar: cal).end,
+        ]
+        var start = tomorrow(now: now, calendar: cal)
+        for (i, range) in UpcomingRange.allCases.enumerated() {
+            guard i < ends.count else { break }
+            let end = max(start, ends[i])
+            if range == r { return (start, end) }
+            start = end
         }
-        switch kind {
-        case .inbox, .done: return nil
-        case .today: return range(.day, offset: 0)
-        case .thisWeek: return range(.weekOfYear, offset: 0)
-        case .nextWeek: return range(.weekOfYear, offset: 1)
-        case .thisMonth: return range(.month, offset: 0)
-        case .nextMonth: return range(.month, offset: 1)
+        return (start, nil)
+    }
+
+    /// The Upcoming section a due date falls in (nil before tomorrow).
+    public static func upcomingRange(of due: Date, now: Date, calendar cal: Calendar) -> UpcomingRange? {
+        UpcomingRange.allCases.first { r in
+            let (start, end) = range(r, now: now, calendar: cal)
+            return start <= due && end.map { due < $0 } ?? true
         }
+    }
+
+    /// The grey range beside an Upcoming header: "11 – 13 Dec", "28 Dec – 3 Jan",
+    /// "Sun 13 Dec" for one day, "January" for a whole month. Later has none.
+    public static func rangeLabel(_ r: UpcomingRange, now: Date, calendar cal: Calendar) -> String? {
+        let (start, end) = range(r, now: now, calendar: cal)
+        guard let end, start < end else { return nil }
+        let last = cal.date(byAdding: .day, value: -1, to: end)!
+        if cal.isDate(start, inSameDayAs: last) { return DateRules.format(start, "EEE d MMM", cal) }
+        if let month = cal.dateInterval(of: .month, for: start), month.start == start,
+           cal.startOfDay(for: month.end) == end {
+            return DateRules.format(start, "MMMM", cal)
+        }
+        let sameMonth = cal.isDate(start, equalTo: last, toGranularity: .month)
+        return "\(DateRules.format(start, sameMonth ? "d" : "d MMM", cal)) – \(DateRules.format(last, "d MMM", cal))"
     }
 
     /// Overdue: not Done and due before today.
@@ -82,70 +139,79 @@ public enum ViewRules {
         return due < cal.startOfDay(for: now)
     }
 
-    /// The sections of a view, top to bottom. A task appears at most once per
-    /// view. Done tasks stay in place until the end of the day they were
-    /// completed (PLAN 3.4); the Done view lists every completed task.
-    /// `markedDoneFromInProgress`: tasks that went from In progress to Done
-    /// today. They stay in Today's In progress section, where they were,
-    /// rather than vanish from Today (review M2, must-fix 1).
+    /// The one view a task lives in (RESEARCH Part 6, 4), in this order:
+    /// In progress (and Done from In progress today, `kept`) is Today,
+    /// whatever its date; no date is Inbox; due today or earlier is Today;
+    /// anything later is Upcoming. Done tasks keep this home until the day
+    /// they were completed ends; the Done view lists them too.
+    public static func home(_ t: TaskInfo, markedDoneFromInProgress kept: Set<UUID> = [],
+                            now: Date, calendar cal: Calendar) -> ViewKind {
+        if t.status == .inProgress || (t.status == .done && kept.contains(t.id)) { return .today }
+        guard let due = t.due else { return .inbox }
+        return due < tomorrow(now: now, calendar: cal) ? .today : .upcoming
+    }
+
+    /// The sections of a view, top to bottom. A task appears in one of Inbox,
+    /// Today and Upcoming, once. Done tasks stay in place until the end of
+    /// the day they were completed (PLAN 3.4); the Done view lists every
+    /// completed task. `markedDoneFromInProgress`: tasks that went from In
+    /// progress to Done today. They stay in Today's In progress section,
+    /// where they were, rather than move (review M2, must-fix 1).
     public static func sections(_ kind: ViewKind, tasks: [TaskInfo], markedDoneFromInProgress kept: Set<UUID> = [],
                                 now: Date, calendar cal: Calendar) -> [ListSection] {
-        let visible = tasks.filter {
+        let mine = tasks.filter {
             ListRules.isVisible(status: $0.status, completedAt: $0.completedAt, now: now, calendar: cal)
+                && home($0, markedDoneFromInProgress: kept, now: now, calendar: cal) == kind
         }
         let byDue = { (ts: [TaskInfo]) in
             ts.sorted { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, due: $1.due, createdAt: $1.createdAt) }
         }
         let today = cal.startOfDay(for: now)
+        let nonEmpty = { (parts: [(ListSection.Kind, [TaskInfo])]) in
+            parts.filter { !$0.1.isEmpty }.map { ListSection(kind: $0.0, ids: $0.1.map(\.id)) }
+        }
         switch kind {
         case .inbox:
-            let rows = byDue(visible.filter { $0.due == nil })
-            return rows.isEmpty ? [] : [ListSection(kind: .plain, ids: rows.map(\.id))]
+            return nonEmpty([(.plain, byDue(mine))])
         case .done:
             let done = tasks.filter { $0.status == .done && $0.completedAt != nil }
                 .sorted { $0.completedAt! > $1.completedAt! }
-            return group(done, day: { cal.startOfDay(for: $0.completedAt!) })
+            var out: [ListSection] = []
+            for t in done {
+                let d = cal.startOfDay(for: t.completedAt!)
+                if case .day(d) = out.last?.kind { out[out.count - 1].ids.append(t.id) }
+                else { out.append(ListSection(kind: .day(d), ids: [t.id])) }
+            }
+            return out
         case .today:
             // In progress first, whatever its date; then overdue (Done ones
             // finished today stay there); then today's.
             let isInProgress = { (t: TaskInfo) in t.status == .inProgress || (t.status == .done && kept.contains(t.id)) }
-            let inProgress = byDue(visible.filter(isInProgress))
-            let rest = visible.filter { !isInProgress($0) }
-            let overdue = byDue(rest.filter { $0.due.map { $0 < today } ?? false })
-            let due = byDue(rest.filter { $0.due.map { cal.isDate($0, inSameDayAs: today) } ?? false })
-            return [(ListSection.Kind.inProgress, inProgress), (.overdue, overdue), (.today, due)]
-                .filter { !$0.1.isEmpty }
-                .map { ListSection(kind: $0.0, ids: $0.1.map(\.id)) }
-        case .thisWeek, .nextWeek, .thisMonth, .nextMonth:
-            let (start, end) = interval(kind, now: now, calendar: cal)!
-            let rows = byDue(visible.filter { $0.due.map { start <= $0 && $0 < end } ?? false })
-            return group(rows, day: { cal.startOfDay(for: $0.due!) })
+            let rest = mine.filter { !isInProgress($0) }
+            return nonEmpty([
+                (.inProgress, byDue(mine.filter(isInProgress))),
+                (.overdue, byDue(rest.filter { $0.due! < today })),
+                (.today, byDue(rest.filter { $0.due! >= today })),
+            ])
+        case .upcoming:
+            let rows = byDue(mine)
+            return nonEmpty(UpcomingRange.allCases.map { r in
+                (.upcoming(r), rows.filter { upcomingRange(of: $0.due!, now: now, calendar: cal) == r })
+            })
         }
     }
 
-    /// Consecutive runs of the same day become one section each.
-    private static func group(_ rows: [TaskInfo], day: (TaskInfo) -> Date) -> [ListSection] {
-        var out: [ListSection] = []
-        for t in rows {
-            let d = day(t)
-            if case .day(d) = out.last?.kind { out[out.count - 1].ids.append(t.id) }
-            else { out.append(ListSection(kind: .day(d), ids: [t.id])) }
-        }
-        return out
-    }
-
-    /// The sidebar count: tasks in the view that are not Done. Today's is
-    /// In progress plus overdue plus due today. Done has no count (nil).
+    /// The sidebar count: tasks in the view that are not Done. Inbox, Today
+    /// and Upcoming add up to the open tasks. Done has no count (nil).
     public static func count(_ kind: ViewKind, tasks: [TaskInfo], now: Date, calendar cal: Calendar) -> Int? {
         guard kind != .done else { return nil }
-        let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return sections(kind, tasks: tasks, now: now, calendar: cal)
-            .flatMap(\.ids).filter { byID[$0]?.status != .done }.count
+        return tasks.filter { $0.status != .done && home($0, now: now, calendar: cal) == kind }.count
     }
 
     /// The first view, in sidebar order, that shows any of `ids`: where undo
     /// goes when what it restored is not in the current view (RESEARCH Part 3,
-    /// 11). Nil when no view shows them (a date beyond next month).
+    /// 11). Every open task has a home, so nil only for ids that are gone or
+    /// a Done task with no completion date.
     public static func view(showing ids: Set<UUID>, tasks: [TaskInfo], markedDoneFromInProgress kept: Set<UUID> = [],
                             now: Date, calendar cal: Calendar) -> ViewKind? {
         ViewKind.allCases.first { kind in
@@ -155,29 +221,23 @@ public enum ViewRules {
     }
 
     /// The date a task added in this view gets, so it stays in the view
-    /// (PLAN 3.4). Done adds to the Inbox, so nil.
+    /// (PLAN 3.4): Today today, Upcoming tomorrow (its first day, as Things
+    /// and Todoist do). Inbox has none; Done adds to the Inbox.
     public static func newTaskDue(_ kind: ViewKind, now: Date, calendar cal: Calendar) -> Date? {
-        let today = cal.startOfDay(for: now)
         switch kind {
-        case .inbox, .done: return nil
-        case .today, .thisWeek, .thisMonth: return today
-        case .nextWeek, .nextMonth: return interval(kind, now: now, calendar: cal)!.start
+        case .inbox, .done: nil
+        case .today: cal.startOfDay(for: now)
+        case .upcoming: tomorrow(now: now, calendar: cal)
         }
     }
 
-    /// The toolbar subtitle: "Thu 10 Dec", "7 – 13 Dec", "December 2026", "3 completed".
+    /// The toolbar subtitle: "Thu 10 Dec", "From tomorrow", "3 completed".
     public static func subtitle(_ kind: ViewKind, doneCount: Int, now: Date, calendar cal: Calendar) -> String {
         switch kind {
-        case .inbox: return "No date yet"
-        case .done: return "\(doneCount) completed"
-        case .today: return DateRules.format(now, "EEE d MMM", cal)
-        case .thisWeek, .nextWeek:
-            let (start, end) = interval(kind, now: now, calendar: cal)!
-            let last = cal.date(byAdding: .day, value: -1, to: end)!
-            let sameMonth = cal.isDate(start, equalTo: last, toGranularity: .month)
-            return "\(DateRules.format(start, sameMonth ? "d" : "d MMM", cal)) – \(DateRules.format(last, "d MMM", cal))"
-        case .thisMonth, .nextMonth:
-            return DateRules.format(interval(kind, now: now, calendar: cal)!.start, "MMMM yyyy", cal)
+        case .inbox: "No date yet"
+        case .today: DateRules.format(now, "EEE d MMM", cal)
+        case .upcoming: "From tomorrow"
+        case .done: "\(doneCount) completed"
         }
     }
 }
