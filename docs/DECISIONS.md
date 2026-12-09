@@ -4,6 +4,22 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (milestone 1 review fixes)
+
+Fixes for `docs/reviews/M1.md`. Each reproducible bug has a script in `scripts/check/` that failed before its fix and passes after; `make check` runs them all.
+
+- **`make drive` asserts.** `expect` steps (count, selected, done/todo, missing, editing, undo, focus) exit 1 on a mismatch. `make check` = `make test` plus every `scripts/check/*.drive`, then `scripts/check/relaunch/` in order on one scratch store (each part quits with `⌘Q`). This stands in for a `DootTests` app test target: the same rules (undo restores and selects, the title rules) are checked through the real keys. `inbox.drive` moved to `scripts/check/` with its checks; screenshots moved to `scripts/screenshots.drive`.
+- **The list scrolls to the open row and to a single selected row** (`ScrollViewReader`). `List` is lazy, so a new row below the fold was never built, its field never took focus, and the typed text ran as list keys. J/K now keep the selection in view.
+- **Focus is tracked per row (`.title(id)`).** Focus leaving a title closes only that title, so `⌘N` while another title is open no longer discards the new row.
+- **Quitting or closing the window keeps an open title** (`applicationWillTerminate` and the window's `onDisappear` call `closeEditor`): a typed title is saved, a blank new task is dropped.
+- **`⌘K` with a title open marks the open task and leaves the title open**, so Mark as Done and Edit Title are separate undo steps. While a title is open, `⌘Z` belongs to the text field (RESEARCH Part 2, 7), as the check script shows.
+- **New Task reopens the main window first**, so `⌘N` after `⌘W` is visible.
+- **Delete discards the new task only when it is the whole selection**; otherwise it closes the editor and deletes the rows that were asked for (right-click menu, VoiceOver).
+- **Text contrast.** On a selected row the title and host use the hierarchical `.primary` style, which turns white on the accent fill (PLAN 9.1). `backgroundProminence` was tried first and is not `.increased` in these rows, so the row checks the model's selection instead. Elsewhere host labels, Done titles and "+ New task" use PLAN 9.1's secondary grey (#5C5C61 light, #AEAEB2 dark) through a code-defined dynamic colour, `Color.metadata`, because the system's tertiary (1.9:1) and secondary (3.9:1, measured) label colours are both under 4.5:1 on white. This departs from PLAN 8.5's "semantic colours only"; with Increase Contrast it becomes the label colour. It is defined in code, not the asset catalog, so the unbundled debug binary draws it too.
+- **Drive gets `appearance light|dark|system`** (sets `NSApp.appearance` only), so light-mode screenshots no longer need the system switched.
+- **`SidebarCommands()` adds the View menu** with Show/Hide Sidebar `⌃⌘S`. SwiftUI on macOS 27 still also puts a "Toggle Sidebar `⌥⌘S`" in its Help group; emptying that group removes it but also "Doot Help", so it stays until M6 fills the Help menu.
+- **Nits taken:** the Task menu item reads "Mark as Todo" when every selected task is Done; an open row is not merged into one VoiceOver element, so its field is reachable; the host label rule moved to `ListRules.hostLabel` with a test; a no-op line in `closeEditor` removed. **Left:** Cut, Copy and Paste stay always enabled (they do nothing when nothing applies); the day-change trigger for Done rows comes with M2's time views.
+
 ## 2026-12-10 (milestone 1)
 
 - **`TodoItem` has every PLAN 3.1 field now** (`id`, `title`, `statusRaw`, `due`, `url`, `createdAt`, `completedAt`), so M2 and M5 need no migration. `Status` (todo, inProgress, done) lives in `DootCore`; a test pins its raw values, since they are stored.

@@ -20,4 +20,4 @@ Personal macOS todo app. Swift 6 and SwiftUI on SwiftPM, SwiftData for storage, 
 
 ## Where things stand
 
-Milestones 0 and 1 are done: the `TodoItem` model and a keyboard-driven Inbox list (add, edit, toggle Done, delete, undo). Milestone 2 (statuses, dates, the time views) is next. Check UI changes with `make snapshots` and `make drive` (README, Test tools) and look at the PNGs. Status and the list of things only a person can check live in [docs/RELEASE.md](docs/RELEASE.md).
+Milestones 0 and 1 are done: the `TodoItem` model and a keyboard-driven Inbox list (add, edit, toggle Done, delete, undo). Milestone 2 (statuses, dates, the time views) is next. Run `make check` (core tests plus drive scripts that assert) before committing; check UI changes with `make snapshots` and `make drive` (README, Test tools) and look at the PNGs. Status and the list of things only a person can check live in [docs/RELEASE.md](docs/RELEASE.md).

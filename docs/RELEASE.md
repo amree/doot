@@ -21,6 +21,8 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [x] Tasks saved to a file store reload on the next launch (two drive runs with `DOOT_STORE` on a scratch file, debug build)
 - [x] Every M1 shortcut is a menu item (drive's `menu` step): New Task `⌘N`, Open Task, Close Task `⌘↩`, Delete `⌘⌫`, Mark as Done `⌘K`, Undo and Redo
 - [x] `make snapshots`: Inbox, Inbox with a Done row, empty Inbox, light and dark; rows 28 pt, compared with the canvas Inbox frame
+- [x] Review M1 (`docs/reviews/M1.md`): all must-fix and should-fix items fixed; `make check` runs a drive script for each reproducible one (long-list `⌘N`, `⌘N` while editing, quit with a title open, `⌘K` while editing, `⌘N` after `⌘W`)
+- [x] Text contrast measured on real-window screenshots with the app forced to light and to dark: Done title and host on the selected row 7.4:1 (light) and 5.7:1 (dark); host, Done title and "+ New task" elsewhere 6.6:1 (light) and 7.4:1 (dark)
 
 ### Still needs a human
 
@@ -30,7 +32,8 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] **Tasks survive a relaunch of the sandboxed build** (`make open`, add a task, quit, reopen). Only the unsandboxed debug build was checked, on a scratch store.
 - [ ] **Clicking**: the status circle toggles Done, double-click opens a row, the host opens the link, clicking away from an open title keeps it.
 - [ ] **VoiceOver** reads a row as one element ("Call the bank, to do, has link") with Mark as done and Delete actions.
-- [ ] **Light appearance on screen.** The machine was in dark mode; light was only seen in snapshots, where the sidebar does not render.
+- [ ] **Delete from the right-click menu or VoiceOver while a new task is open** deletes the row asked for and keeps the new one (review should-fix 7; fixed by reading the code, drive cannot open a context menu).
+- [ ] **Increase Contrast**: the grey metadata colour switches to the label colour.
 
 ## Milestone 0
 

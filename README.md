@@ -38,7 +38,9 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
     DriveScript.swift       the drive-mode script format and its parser
   Tests/                    Swift Testing, one test per stated rule
 
-scripts/inbox.drive         the M1 keyboard-only flow for make drive
+scripts/screenshots.drive   make drive: the main flows, light and dark, with screenshots
+scripts/check/              make check: drive scripts with expect steps, one per fixed bug;
+                            relaunch/ runs in order on one store, quitting between parts
 
 Makefile                    build, test, run, app, open, install, xcodeproj, xcbuild, clean
 project.yml                 XcodeGen spec for the store build; Doot.xcodeproj is git-ignored
@@ -57,8 +59,9 @@ make app       # sandboxed, ad-hoc signed apps/Doot/.build/Doot.app
 make open      # make app, then launch it
 make install   # make app, copy to /Applications, relaunch
 make xcbuild   # regenerate Doot.xcodeproj and build it unsigned: checks project.yml
+make check     # make test, then every scripts/check drive script; fails on any mismatch
 make snapshots # render each screen, light and dark, to .build/snapshots/
-make drive     # run scripts/inbox.drive inside the app; prints state, saves screenshots
+make drive     # run scripts/screenshots.drive inside the app; prints state, saves screenshots
 make clean
 ```
 
@@ -85,9 +88,20 @@ key cmd+n          one key press; modifiers cmd, shift, opt, ctrl; named keys
                    return, esc, space, delete, tab, up, down, left, right
 type Buy milk      types the rest of the line, one key press per character
 wait 0.5           seconds
+seed 30            insert 30 numbered tasks, for long-list cases
 shot path.png      screenshot of the main window
 menu               print every menu item with its shortcut and enabled state
+appearance light   force the app's appearance (light, dark, system); the system's is untouched
+expect count 3                    rows in the list
+expect selected "Call the bank"   the only selected row (or: none)
+expect done "X" / expect todo "X" a row with this title and status
+expect missing "X"                no row has this title
+expect editing "draft"            the open row's draft (or: none)
+expect undo "Undo Delete Task"    the undo title (or: none)
+expect focus text / list          what has keyboard focus
 ```
+
+A failed `expect` prints `EXPECT FAILED` with what it found and exits 1, so `make check` stops. Every bug fixed in the app gets a script in `scripts/check/` that fails before the fix and passes after.
 
 `SCRIPT=path` runs another script. The `swift build` binary has no asset catalog, so selection draws in the system blue; for the real indigo accent, run `make xcbuild` first and then `make drive DRIVE_BIN=.build/xcode/Build/Products/Debug/Doot.app/Contents/MacOS/Doot`.
 
