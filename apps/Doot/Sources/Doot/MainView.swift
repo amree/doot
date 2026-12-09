@@ -193,6 +193,8 @@ struct TaskList: View {
             // field would never take focus. Scroll to the open row, and to a
             // single selected row so J and K keep it in view (RESEARCH Part 2, 7).
             .onChange(of: model.editingID) { if let id = $1 { proxy.scrollTo(id) } }
+            // The popover hangs from a row, which must be built to show it.
+            .onChange(of: model.datePopoverID) { if let id = $1 { proxy.scrollTo(id) } }
             .onChange(of: model.selection) { if $1.count == 1, let id = $1.first { proxy.scrollTo(id) } }
         }
     }

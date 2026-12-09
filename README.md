@@ -133,7 +133,7 @@ Needs Xcode 27 and, for `make xcodeproj` and `make xcbuild`, [XcodeGen](https://
 - **SwiftPM resource bundles go in `Contents/Resources`.** `KeyboardShortcuts` loads its strings from `KeyboardShortcuts_KeyboardShortcuts.bundle` there and crashes on first use if the bundle is missing. `make app` copies every `*.bundle` from the build output.
 - **The dependency pin and the default isolation are stated twice**, in `apps/Doot/Package.swift` and in `project.yml`. Change both.
 - **`DOOT_STORE`, `--snapshots` and `--drive` are compiled out of release builds.** Nothing outside the sandbox container may redirect a shipped build's data. `make app` then `strings` on the binary should find none of the three.
-- **Every command is a menu item, and the list and menus call the same `ListModel` methods.** Bare keys (Space, ⌫, Return, J, K) are handled on the list only and never become menu key equivalents, so a text field always gets its letters.
+- **Every command is a menu item, and the list and menus call the same `ListModel` methods.** Bare keys (Space, ⌫, Return, J, K, P, T, D) are handled on the list only and never become menu key equivalents, so a text field always gets its letters.
 - **Undo is registered by `ListModel`, not SwiftData.** Each change registers its own inverse with a name; do not also turn on `isUndoEnabled`.
 - **The store path is always explicit.** Never SwiftData's `default.store`, which an unsandboxed debug build would share with other apps.
 - **`DootCore` imports Foundation only.** The `@Model` class and the container stay in the app.

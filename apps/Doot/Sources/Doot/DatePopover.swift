@@ -93,9 +93,13 @@ struct DatePopover: View {
                     highlight = presets.count - 1
                     return .handled
                 }
-                .onChange(of: day) { _, new in
-                    // A click picks at once; arrow keys only move.
-                    if let e = NSApp.currentEvent, e.type == .leftMouseUp || e.type == .leftMouseDown {
+                .onChange(of: day) { old, new in
+                    // A click on a day of the shown month picks at once. Arrow
+                    // keys only move, and so does a click that changes the
+                    // month (the month arrows, a grey day), so the popover
+                    // stays open to pick in the new month.
+                    if let e = NSApp.currentEvent, e.type == .leftMouseUp || e.type == .leftMouseDown,
+                       cal.isDate(old, equalTo: new, toGranularity: .month) {
                         model.pickDate(new)
                     }
                 }

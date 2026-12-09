@@ -1,0 +1,17 @@
+# Advisor finding: ⇧⌘D with the anchor row scrolled out of view must still
+# show the popover (the list scrolls to it).
+seed 30
+key cmd+1
+type jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+key cmd+a
+key cmd+shift+d
+wait 0.6
+expect popover open
+expect focus popover
+type tom
+key return
+wait 0.3
+expect popover closed
+expect due "Task 1" 2026-12-11
+expect due "Task 30" 2026-12-11
+expect count 0

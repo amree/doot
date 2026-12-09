@@ -31,6 +31,7 @@ type  for Friday
 wait 0.3
 shot .build/drive/light-card.png
 key esc
+expect todo "Review launch checklist for Friday"
 appearance dark
 wait 0.3
 shot .build/drive/dark-today.png
@@ -45,13 +46,20 @@ shot .build/drive/dark-next-month.png
 key cmd+7
 shot .build/drive/dark-done.png
 key cmd+2
-key down
-key down
+key k
+key k
+key k
+key k
+key k
+key j
+key j
+expect selected "Send November invoice"
 key d
 wait 0.6
 shot .build/drive/dark-date-popover.png
 key esc
-key down
+key j
+expect selected "Review launch checklist for Friday"
 key return
 wait 0.3
 shot .build/drive/dark-card.png

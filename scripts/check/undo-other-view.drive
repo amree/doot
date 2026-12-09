@@ -1,0 +1,42 @@
+# Advisor finding: undo in another view must not select (and then act on)
+# a task that is not on screen. Delete in the Inbox, undo in Today: the
+# restored task is not selected, so Space acts on Today's row.
+seed
+key cmd+1
+key cmd+delete
+expect missing "acme/api#42 Crash on launch"
+key cmd+2
+key cmd+z
+expect selected "ENG-482 Fix webhook retry"
+key space
+expect done "ENG-482 Fix webhook retry"
+key cmd+1
+expect todo "acme/api#42 Crash on launch"
+# The mirror case: a task made in Today, undone from the Inbox, leaves the
+# Inbox selection alone.
+key cmd+2
+key cmd+n
+type Made in Today
+key return
+key cmd+1
+expect selected "Slack message (acme)"
+key cmd+z
+key cmd+z
+key cmd+2
+expect missing "Made in Today"
+key cmd+1
+expect selected "Slack message (acme)"
+# A date change that closes the card is named for the date change.
+key cmd+2
+key k
+key k
+key k
+key k
+key j
+key j
+expect selected "Send November invoice"
+key return
+type  x
+key cmd+shift+t
+expect editing none
+expect undo "Undo Set Date"

@@ -244,10 +244,13 @@ final class ListModel {
         if kept != selection { selection = kept }
     }
 
-    /// The tasks a command acts on: the open card, else the selection (or `ids`).
+    /// The tasks a command acts on: `ids`, else the open card, else the
+    /// selected rows that are in this view (never a task off screen).
     private func targets(_ ids: Set<UUID>?) -> [TodoItem] {
-        let wanted = ids ?? editingID.map { [$0] } ?? selection
-        return allItems().filter { wanted.contains($0.id) }
+        if let wanted = ids ?? editingID.map({ [$0] }) {
+            return allItems().filter { wanted.contains($0.id) }
+        }
+        return rows().filter { selection.contains($0.id) }
     }
 
     /// One undoable change to some tasks. A row that leaves the view hands the
@@ -260,7 +263,11 @@ final class ListModel {
         save()
         registerUndo(name) { $0.replace(old, name: name) }
         let visible = Set(rows().map(\.id))
-        if let id = editingID, !visible.contains(id) { closeEditor() }
+        if let id = editingID, !visible.contains(id) {
+            // The title commits in this step too; the step keeps this name.
+            closeEditor()
+            undoManager?.setActionName(name)
+        }
         if !selection.isEmpty, selection.isDisjoint(with: visible) {
             selection = ListRules.selection(afterRemoving: selection, from: order).map { [$0] } ?? []
         }
@@ -274,7 +281,10 @@ final class ListModel {
         let fields = gone.map(TodoFields.init)
         gone.forEach(context.delete)
         save()
-        selection = ListRules.selection(afterRemoving: ids, from: order).map { [$0] } ?? []
+        // Only when the selection lost rows: undo in another view leaves it be.
+        if !selection.isDisjoint(with: ids) {
+            selection = ListRules.selection(afterRemoving: ids, from: order).map { [$0] } ?? []
+        }
         registerUndo(name) { $0.insert(fields, name: name) }
     }
 
@@ -282,7 +292,9 @@ final class ListModel {
         fields.forEach { context.insert($0.makeItem()) }
         save()
         let ids = Set(fields.map(\.id))
-        selection = ids
+        // Select what came back, where it is in this view.
+        let visible = ids.intersection(rows().map(\.id))
+        if !visible.isEmpty { selection = visible }
         registerUndo(name) { $0.delete(ids, name: name) }
     }
 
