@@ -825,6 +825,101 @@ public static func searchSections(tasks: [TaskInfo], now: Date, calendar: Calend
 - `scripts/check/search.drive`: `⌘F`, type, `expect view search`, `expect sections`, `↓`, `expect focus list`, Space (row stays), `⌘F`, `Esc`, `expect view today` and the earlier selection; a second run for no results; `⌘3` during a search. Drive needs a step to type into the search field and `expect focus search`.
 - The command-table test (Part 2, 7) already covers `⌘F` being unique.
 
+## Part 5: Linear task creation and notes
+
+Written 2026-12-10, after M4. Part 1 covers Linear's command menu and status keys; this part is about creating an issue and its description, and whether Doot should grow a note. PLAN skips notes on purpose ("the link is the note"); nothing here changes that. Evidence is marked as in Part 4: **Mobbin** screens I looked at (web), **Docs** and **Changelog** fetched today from linear.app, **Verify** for what neither states.
+
+The Mobbin links: [the composer, empty](https://mobbin.com/screens/65487ca3-9cf4-4287-b0cc-2c3e8c6f7f35?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [filled in](https://mobbin.com/screens/6bd32918-97a5-45ec-bd95-efe367207a22?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [with every property set](https://mobbin.com/screens/7d2d62c7-8fb9-40d8-bd36-f1a8ff0a860c?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [its overflow menu with keys](https://mobbin.com/screens/300e39ec-c14d-4fca-a6fa-53f17dc6c80a?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [the list and toast after creating](https://mobbin.com/screens/ab156146-c1ab-4b76-bba9-a4775ec49f79?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [the issue page](https://mobbin.com/screens/f00cc4fb-4083-43fc-a0fb-703a6c4ef771?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [the inline sub-issue composer](https://mobbin.com/screens/953e88d0-de6c-4eaf-9921-cd0c55bb8412?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Drafts in the sidebar](https://mobbin.com/screens/fd1b4d88-f021-49a3-98af-4cd3a87e1d29?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp). Whole flows: [creating an issue](https://mobbin.com/flows/b49200b2-cfac-4c16-aae9-55aecdb91d09?tab=screens&utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [creating one with properties and an attachment](https://mobbin.com/flows/3528703d-a543-414c-8f6e-ccf2442bff2f?tab=screens&utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [an issue template](https://mobbin.com/flows/3a6f0093-4b1c-413a-8a11-866fd0ac5867?tab=screens&utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp).
+
+### 1. What Linear does
+
+The composer is a small modal, opened with `C`. Top to bottom: a team crumb, a large title ("Issue title"), a description ("Add description…"), one row of property chips, and a footer with a paperclip, a "Create more" switch and the "Create issue" button (Mobbin: empty, filled in).
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Title to description | Tab, inferred. The docs never name the key; the only trace is a FAQ about Safari "stealing your focus when hitting tab during issue creation". Return and `↓` are not documented either way. | Docs (creating-issues). **Verify** in the app before quoting Linear as precedent for any one key. |
+| Create | `⌘Enter` saves, `⌘⌥Enter` saves and opens the issue, `⌘⇧Enter` saves and starts another. Plain Return cannot create, because the description is a multi-line editor. | Changelog 2021-03-10. The docs still name `⌘⇧Enter` (assigning-issues). |
+| Properties by keyboard | Each chip is a menu with its own shortcut, usable without leaving the text: Control-Shift plus a letter in the 2021 list (team, status, assignee, labels, project), and today's overflow menu shows "Set due date… ⇧D", "Link to URL… Ctrl L", "Add sub-issue ⌘⇧O". The exact letters have changed since 2021 and the 2021 list repeats some, so the pattern is the finding, not the letters. Every chip is a placeholder until set ("Priority", "Assignee"). | Changelog 2021-03-10; Mobbin (overflow menu). |
+| Pasting a link | Into the description it becomes a link; for a supported service a small paste menu offers a preview, and "Keep as link" or Esc declines. Selected text plus `⌘K` makes a link. A link can also be attached to the issue as a property ("Link to URL…"), shown under "Links" on the issue page, separate from the description. | Docs (editor); Mobbin (overflow menu, flow 2). |
+| Pasting an image | It goes into the description, never the title: "When you paste any media into the title … it will be pasted into the content instead, as the title cannot hold media". Images can also be dropped in and resized. | Changelog (search result, entry not dated here), Changelog 2024-04-24. |
+| Create more | A switch in the footer. On, the modal stays open after each create, and "any issue fields applied such as labels or projects will carry over to the newly created issues". `⌘⇧Enter` does the same once, "with the same assignee". After a create, a toast says "Issue created" with the issue's name and "View issue". | Changelog 2021-03-10; Docs (assigning-issues); Mobbin (toast). |
+| Drafts | Two kinds. Navigating away hides the modal and keeps a temporary draft, local to that client, restored the next time you press `C`. Esc or the close button asks whether to save a draft; a saved draft keeps "title, description and properties", syncs across devices, lives on a Drafts page and is deleted after 6 months. The composer also has a "Save as draft" button. | Docs (creating-issues); Changelog 2023-05-11; Mobbin (composer, Drafts in the sidebar). |
+| Markdown in the description | Nearly all of it, converted to rich text as you type or paste: bold, italic, strikethrough, underline, inline code, headings 1 to 4, bulleted and numbered lists, checklists, links, quotes, code blocks, tables, dividers, collapsible sections, Mermaid diagrams, mentions, dates, emoji, and attached files and media through `/`. It is a document editor with its own shortcut set (`⌘B`, `⌘⇧7`, `⌘⇧\` and a dozen more). | Docs (editor); Mobbin (template flow shows headings and checklists). |
+| A long description in lists | Not shown, and not hinted at. A list row has no description glyph: the row for an issue created with a description looks like every other row, and "description" is not among the display properties a list can show. You open the issue to find out. On the issue page the description sits under the title and is edited in place by clicking it. | Mobbin (list after creating, issue page); Docs (display-options, creating-issues). |
+
+What this adds up to: Linear's capture is two text fields and a row of chips, which is the shape Doot's panel already has minus the second field. The parts that make it heavy (the editor, drafts that sync, a toggle, placeholder chips) all serve a team tracker where the issue is the document. In Doot the document is on the other end of the link.
+
+### 2. Should Doot have a note
+
+The case for one is the task with no link. "The link is the note" holds for a Linear or Basecamp item. It does not hold for "Call the plumber", where the phone number and the quote reference have nowhere to go but the title, and a 28 pt row truncates a long title. The case against is PLAN's: a notes field turns the card into an editor.
+
+| | A. No notes (today) | B. One plain-text note | C. Richer (markdown, checklists, images, live links) |
+|---|---|---|---|
+| Model | Nothing. | One field, `note: String`, default empty. A new property with a default is a lightweight SwiftData migration (**verify** with the two-run store check from M0). | Attributed text or markdown source, plus file storage for images. |
+| UI | Nothing. | The card gains a text area under the title (placeholder "Notes"). The panel gains the same area, hidden until asked for, and grows when it opens. A row with a note shows one small grey glyph. | An editor: rendering, a formatting bar or slash menu, attachments, link previews. |
+| Keyboard | Nothing. | Three additions and one changed meaning of Return, all inside the note (section 3). No new menu command. | The editor's own shortcut set (`⌘B`, `⌘I`, `⌘K` for links, which is Mark as Done in Doot). |
+| Search | Title and link (Part 4). | The note joins them: one more string in the same match. A note-only match shows the glyph and no bold letters, the gap Part 4 already accepts for the rest of a URL. | Search has to ignore markup, and checklists raise "search inside items". |
+| Also touches | n/a | Undo (free, same as the title), VoiceOver ("has note"), two check scripts, canvas. About one day. | Days, and it reopens Checklists, which PLAN also skips. |
+| Risk | Context for link-less tasks ends up in long titles. | The card becomes somewhere people write. Kept in check by plain text only: no formatting, no clickable links, no images. | It is the editor PLAN said no to. |
+
+**Recommendation: B. Scope add, user decides.** Until the user says yes, A stands and nothing is built. B is the smallest thing that fixes the link-less task, and it is one string. C is rejected: every piece of it (formatting, checklists, attachments) is already on PLAN's skipped list for a reason that still holds.
+
+If B is too much, the half that matters is the card: a note in the card only, not in the capture panel, costs no capture keys at all (the panel stays one line and Return keeps saving) and loses only notes at capture time.
+
+What B is, exactly:
+
+- **Plain text.** No markdown, no styled runs, no images. A pasted image is refused. A pasted URL stays text and is not clickable; the task's one link is still the link chip.
+- **In the card:** under the title, 13 pt secondary text, placeholder "Notes" when empty, growing to about six lines and then scrolling.
+- **In the panel:** hidden until Tab. An empty note closes again on `⌫` or `⇧Tab`, so the panel looks as it does today unless you ask.
+- **In a row:** a note glyph (SF Symbols `note.text`) in the metadata group, before the host. No preview text. This is borrowed from Things, which shows a small glyph for a note (PLAN, "Restraint in a row"); Linear shows nothing.
+- **Search** matches it (PLAN 8.2.1 "Matching" would gain "and the note").
+- **`⌘C`** on a row stays title and link.
+
+### 3. Keyboard map additions for B
+
+Scopes as in Part 2: C = capture panel, E = a task open as a card. "Note" below means the note field has focus.
+
+| Action | Shortcut | Scope | Notes |
+|---|---|---|---|
+| Title to note | `Tab` | C, E | In C it opens the note area. The note is the next key view after the title, so the same key works with Keyboard navigation on. |
+| Note to title | `⇧Tab` | C, E | In C, `⌫` in an empty note does the same and closes the area. |
+| New line | Return (`⇧Return` too) | Note | As in every multi-line editor, Things' notes and Linear's description included. |
+| Save and close | `⌘↩` | C | From the note, and from the title as an alias, so one key always saves. Plain Return still saves from the title. |
+| Save and add another | `⇧⌘↩` | C | From the note, and from the title as an alias. `⇧Return` still does it from the title. |
+| Close the card | `⌘↩` or `Esc` | E | Unchanged. Plain Return closes from the title only (the Part 2 suggestion). |
+| Discard | `Esc` | C | Unchanged: discards the title and the note. |
+
+Clashes, checked against the Part 2 and Part 4 maps:
+
+- **Tab.** Bound only in scope M (list ↔ sidebar). In C nothing uses it. In E the title is the only text field and the chips are buttons, which Tab skips by default, so Tab is free there. **Verify** in a build that Tab from an open card's title does not escape to the sidebar today; with the note as the next key view it cannot.
+- **Return.** Its meaning now depends on the field: save or close in the title, new line in the note. This is the one real cost. The footer says so: with the note focused the hints read "⌘↩ Save · ⇧⌘↩ Save and add another · ⇧⇥ Title · Esc Discard".
+- **`⇧Return`.** Save and add another in the title, a line break in the note. Not a clash in either field, but the reason `⇧⌘↩` exists.
+- **`⌘↩`.** Already "close and keep" in E; new in C with the same sense (commit), and the same key Linear uses. `CapturePanel.performKeyEquivalent` swallows every Command key but six (DECISIONS M3), so `⌘↩` and `⇧⌘↩` must be added to what it lets through.
+- **`⌫` at the start of a field.** In the title it still removes the last chip. In the note it does nothing unless the note is empty.
+- **Esc** in C discards more than before. See steal 5 below for the cheap guard.
+- **Bare keys** (Space, `P`, `T`, `D`, `O`, `J`, `K`) stay off, as in any text field. The Task menu commands (`⌘K`, `⇧⌘D`, `⌘T`, `⌘O`) keep working from the note as they do from the title.
+- **`⌘F`** with a card open closes the card first (Part 4); the note is saved with it.
+
+Implementation, one line each. `TextField(axis: .vertical)` submits on Return and takes `⌥Return` for a new line, which is the wrong way round for this map, so use `TextEditor` or an `onKeyPress(.return)` that inserts the line break (**verify** on macOS 27). Trim the note on save; a whitespace-only note is no note. The search haystack is `title`, `url`, `note`.
+
+### 4. Worth stealing at no feature cost
+
+None of these needs B.
+
+1. **`⌘↩` saves from the panel.** Linear's create key and already Doot's "close the card" key. As an alias for Return in the title it costs one line in the panel's key filter and makes "⌘↩ means done" true everywhere.
+2. **Save and add another keeps the date.** Linear carries properties over to the next issue. In Doot, `⇧Return` would clear the title and the link and leave the date chip, so "three things for Friday" is typed once. The chip stays visible and `⌫` removes it. A behaviour change to an M3 decision ("field clears"), so the user should agree.
+3. **Say what was added.** Linear's toast names the issue just created. After `⇧Return` the field empties and nothing confirms the save; one footer line for a second or two ("Added: Call the plumber") and the same text as a VoiceOver announcement closes that gap. No "View" link.
+4. **A paste lands where it belongs, not where the cursor is.** Linear moves media pasted into the title to the description. Doot already does this for a link (it becomes the chip). Keep the same rule in M5 for mixed pastes: text with a URL in it puts the URL in the chip and the rest in the title.
+5. **Hidden is not discarded.** Linear treats navigating away (keeps a draft, says nothing) differently from Esc (asks). Doot discards on both: the panel closes when it loses key (PLAN section 7). Keeping the text in memory when the panel loses key, and restoring it on the next open, costs a few lines and no UI; Esc still discards. This reverses the M3 check "resign discards", so the user should agree. It matters more if B is adopted, because there is more to lose.
+
+Not worth taking: the "Create more" switch (`⇧Return` is the same thing without state), saved drafts and a Drafts page (an unfinished Doot task is just a task in Inbox), placeholder chips for unset properties (PLAN: nothing in a row that the task does not have), templates, and the paste menu for link previews.
+
+### 5. Decision for the user
+
+**Add a plain-text note to tasks (option B)?** Recommended: yes, as specified in sections 2 and 3, at about one day, built with the M6 polish. If the answer is no, nothing changes and option A stands. If the answer is "smaller", take the card-only cut. Canvas frames for B: "Proposed: capture with a note" and "Proposed: card with a note".
+
+Two smaller questions ride along, each defaulting to no change: steal 2 (`⇧Return` keeps the date) and steal 5 (losing key keeps the text).
+
 ---
 
 ## Sources
@@ -861,3 +956,5 @@ Mobbin screens are linked inline. Other sources:
 - Part 4, Linear search: https://linear.app/docs/search
 - Part 4, Apple forums, `⌘F` and `.searchable`: https://developer.apple.com/forums/thread/688679; focus returning to the field: https://developer.apple.com/forums/thread/700790
 - Part 4, SwiftUI interface in the macOS 27.2 SDK (Xcode 27.2): `searchFocused` (macOS 15), `searchToolbarBehavior` (macOS 26; `.minimize` unavailable on macOS), `ContentUnavailableView.search(text:)` (macOS 14)
+- Part 5, Linear docs: creating issues https://linear.app/docs/creating-issues, the editor https://linear.app/docs/editor, assigning issues https://linear.app/docs/assigning-issues, display options https://linear.app/docs/display-options
+- Part 5, Linear changelog: new issue creation UI https://linear.app/changelog/2021-03-10-new-issue-creation-ui, issue drafts https://linear.app/changelog/2023-05-11-issue-drafts, editor improvements https://linear.app/changelog/2024-04-24-editor-improvements

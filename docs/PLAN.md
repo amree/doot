@@ -391,6 +391,8 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | Mini month grid | Tried, removed for simplicity. |
 | Manual reordering | The model has no order field; rows sort by date, then creation. |
 
+Notes: re-examined in RESEARCH Part 5 (a single plain-text note, proposed as a scope add). Pending user decision; until then the Notes row in the table above stands.
+
 ### Where Things-style polish gave way to the HIG
 
 The design follows Apple's macOS Human Interface Guidelines (section 8.5). Where the two pulled apart, the HIG won:
