@@ -9,8 +9,38 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 0. Project setup | Done. A sandboxed placeholder app launches; `make test` passes. |
 | 1. `TodoItem`, Inbox list, add, edit, Done, delete with Undo | Done. Keyboard flow checked with `make drive`. |
 | 2. Statuses, dates, the time views | Done. Every keyboard path checked by a `make check` drive script. |
-| 3. Capture panel and global hotkey | Next |
-| 4 to 8 | Not started |
+| 3. Capture panel and global hotkey | Done. Every panel and Settings keyboard path checked by a `make check` drive script; a real hotkey press is on the human list. |
+| 4. Date parser and date chip | Next |
+| 5 to 8 | Not started |
+
+## Milestone 3
+
+### Verified
+
+- [x] `make test`: `CaptureRules` (blank saves nothing; whitespace and line breaks collapse) and the new drive steps parse
+- [x] `make check`: the M1 and M2 scripts plus `capture`, `capture-other-app`, `capture-keys`, `settings`, and `relaunch/4` and `5`, all with `expect` steps, on the `swift build` debug binary
+- [x] Keys checked by drive in the panel: Return (saves to the Inbox, closes), `⇧Return` (saves, stays open and empty), Esc (discards), the hotkey's handler again (closes and discards), a blank Return and `⇧Return`, `⌘A`, `⌘Z`, `⇧⌘Z`; and that `⌘N`, `⌘1`, `⌘3`, `⌘K`, `⇧⌘K`, `⌘T`, `⇧⌘D`, `⌘⌫`, `⌘}`, `⌘,`, `⌘W`, `⌘Q` do nothing while it is key (the last would quit Doot without the filter)
+- [x] The panel over Finder: Finder stays the frontmost app (keeps the menu bar) while the panel takes the keys, and after a save; losing key status closes it and discards
+- [x] A capture leaves the main window's view and selection alone and adds no undo step; it is undated, in the Inbox
+- [x] Settings by keyboard: `⌘,` opens "Doot Settings"; Tab reaches the recorder; a press records (`⌃⌥K`), Esc cancels, `⌫` clears; Doot > Fetch Link Titles and Doot > Launch at Login flip the switches; `⌘W` gives the keys back to the main window
+- [x] A capture, the recorded shortcut and Fetch Link Titles off survive a relaunch (`relaunch/4`, `5`)
+- [x] The menu: Doot > About, Settings… `⌘,`, Launch at Login, Fetch Link Titles, then Services, Hide, Quit (drive's `menu` step)
+- [x] ⌃⌥Space clash checked in `com.apple.symbolichotkeys`: key 61 (next input source) is enabled as ⌃⌥Space, so the default is ⌥Space (DECISIONS)
+- [x] `CGEvent.postToPid` to Doot's own pid tried three ways: never delivered without Accessibility, so drive calls the hotkey's handler instead
+- [x] Real-window screenshots on the Xcode Debug bundle, light and dark, compared with the canvas frames Capture, empty; Capture, filled (title line) and Settings: `.build/drive/{light,dark}-{capture-empty,capture-filled,settings}.png` (`make drive SCRIPT=scripts/capture-screenshots.drive`)
+- [x] `make build`, `make xcbuild`, and `make app` (release, sandboxed; `strings` finds no `--drive`, `--snapshots` or `DOOT_STORE`). The sandboxed app launches and stores ⌥Space as its shortcut in its container
+
+### Still needs a human
+
+- [ ] **The hotkey pressed from another app in the sandboxed build** (`make open`, then ⌥Space in Safari or Finder): the panel opens over that app, typing goes in, Return saves, focus goes back to the app. Pressing it again closes the panel. Drive only calls the hotkey's handler.
+- [ ] **The ⌃⌥Space clash, by hand.** With only U.S. installed, ⌃⌥Space may do nothing system-wide; with a second input source it switches layouts. Decide whether ⌥Space (which then no longer types a non-breaking space in any app while Doot runs) is the default you want; record ⌃⌥Space in Settings to compare (the recorder warns about the system shortcut).
+- [ ] **A recorded shortcut works**: record another shortcut in Settings, press it from another app.
+- [ ] **Launch at Login**: the switch in the sandboxed, signed build adds Doot to System Settings > Login Items and starts it after a restart; turning it off there shows off in Settings. Drive simulates the switch and never calls `SMAppService`.
+- [ ] **`⌘V` in the panel** pastes text (drive does not touch the clipboard).
+- [ ] **The panel over a full-screen app and on another Space**, and on the screen with the pointer when there are two displays.
+- [ ] **Liquid Glass look** of the panel: in light appearance over a dark window the glass reads mid-grey and the footer hints are low contrast; over light windows it should read as the canvas's pale panel. Compare with the canvas by eye.
+- [ ] **VoiceOver**: the panel reads "New Task", the field "New task"; the Settings rows and the recorder are reachable.
+- [ ] **Clicking**: the recorder's clear button, the two switches in Settings, a click outside the panel (discards).
 
 ## Milestone 2
 

@@ -209,7 +209,7 @@ Rules:
 | `NSEvent.addGlobalMonitorForEvents` / `CGEventTap` | Needs Accessibility or Input Monitoring permission | Rejected. Cannot swallow the keystroke, and the permission is a sandbox and review problem. |
 | Something newer in the 2026 SDKs | n/a | None. A search of the macOS 27.2 SDK's AppKit headers and SwiftUI interface found no hotkey registration API, and the macOS 27 release notes list none. |
 
-Default shortcut: Control-Option-Space, changeable in Settings. **Verify** in M3: the package builds in Swift 6 language mode, and the default works in a sandboxed build.
+Default shortcut: Option-Space, changeable in Settings (decided 2026-12-10 in M3: Control-Option-Space is the system's "Select next source in Input menu" on the development Mac, so the planned fallback applies; DECISIONS). The package builds in Swift 6 language mode; a real press in the sandboxed build is on the human list (RELEASE.md).
 
 **Panel.** `NSPanel` subclass with `.nonactivatingPanel`, floating level, `canBecomeKey = true`; it joins all Spaces and appears over full-screen apps. It does not activate Doot, so the previous app keeps its place and gets focus back on close. Content is a SwiftUI view on a Liquid Glass background. It closes on Esc, on save, and when it loses key status.
 
@@ -503,7 +503,7 @@ Title "Done", subtitle "3 completed". All rows use the done glyph and struck-thr
 - "MON 7 DEC": "Update résumé"
 
 **Frame 8. Empty state** (Today selected, sidebar counts all blank)
-Content area empty except a centred block: a 48 px sun icon in Tertiary; headline "Nothing due today" (17 semibold, Primary); line "Press ⌃⌥Space anywhere to add a task." (13, Secondary); a standard prominent button "New Task" (accent fill, white text, radius 6). Optional variant for Inbox: tray icon, "Inbox is empty", "Tasks without a date land here."
+Content area empty except a centred block: a 48 px sun icon in Tertiary; headline "Nothing due today" (17 semibold, Primary); line "Press ⌥Space anywhere to add a task." (the capture hotkey as set) (13, Secondary); a standard prominent button "New Task" (accent fill, white text, radius 6). Optional variant for Inbox: tray icon, "Inbox is empty", "Tasks without a date land here."
 
 **Frame 9. Date popover** (frame 1 with a popover open under the "Send November invoice" row)
 A standard popover with an arrow pointing at the row, 260 px wide, radius 12, shadow. The text field shows the focus ring. Top: a text field with the typed text "next fri" and, right-aligned in Secondary, "Fri 18 Dec". Then five rows with a right-aligned weekday in Secondary: "Today  Thu" · "Tomorrow  Fri" · "Next week  Mon 14" · "Next month  Fri 1 Jan" · "No date". Then a month grid for December 2026 with 10 circled in accent.
@@ -803,7 +803,7 @@ Each has a default that the plan already assumes. Nothing is blocked on these.
 
 1. **Name.** Decided: Doot (working name). It replaced Plonk; the mockups keep it swappable in one tweak.
 2. **Minimum macOS version.** Decided: macOS 27.0, for the latest stack. WorkedEnough ships on 26; Doot does not follow it.
-3. **Default hotkey.** Decided: Control-Option-Space, changeable in Settings. M3 checks it against the system's "Select next input source" shortcut and falls back to Option-Space if they clash.
+3. **Default hotkey.** Decided: Option-Space, changeable in Settings. It was Control-Option-Space; M3 found that the system's "Select next source in Input menu" uses it (enabled in `com.apple.symbolichotkeys`, key 61), so the fallback applies (2026-12-10).
 4. **Accent colour.** Decided: indigo (#5B5BD6), used in the mockups and the icon.
 5. **Deadlines with a time of day.** Decided: date only in v1; a typed time such as "fri 3pm" sets Friday and the time is ignored. Adding times also means deciding about reminders and notifications.
 6. **Where In progress tasks show.** Default: always at the top of Today regardless of due date, as well as in their dated position.

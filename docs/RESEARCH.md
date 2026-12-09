@@ -159,7 +159,7 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 
 | Action | Shortcut | Scope | Notes |
 |---|---|---|---|
-| Open or close capture panel | `⌃⌥Space` | G | User-configurable. Pressing again closes. |
+| Open or close capture panel | `⌥Space` | G | User-configurable. Pressing again closes. Was `⌃⌥Space`, which clashes with the system's next input source (decided in M3, DECISIONS). |
 | Show main window | `⌘0` | M | Window menu. Reopens the window if it was closed. |
 | Settings | `⌘,` | M | Free with the `Settings` scene. |
 | Keyboard shortcuts window | `⌘/` | M | Help menu. `?` is an alias in L. |
@@ -222,9 +222,9 @@ Bare keys (Space, `P`, `T`, `D`, `O`, `J`, `K`) are off while a card is open, be
 | Save and add another | `⇧Return` | C | Field clears, panel stays. |
 | Paste | `⌘V` | C | Link becomes a chip; text becomes the title. |
 | Remove last chip | `⌫` with the cursor at the start of the field | C | Removes the link chip, then the date chip (which restores its words). Same as tokens in Mail's address field. |
-| Close | `Esc`, or `⌃⌥Space` again | C | Discards what was typed (PLAN.md 8.3). |
+| Close | `Esc`, or the hotkey (`⌥Space`) again | C | Discards what was typed (PLAN.md 8.3). |
 
-No main-window command may fire while the panel is key. **Verify in M3.**
+No main-window command may fire while the panel is key. Verified in M3 (`scripts/check/capture-keys.drive`).
 
 **Date popover**
 
@@ -570,7 +570,7 @@ Every shortcut in Part 2 was checked against the HIG's standard shortcut table.
 | `⌘{` `⌘}` Previous/Next View | Align left/right | Redefined. No text alignment in Doot; Safari uses them for tabs. |
 | `⌥⌘C` Copy Link (scope add) | Copy Style | Redefined. No text styles in Doot. |
 | `⌘K`, `⇧⌘K`, `⌥⌘K`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`, `⌘1`–`⌘7`, `⌘0`, `⌘/`, `⌘↩`, `⌘⌫`, `⌥⌘←`, `⌥⌘→` | Not in the table | Free. Shift marks the related command and Option the less common one, as the HIG asks. |
-| `⌃⌥Space` capture hotkey | Uses Control | A global hotkey has to avoid the Command-Space family, so Control is normal here. But from memory (not on the HIG page) the system assigns `⌃⌥Space` to "select next input source" when more than one keyboard layout is installed. **Verify in M3**; the recorder warns on system conflicts. |
+| `⌃⌥Space` capture hotkey | Uses Control | A global hotkey has to avoid the Command-Space family, so Control is normal here. But from memory (not on the HIG page) the system assigns `⌃⌥Space` to "select next input source" when more than one keyboard layout is installed. Verified in M3: it is (symbolic hotkey 61, enabled), so the default is `⌥Space`; the recorder warns on system conflicts. |
 | `⌃⌘S` sidebar | System standard | Standard. |
 
 ### 11. Undo and redo

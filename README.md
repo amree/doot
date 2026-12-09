@@ -2,7 +2,7 @@
 
 A minimal macOS todo app: press a hotkey in any app, type or paste a task, and it lands in a list sorted by when it is due. Local only. No accounts, no server, no sync.
 
-**Status: milestone 2.** The full main window: Inbox, Today, This Week, Next Week, This Month, Next Month and Done in the sidebar with counts (`⌘1`–`⌘7`); three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. The capture hotkey and the date parser come next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
+**Status: milestone 3.** The full main window: Inbox, Today, This Week, Next Week, This Month, Next Month and Done in the sidebar with counts (`⌘1`–`⌘7`); three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Settings (`⌘,`) has the shortcut recorder, Launch at Login and Fetch Link Titles. The date parser comes next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
 
 ## Start here
 
@@ -20,8 +20,11 @@ apps/Doot/                  the app (SwiftPM executable)
   Package.swift             depends on DootCore and KeyboardShortcuts 3.1.0; Swift 6 mode,
                             main-actor default isolation, macOS 27
   Sources/Doot/
-    App.swift               @main scene, AppDelegate (closing the window does not quit),
-                            the menu bar commands, the capture hotkey's name
+    App.swift               @main scene, AppDelegate (closing the window does not quit,
+                            builds the capture panel, registers the hotkey), the menu bar commands
+    Capture.swift           the capture panel: NSPanel, its key filter, the SwiftUI content
+    Settings.swift          the hotkey's name and default, Settings, Launch at Login, the
+                            Doot menu's two switches
     TodoItem.swift          the one @Model, with every field PLAN 3.1 lists
     ListModel.swift         the current view, selection, the open card, the popover, every
                             task command and its undo, the day-change refresh
@@ -36,6 +39,7 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
   Sources/DootCore/
     StoreLocation.swift     what a DOOT_STORE value means
     Status.swift            Todo, In progress, Done; what the toggles set
+    Capture.swift           what a capture saves as its title
     ListRules.swift         Done visibility, order, where selection goes, link labels
     Views.swift             the seven views: date ranges, sections, counts, new-task dates
     DateRules.swift         presets, due text ("2d late"), day headers, whole-day counts
@@ -44,6 +48,7 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
   Tests/                    Swift Testing, one test per stated rule
 
 scripts/screenshots.drive   make drive: the main flows, light and dark, with screenshots
+scripts/capture-screenshots.drive   Settings and the capture panel over Finder, light and dark
 scripts/check/              make check: drive scripts with expect steps, one per fixed bug;
                             relaunch/ runs in order on one store, quitting between parts
 
@@ -110,8 +115,26 @@ expect done "X" / expect todo "X" a row with this title and status
 expect missing "X"                no row has this title
 expect editing "draft"            the open row's draft (or: none)
 expect undo "Undo Delete Task"    the undo title (or: none)
-expect focus text / list / sidebar / popover   what has keyboard focus (popover: its field)
+expect focus text / list / sidebar / popover / panel / recorder   what has keyboard focus
+hotkey             call what the capture hotkey calls (toggle the panel)
+activate com.apple.finder   bring another app forward (put back when the script ends)
+menuitem Fetch Link Titles  choose a main-menu item by its title
+settings reset     capture shortcut, Fetch Link Titles, Launch at Login to their defaults
+shot panel p.png   the screen around the capture panel, so the app behind it shows
+shot window p.png  the key window (Settings)
+expect panel open / closed        the capture panel
+expect capture "Buy milk"         the panel's text (or: none when closed)
+expect active yes / no            whether Doot is the frontmost app (owns the menu bar)
+expect shortcut "⌥Space"          the stored capture hotkey (or: none)
+expect setting fetch on / login off   the Settings switches
+expect window "Doot Settings"     the key window's title
 ```
+
+**The global hotkey cannot be pressed by drive.** Posting the key event to Doot's own pid (`CGEvent.postToPid`) is not delivered without Accessibility, so `hotkey` calls the method the hotkey handler calls. A real press from another app is on the human list. `CapturePanel` is non-activating: with it key, `NSApp.isActive` reads true while the other app stays frontmost, so `expect active` reads the frontmost app.
+
+**Settings scripts touch real defaults.** The capture shortcut and Fetch Link Titles are stored in the debug build's `UserDefaults` (`dev.amree.doot.mac`, the unsandboxed domain; the sandboxed app has its own), so scripts that change them start and end with `settings reset`, and `make check` leaves a `make run` shortcut at the default. Launch at Login is simulated in drive mode and never registers a login item.
+
+Drive fails if Doot quits before the script's last step (only the relaunch scripts end on `⌘Q`).
 
 A failed `expect` prints `EXPECT FAILED` with what it found and exits 1, so `make check` stops. Every bug fixed in the app gets a script in `scripts/check/` that fails before the fix and passes after.
 
@@ -137,4 +160,6 @@ Needs Xcode 27 and, for `make xcodeproj` and `make xcbuild`, [XcodeGen](https://
 - **Every command is a menu item, and the list and menus call the same `ListModel` methods.** Bare keys (Space, ⌫, Return, J, K, P, T, D) are handled on the list only and never become menu key equivalents, so a text field always gets its letters.
 - **Undo is registered by `ListModel`, not SwiftData.** Each change registers its own inverse with a name; do not also turn on `isUndoEnabled`.
 - **The store path is always explicit.** Never SwiftData's `default.store`, which an unsandboxed debug build would share with other apps.
+- **No main-window command fires while the capture panel is key.** `CapturePanel.performKeyEquivalent` passes the text keys to the field and swallows every other Command key. A new menu shortcut needs nothing; a new text shortcut for the field goes in that list.
+- **The capture panel is built once and never activates Doot.** Keep `.nonactivatingPanel` in its init style mask and `hidesOnDeactivate = false`.
 - **`DootCore` imports Foundation only.** The `@Model` class and the container stay in the app.
