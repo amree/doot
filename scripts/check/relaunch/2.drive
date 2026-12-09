@@ -1,0 +1,11 @@
+# Part 2: the typed title was kept and no blank task was left. Then quit with
+# an existing title open.
+expect count 4
+expect todo "Buy milk"
+expect missing ""
+key down
+key down
+expect selected "Call the bank"
+key return
+type  EDITED
+key cmd+q

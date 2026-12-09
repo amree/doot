@@ -1,0 +1,12 @@
+# Review M1 must-fix 1: ⌘N in a list longer than the window must still open
+# the new row with its title focused (the list scrolls to it).
+seed 30
+key cmd+n
+expect focus text
+expect editing ""
+type milk k
+key return
+expect count 31
+expect selected "milk k"
+expect focus list
+expect undo "Undo New Task"

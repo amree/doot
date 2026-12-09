@@ -47,4 +47,10 @@ public enum ListRules {
         guard let from = delta > 0 ? indices.last : indices.first else { return order.first }
         return order[min(max(from + delta, 0), order.count - 1)]
     }
+
+    /// The grey label beside a linked task: the host without "www.".
+    public static func hostLabel(_ url: URL?) -> String? {
+        guard let host = url?.host(), !host.isEmpty else { return nil }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
 }

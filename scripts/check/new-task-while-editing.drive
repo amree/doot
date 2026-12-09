@@ -1,0 +1,14 @@
+# Review M1 must-fix 1: ⌘N while another title is open closes that one and
+# opens the new row; the typed text must not run as list keys.
+seed 20
+key return
+expect editing "Task 1"
+key cmd+n
+expect focus text
+expect editing ""
+type Buy milk
+key return
+expect todo "Buy milk"
+expect todo "Task 1"
+expect selected "Buy milk"
+expect count 21

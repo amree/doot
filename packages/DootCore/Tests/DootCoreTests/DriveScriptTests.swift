@@ -15,7 +15,7 @@ import Testing
             menu
             """)
         #expect(steps == [
-            .seed,
+            .seed(count: nil),
             .key(.init(modifiers: [.cmd], key: "n")),
             .type(" Pick up jacket k"),
             .key(.init(modifiers: [], key: "return")),
@@ -35,5 +35,34 @@ import Testing
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("click 10 10") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("wait soon") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("key") }
+    }
+
+    @Test func parsesSeedCountAppearanceAndExpectations() throws {
+        #expect(try DriveStep.parse("""
+            seed 30
+            appearance light
+            expect count 3
+            expect selected "Call the bank"
+            expect selected none
+            expect done "Call the bank"
+            expect todo Buy milk
+            expect missing "Buy milk"
+            expect editing ""
+            expect editing none
+            expect undo "Undo Delete Task"
+            expect focus text
+            """) == [
+            .seed(count: 30), .appearance("light"),
+            .expect(.count(3)), .expect(.selected("Call the bank")), .expect(.selected(nil)),
+            .expect(.status("Call the bank", .done)), .expect(.status("Buy milk", .todo)),
+            .expect(.missing("Buy milk")), .expect(.editing("")), .expect(.editing(nil)),
+            .expect(.undo("Undo Delete Task")), .expect(.focus("text")),
+        ])
+    }
+
+    @Test func rejectsBadExpectations() {
+        for line in ["expect count many", "expect focus sidebar", "expect colour red", "expect done", "appearance blue", "seed 0"] {
+            #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse(line) }
+        }
     }
 }

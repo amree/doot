@@ -39,6 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    // Quitting with a title open keeps what was typed and drops a blank new task.
+    func applicationWillTerminate(_ notification: Notification) {
+        ListModel.main.closeEditor()
+    }
+
     // Closing the window must not quit: the capture hotkey has to keep working.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
@@ -65,6 +70,7 @@ struct DootApp: App {
 struct MenuState: Equatable {
     var selected = 0
     var editing = false
+    var allDone = false
 }
 
 extension FocusedValues {
@@ -88,11 +94,18 @@ extension MenuState {
 struct TaskCommands: Commands {
     let model: ListModel
     @FocusedValue(\.menuState) private var state
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         let state = state ?? MenuState()
+        // Creates the View menu, with Hide Sidebar, instead of SwiftUI putting the toggle in Help.
+        SidebarCommands()
         CommandGroup(replacing: .newItem) {
-            Button("New Task") { model.newTask() }
+            Button("New Task") {
+                // After ⌘W the app keeps running; bring the window back first.
+                openWindow(id: "main")
+                model.newTask()
+            }
                 .keyboardShortcut("n")
             Divider()
             // Return opens a task; the list handles it, so no key equivalent here.
@@ -115,8 +128,8 @@ struct TaskCommands: Commands {
             Button("Select All") { send(#selector(NSResponder.selectAll(_:))) }.keyboardShortcut("a")
         }
         CommandMenu("Task") {
-            // Toggles Done ↔ Todo, like Space on the list.
-            Button("Mark as Done") { model.toggleDone() }
+            // Toggles Done ↔ Todo, like Space on the list; the title says which.
+            Button(state.allDone ? "Mark as Todo" : "Mark as Done") { model.toggleDone() }
                 .keyboardShortcut("k")
                 .disabled(state.selected == 0)
         }

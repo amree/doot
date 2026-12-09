@@ -1,0 +1,31 @@
+# Screenshots of the real window, light and dark (`make drive`). Look at them.
+appearance light
+seed
+key down
+key down
+key space
+expect done "Call the bank"
+shot .build/drive/light-done-selected.png
+key cmd+n
+type Pick up jacket
+shot .build/drive/light-typing.png
+key return
+appearance dark
+key up
+shot .build/drive/dark-done-selected.png
+key cmd+a
+key cmd+k
+shot .build/drive/dark-all-done.png
+key cmd+z
+# A long list: J keeps the selection in view, ⌘N scrolls to the new row.
+seed 30
+key down
+type jjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+expect selected "Pick up jacket"
+shot .build/drive/dark-j-scrolled.png
+appearance light
+key cmd+n
+type Bottom of a long list
+shot .build/drive/light-new-task-long-list.png
+key return
+expect selected "Bottom of a long list"

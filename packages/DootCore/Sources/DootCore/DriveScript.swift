@@ -4,18 +4,41 @@ import Foundation
 ///
 ///     # comment
 ///     seed                 insert the sample tasks
+///     seed 30              insert 30 numbered tasks ("Task 1" …)
 ///     key cmd+n            one key press; modifiers cmd, shift, opt, ctrl
 ///     type Buy milk        types each character as a key press
 ///     wait 0.5             seconds
 ///     shot path.png        screenshot of the main window
 ///     menu                 print the main menu: titles, shortcuts, enabled
+///     appearance light     force the app's appearance: light, dark or system
+///     expect …             check the state; a mismatch exits non-zero (`Expectation`)
 public enum DriveStep: Equatable, Sendable {
-    case seed
+    case seed(count: Int?)
     case key(KeyPress)
     case type(String)
     case wait(Double)
     case shot(String)
     case menu
+    case appearance(String)
+    case expect(Expectation)
+
+    /// `expect` lines. Titles may be quoted; `none` means nothing.
+    public enum Expectation: Equatable, Sendable {
+        /// `expect count 3`: rows in the list.
+        case count(Int)
+        /// `expect selected "Call the bank"` or `expect selected none`: the only selected row.
+        case selected(String?)
+        /// `expect done "X"`, `expect todo "X"`: a row with this title and status.
+        case status(String, Status)
+        /// `expect missing "X"`: no row has this title.
+        case missing(String)
+        /// `expect editing "draft"` or `expect editing none`: the open row's draft.
+        case editing(String?)
+        /// `expect undo "Undo Delete Task"` or `expect undo none`: the Edit menu's undo title.
+        case undo(String?)
+        /// `expect focus text` or `expect focus list`: what has keyboard focus.
+        case focus(String)
+    }
 
     public struct KeyPress: Equatable, Sendable {
         public enum Modifier: String, CaseIterable, Sendable { case cmd, shift, opt, ctrl }
@@ -46,8 +69,17 @@ public enum DriveStep: Equatable, Sendable {
             let rest = line.dropFirst(word.count).trimmingCharacters(in: .whitespaces)
             let fail = ParseError(line: n + 1, text: line)
             switch (word, rest.isEmpty) {
-            case ("seed", true): steps.append(.seed)
+            case ("seed", true): steps.append(.seed(count: nil))
+            case ("seed", false):
+                guard let n = Int(rest), n > 0 else { throw fail }
+                steps.append(.seed(count: n))
             case ("menu", true): steps.append(.menu)
+            case ("appearance", false):
+                guard ["light", "dark", "system"].contains(rest) else { throw fail }
+                steps.append(.appearance(rest))
+            case ("expect", false):
+                guard let e = expectation(rest) else { throw fail }
+                steps.append(.expect(e))
             case ("type", false): steps.append(.type(String(raw.trimmingCharacters(in: .whitespaces).dropFirst(5))))
             case ("shot", false): steps.append(.shot(rest))
             case ("wait", false):
@@ -60,6 +92,25 @@ public enum DriveStep: Equatable, Sendable {
             }
         }
         return steps
+    }
+
+    static func expectation(_ text: String) -> Expectation? {
+        let word = text.prefix { $0 != " " }
+        var arg = text.dropFirst(word.count).trimmingCharacters(in: .whitespaces)
+        guard !arg.isEmpty else { return nil }
+        if arg.count >= 2, arg.hasPrefix("\""), arg.hasSuffix("\"") { arg = String(arg.dropFirst().dropLast()) }
+        let optional: String? = arg == "none" ? nil : arg
+        switch word {
+        case "count": return Int(arg).map(Expectation.count)
+        case "selected": return .selected(optional)
+        case "done": return .status(arg, .done)
+        case "todo": return .status(arg, .todo)
+        case "missing": return .missing(arg)
+        case "editing": return .editing(optional)
+        case "undo": return .undo(optional)
+        case "focus": return ["text", "list"].contains(arg) ? .focus(arg) : nil
+        default: return nil
+        }
     }
 
     /// `cmd+shift+z` → modifiers {cmd, shift}, key "z". Keys are lowercased.

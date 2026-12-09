@@ -1,0 +1,53 @@
+# The M1 keyboard-only flow, with its checks (also `make drive`).
+seed
+expect selected "acme/api#42 Crash on launch"
+key cmd+n
+type Pick up jacket k
+expect editing "Pick up jacket k"
+key return
+expect selected "Pick up jacket k"
+expect undo "Undo New Task"
+key up
+key k
+key down
+expect selected "Call the bank"
+key space
+expect done "Call the bank"
+expect selected "Call the bank"
+key delete
+expect missing "Call the bank"
+expect selected "Pick up jacket k"
+expect undo "Undo Delete Task"
+key cmd+z
+expect done "Call the bank"
+expect selected "Call the bank"
+key return
+type  (dry clean)
+key esc
+expect done "Call the bank (dry clean)"
+expect undo "Undo Edit Title"
+key return
+key cmd+a
+type Call the bank
+key cmd+return
+expect done "Call the bank"
+expect editing none
+key cmd+a
+key cmd+k
+expect done "acme/api#42 Crash on launch"
+expect done "Pick up jacket k"
+key cmd+z
+expect todo "acme/api#42 Crash on launch"
+expect done "Call the bank"
+key up
+key cmd+delete
+expect missing "Slack message (acme)"
+key cmd+n
+key esc
+expect count 3
+expect undo "Undo Delete Task"
+key cmd+n
+type throwaway
+key cmd+delete
+expect missing "throwaway"
+expect undo "Undo Delete Task"

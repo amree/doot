@@ -26,18 +26,21 @@ enum Drive {
         }
         Task {
             try? await Task.sleep(for: .seconds(1))
-            guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else {
+            guard let first = mainWindow() else {
                 print("drive: no main window")
                 exit(4)
             }
             NSApp.activate()
-            window.makeKeyAndOrderFront(nil)
+            first.makeKeyAndOrderFront(nil)
             try? await Task.sleep(for: .seconds(0.5))
-            dump("0 start", window, model)
+            dump("0 start", first, model)
+            var window = first
             for (n, step) in steps.enumerated() {
                 await run(step, window, model)
                 // Yield so each step is its own event, as a person's key presses are.
                 try? await Task.sleep(for: .seconds(0.3))
+                // ⌘W then ⌘N reopens the window as a new NSWindow.
+                window = mainWindow() ?? window
                 dump("\(n + 1) \(describe(step))", window, model)
             }
             print("drive: done")
@@ -45,10 +48,22 @@ enum Drive {
         }
     }
 
+    private static func mainWindow() -> NSWindow? {
+        NSApp.windows.first { $0.isVisible && $0.canBecomeMain }
+    }
+
     private static func run(_ step: DriveStep, _ window: NSWindow, _ model: ListModel) async {
         switch step {
-        case .seed:
-            SampleData.seed(model.context, now: model.now())
+        case .seed(let count):
+            SampleData.seed(model.context, now: model.now(), count: count)
+        case .appearance(let name):
+            NSApp.appearance = name == "light" ? NSAppearance(named: .aqua) : name == "dark" ? NSAppearance(named: .darkAqua) : nil
+        case .expect(let expectation):
+            if let failure = check(expectation, window, model) {
+                print("  EXPECT FAILED: \(failure)")
+                exit(1)
+            }
+            print("  ok")
         case .key(let press):
             send(press, to: window)
         case .type(let text):
@@ -149,9 +164,41 @@ enum Drive {
         }
     }
 
+    /// nil when the expectation holds, else what was found.
+    private static func check(_ e: DriveStep.Expectation, _ window: NSWindow, _ model: ListModel) -> String? {
+        let rows = model.rows()
+        func found(_ value: Any?) -> String { "found \(value.map { "\"\($0)\"" } ?? "none")" }
+        switch e {
+        case .count(let n):
+            return rows.count == n ? nil : "count \(n), found \(rows.count)"
+        case .selected(let title):
+            let selected = rows.filter { model.selection.contains($0.id) }.map(\.title)
+            let ok = title.map { selected == [$0] } ?? selected.isEmpty
+            return ok ? nil : "selected \(title ?? "none"), found \(selected)"
+        case .status(let title, let status):
+            let match = rows.first { $0.title == title }
+            return match?.status == status ? nil : "\(status) \"\(title)\", " + found(match?.status)
+        case .missing(let title):
+            return rows.contains { $0.title == title } ? "missing \"\(title)\", but it is there" : nil
+        case .editing(let draft):
+            let open = model.editingID == nil ? nil : model.draft
+            return open == draft ? nil : "editing \(draft ?? "none"), " + found(open)
+        case .undo(let title):
+            let undo = window.undoManager.flatMap { $0.canUndo ? $0.undoMenuItemTitle : nil }
+            return undo == title ? nil : "undo \(title ?? "none"), " + found(undo)
+        case .focus(let what):
+            let responder = window.isVisible ? window.firstResponder : nil
+            let name = responder.map { String(describing: type(of: $0)) } ?? "nothing (no window)"
+            let actual = responder is NSText ? "text" : name.contains("List") ? "list" : name
+            return actual == what ? nil : "focus \(what), found \(actual)"
+        }
+    }
+
     private static func describe(_ step: DriveStep) -> String {
         switch step {
-        case .seed: "seed"
+        case .seed(let n): n.map { "seed \($0)" } ?? "seed"
+        case .appearance(let a): "appearance \(a)"
+        case .expect(let e): "expect \(e)"
         case .key(let p): "key " + (p.modifiers.map(\.rawValue).sorted() + [p.key]).joined(separator: "+")
         case .type(let t): "type \"\(t)\""
         case .wait(let s): "wait \(s)"

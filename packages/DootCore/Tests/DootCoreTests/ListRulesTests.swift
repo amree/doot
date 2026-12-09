@@ -59,4 +59,11 @@ import Testing
         #expect(ListRules.move([], in: order, by: 1) == "a")
         #expect(ListRules.move(["a"], in: [String](), by: 1) == nil)
     }
+
+    @Test func hostLabelDropsWww() {
+        #expect(ListRules.hostLabel(URL(string: "https://www.github.com/a")) == "github.com")
+        #expect(ListRules.hostLabel(URL(string: "https://acme.slack.com/x")) == "acme.slack.com")
+        #expect(ListRules.hostLabel(URL(string: "message:abc")) == nil)
+        #expect(ListRules.hostLabel(nil) == nil)
+    }
 }

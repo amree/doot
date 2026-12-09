@@ -10,8 +10,9 @@ enum SampleData {
     static let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 9))!
 
     @discardableResult
-    static func seed(_ context: ModelContext, now: Date) -> [TodoItem] {
-        let items = [
+    /// The canvas tasks, or `count` numbered ones ("Task 1" …) for long lists.
+    static func seed(_ context: ModelContext, now: Date, count: Int? = nil) -> [TodoItem] {
+        let items = count.map { n in (1...n).map { TodoItem(title: "Task \($0)") } } ?? [
             TodoItem(title: "acme/api#42 Crash on launch", url: URL(string: "https://github.com/acme/api/issues/42")),
             TodoItem(title: "Slack message (acme)", url: URL(string: "https://acme.slack.com/archives/C024BE91L/p1765350000")),
             TodoItem(title: "Call the bank"),

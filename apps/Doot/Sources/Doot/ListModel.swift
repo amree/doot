@@ -95,8 +95,7 @@ final class ListModel {
                 registerUndo("New Task") { $0.delete([id], name: "New Task") }
             }
         } else if !title.isEmpty, title != item.title {
-            var old = TodoFields(item)
-            old.title = item.title
+            let old = TodoFields(item)
             item.title = title
             registerUndo("Edit Title") { $0.replace([old], name: "Edit Title") }
         }
@@ -105,8 +104,9 @@ final class ListModel {
     }
 
     /// Space, ⌘K and the status circle: Done ↔ Todo for the whole selection.
+    /// With a title open it marks the open task and leaves the title open, so
+    /// the title commits later as an undo step of its own.
     func toggleDone(_ ids: Set<UUID>? = nil) {
-        if editingID != nil { closeEditor() }
         let items = rows().filter { (ids ?? selection).contains($0.id) }
         guard !items.isEmpty else { return }
         let new = Status.toggledDone(items.map(\.status))
@@ -119,17 +119,19 @@ final class ListModel {
 
     /// ⌫ on the list, ⌘⌫ anywhere, Edit > Delete. No confirmation; undo instead.
     func deleteSelection() {
-        // A new task not yet closed is discarded, with no undo step.
-        if editingIsNew {
+        // The new task being written is discarded, with no undo step.
+        if editingIsNew, let id = editingID, selection == [id] {
             draft = ""
             closeEditor()
             return
         }
+        // Anything else (the context menu, VoiceOver) deletes what was asked for.
+        let requested = selection
+        closeEditor()
+        selection = requested
         let order = rows().map(\.id)
         let ids = selection.intersection(order)
         guard !ids.isEmpty else { return }
-        editingID = nil
-        editingIsNew = false
         delete(ids, name: ids.count == 1 ? "Delete Task" : "Delete \(ids.count) Tasks")
     }
 
