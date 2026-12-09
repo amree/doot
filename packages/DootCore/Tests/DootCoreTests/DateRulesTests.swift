@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+@testable import DootCore
+
+@Suite struct DateRulesTests {
+    let cal = calendar()
+    var now: Date { cal.at(2026, 12, 10, 9) }
+
+    @Test func presetsMatchTheCanvasPopover() {
+        let p = DateRules.presets(now: now, calendar: cal)
+        #expect(p.map(\.name) == ["Today", "Tomorrow", "Next week", "Next month", "No date"])
+        #expect(p.map(\.hint) == ["Thu", "Fri", "Mon 14", "Fri 1 Jan", ""])
+        #expect(p.map(\.date) == [cal.at(2026, 12, 10), cal.at(2026, 12, 11), cal.at(2026, 12, 14), cal.at(2027, 1, 1), nil])
+    }
+
+    @Test func presetsAcrossAYear() {
+        let p = DateRules.presets(now: cal.at(2026, 12, 31, 23), calendar: cal)
+        #expect(p.map(\.date) == [cal.at(2026, 12, 31), cal.at(2027, 1, 1), cal.at(2027, 1, 4), cal.at(2027, 1, 1), nil])
+        #expect(p[2].hint == "Mon 4 Jan")
+    }
+
+    @Test func typedTextPicksAPreset() {
+        let p = DateRules.presets(now: now, calendar: cal)
+        #expect(DateRules.presetIndex(matching: "tom", in: p) == 1)
+        #expect(DateRules.presetIndex(matching: " Next M ", in: p) == 3)
+        #expect(DateRules.presetIndex(matching: "next", in: p) == 2)
+        #expect(DateRules.presetIndex(matching: "no", in: p) == 4)
+        #expect(DateRules.presetIndex(matching: "", in: p) == nil)
+        #expect(DateRules.presetIndex(matching: "fri", in: p) == nil)
+    }
+
+    @Test func dueText() {
+        let text = { (d: Int, m: Int, s: Status, header: Bool) in
+            DateRules.dueText(cal.at(m == 1 ? 2027 : 2026, m, d), status: s, headerSaysDate: header, now: now, calendar: cal)
+        }
+        #expect(text(8, 12, .todo, true)! == ("2d late", true))
+        #expect(text(9, 12, .inProgress, false)! == ("1d late", true))
+        #expect(text(8, 12, .done, true) == nil)
+        #expect(text(10, 12, .todo, true) == nil)
+        #expect(text(10, 12, .todo, false)! == ("Today", false))
+        #expect(text(11, 12, .todo, false)! == ("Tomorrow", false))
+        #expect(text(16, 12, .todo, false)! == ("Wed", false))
+        #expect(text(18, 12, .todo, false)! == ("Fri 18 Dec", false))
+        #expect(text(4, 1, .todo, false)?.text == "Mon, 4 Jan 2027")  // the locale adds the comma with a year
+        #expect(DateRules.dueText(nil, status: .todo, headerSaysDate: false, now: now, calendar: cal) == nil)
+    }
+
+    @Test func dayHeaders() {
+        #expect(DateRules.dayHeader(cal.at(2026, 12, 10), now: now, calendar: cal) == ("10", "Today · Thursday"))
+        #expect(DateRules.dayHeader(cal.at(2026, 12, 14), now: now, calendar: cal) == ("14", "Monday"))
+    }
+
+    @Test func linkChip() {
+        #expect(ListRules.linkChipLabel(URL(string: "https://3.basecamp.com/123/buckets/456/todos/789")) == "3.basecamp.com/…/todos/789")
+        #expect(ListRules.linkChipLabel(URL(string: "https://linear.app/acme")) == "linear.app/acme")
+        #expect(ListRules.linkChipLabel(URL(string: "https://www.github.com/")) == "github.com")
+        #expect(ListRules.linkChipLabel(URL(string: "message:abc")) == "message:abc")
+        #expect(ListRules.linkChipLabel(nil) == nil)
+    }
+}

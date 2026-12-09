@@ -53,4 +53,14 @@ public enum ListRules {
         guard let host = url?.host(), !host.isEmpty else { return nil }
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
+
+    /// The link chip on an open card: host and path, with the middle of a
+    /// long path elided ("3.basecamp.com/…/todos/789").
+    public static func linkChipLabel(_ url: URL?) -> String? {
+        guard let url else { return nil }
+        guard let host = hostLabel(url) else { return url.absoluteString }
+        let parts = url.path().split(separator: "/").map(String.init)
+        if parts.count <= 2 { return ([host] + parts).joined(separator: "/") }
+        return "\(host)/…/\(parts.suffix(2).joined(separator: "/"))"
+    }
 }
