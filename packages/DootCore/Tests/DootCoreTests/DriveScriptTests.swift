@@ -88,3 +88,37 @@ import Testing
         }
     }
 }
+
+@Suite struct DriveScriptCaptureTests {
+    @Test func parsesCaptureAndSettingsSteps() throws {
+        let steps = try DriveStep.parse("""
+            hotkey
+            activate com.apple.finder
+            menuitem Fetch Link Titles
+            settings reset
+            shot panel a.png
+            shot window b.png
+            expect panel open
+            expect capture "Buy milk"
+            expect capture none
+            expect active no
+            expect shortcut "⌥Space"
+            expect setting fetch off
+            expect window "Doot Settings"
+            expect focus panel
+            """)
+        #expect(steps == [
+            .hotkey, .activate("com.apple.finder"), .menuItem("Fetch Link Titles"), .settingsReset,
+            .shotPanel("a.png"), .shotWindow("b.png"),
+            .expect(.panel(true)), .expect(.capture("Buy milk")), .expect(.capture(nil)), .expect(.active(false)),
+            .expect(.shortcut("⌥Space")), .expect(.setting("fetch", false)), .expect(.window("Doot Settings")),
+            .expect(.focus("panel")),
+        ])
+    }
+
+    @Test func rejectsBadCaptureSteps() {
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("settings open") }
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect setting wifi on") }
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect active maybe") }
+    }
+}

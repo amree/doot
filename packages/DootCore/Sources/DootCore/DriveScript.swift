@@ -13,6 +13,13 @@ import Foundation
 ///     appearance light     force the app's appearance: light, dark or system
 ///     now 2026-12-11       move the clock to 9:00 that day and send the
 ///                          day-change notification (midnight refresh)
+///     shot panel path.png  screenshot of the screen around the capture panel
+///     shot window path.png screenshot of the key window (Settings)
+///     hotkey               call what the capture hotkey calls (toggle the panel)
+///     activate com.apple.finder   make another app frontmost
+///     menuitem Fetch Link Titles  choose a main-menu item by its title
+///     settings reset       the capture shortcut, Fetch Link Titles and Launch
+///                          at Login back to their defaults
 ///     expect …             check the state; a mismatch exits non-zero (`Expectation`)
 public enum DriveStep: Equatable, Sendable {
     case seed(count: Int?)
@@ -25,6 +32,12 @@ public enum DriveStep: Equatable, Sendable {
     /// `now 2026-12-11`: year, month, day.
     case now(year: Int, month: Int, day: Int)
     case expect(Expectation)
+    case shotPanel(String)
+    case shotWindow(String)
+    case hotkey
+    case activate(String)
+    case menuItem(String)
+    case settingsReset
 
     /// `expect` lines. Titles may be quoted; `none` means nothing.
     public enum Expectation: Equatable, Sendable {
@@ -52,6 +65,18 @@ public enum DriveStep: Equatable, Sendable {
         case counts([Int])
         /// `expect popover open` or `expect popover closed`: the date popover.
         case popover(Bool)
+        /// `expect panel open` or `expect panel closed`: the capture panel.
+        case panel(Bool)
+        /// `expect capture "Buy milk"` or `expect capture none` (closed): the panel's text.
+        case capture(String?)
+        /// `expect active yes` or `expect active no`: whether Doot is the frontmost app.
+        case active(Bool)
+        /// `expect shortcut "⌥Space"` or `expect shortcut none`: the capture hotkey as stored.
+        case shortcut(String?)
+        /// `expect setting fetch on`, `expect setting login off`: the Settings switches.
+        case setting(String, Bool)
+        /// `expect window "Doot Settings"`: the key window's title.
+        case window(String)
     }
 
     public struct KeyPress: Equatable, Sendable {
@@ -99,7 +124,16 @@ public enum DriveStep: Equatable, Sendable {
                 guard let e = expectation(rest) else { throw fail }
                 steps.append(.expect(e))
             case ("type", false): steps.append(.type(String(raw.trimmingCharacters(in: .whitespaces).dropFirst(5))))
-            case ("shot", false): steps.append(.shot(rest))
+            case ("shot", false):
+                if rest.hasPrefix("panel ") { steps.append(.shotPanel(String(rest.dropFirst(6)))) }
+                else if rest.hasPrefix("window ") { steps.append(.shotWindow(String(rest.dropFirst(7)))) }
+                else { steps.append(.shot(rest)) }
+            case ("hotkey", true): steps.append(.hotkey)
+            case ("activate", false): steps.append(.activate(rest))
+            case ("menuitem", false): steps.append(.menuItem(rest))
+            case ("settings", false):
+                guard rest == "reset" else { throw fail }
+                steps.append(.settingsReset)
             case ("wait", false):
                 guard let s = Double(rest), s >= 0 else { throw fail }
                 steps.append(.wait(s))
@@ -141,7 +175,16 @@ public enum DriveStep: Equatable, Sendable {
         case "missing": return .missing(arg)
         case "editing": return .editing(optional)
         case "undo": return .undo(optional)
-        case "focus": return ["text", "list", "popover", "sidebar"].contains(arg) ? .focus(arg) : nil
+        case "focus": return ["text", "list", "popover", "sidebar", "panel", "recorder"].contains(arg) ? .focus(arg) : nil
+        case "panel": return ["open", "closed"].contains(arg) ? .panel(arg == "open") : nil
+        case "capture": return .capture(optional)
+        case "active": return ["yes", "no"].contains(arg) ? .active(arg == "yes") : nil
+        case "shortcut": return .shortcut(optional)
+        case "window": return .window(arg)
+        case "setting":
+            let parts = arg.split(separator: " ").map(String.init)
+            guard parts.count == 2, ["fetch", "login"].contains(parts[0]), ["on", "off"].contains(parts[1]) else { return nil }
+            return .setting(parts[0], parts[1] == "on")
         default: return nil
         }
     }
