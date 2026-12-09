@@ -4,8 +4,10 @@ import SwiftUI
 
 /// The date popover (PLAN 8.1, canvas "Date popover"): a field, five presets
 /// and the system calendar, all reachable from the keyboard (RESEARCH Part 2,
-/// 2). The field is focused on open. Until the M4 parser, typed text picks the
-/// first preset whose name starts with it ("tom" → Tomorrow). `↓` and `↑` move
+/// 2). The field is focused on open. Typed text goes through the date parser
+/// ("next fri" → Fri 18 Dec, shown on the right) and highlights the preset
+/// with that date; text the parser cannot read falls back to the first
+/// preset whose name starts with it ("tom" → Tomorrow, "no" → No date). `↓` and `↑` move
 /// through the presets, `↓` past the last one moves into the calendar, Return
 /// picks, Esc closes without a change.
 struct DatePopover: View {
@@ -13,6 +15,8 @@ struct DatePopover: View {
     @State private var text = ""
     /// The highlighted preset, moved by the arrows or by typing.
     @State private var highlight: Int?
+    /// The day the typed text means, when no preset has it.
+    @State private var parsed: Date?
     /// The calendar's day: the task's due day, else today. Set here, before
     /// the view exists, so no change fires on open: opened by a click, the
     /// current event is still that click, and the click-picks rule below
@@ -42,13 +46,17 @@ struct DatePopover: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($focus, equals: .text)
                 .overlay(alignment: .trailing) {
-                    if let i = highlight, let date = presets[i].date {
+                    if let date = highlight.map({ presets[$0].date }) ?? parsed {
                         Text(DateRules.format(date, "EEE d MMM", cal))
                             .font(.subheadline).foregroundStyle(Color.metadata)
                             .padding(.trailing, 8)
                     }
                 }
-                .onChange(of: text) { highlight = DateRules.presetIndex(matching: $1, in: presets) }
+                .onChange(of: text) { _, text in
+                    let day = DateParser.parse(text, now: model.today, calendar: cal).map { $0.day.start(in: cal) }
+                    highlight = day.map { d in presets.firstIndex { $0.date == d } } ?? DateRules.presetIndex(matching: text, in: presets)
+                    parsed = highlight == nil ? day : nil
+                }
                 .onKeyPress(.downArrow) {
                     if let i = highlight, i == presets.count - 1 {
                         highlight = nil
@@ -62,7 +70,11 @@ struct DatePopover: View {
                     highlight = highlight.map { max($0 - 1, 0) } ?? presets.count - 1
                     return .handled
                 }
-                .onSubmit { if let i = highlight { model.pickDate(presets[i].date) } }
+                .onSubmit {
+                    if let i = highlight { model.pickDate(presets[i].date) }
+                    else if let parsed { model.pickDate(parsed) }
+                    else { NSSound.beep() }
+                }
                 .padding(10)
 
             ForEach(presets.indices, id: \.self) { i in

@@ -1,6 +1,6 @@
-# M3 screenshots, light and dark: Settings (canvas "Settings"), then the
-# capture panel over Finder (canvas "Capture, empty" and the title line of
-# "Capture, filled"). Run with SCRIPT=scripts/capture-screenshots.drive.
+# M3 and M4 screenshots, light and dark: Settings (canvas "Settings"), then
+# the capture panel over Finder (canvas "Capture, empty", the title line of
+# "Capture, filled", and "Capture (date chip)"). Run with SCRIPT=scripts/capture-screenshots.drive.
 # Ends on the default settings.
 settings reset
 appearance light
@@ -22,6 +22,10 @@ shot panel .build/drive/light-capture-empty.png
 type ENG-123 Fix login redirect
 wait 0.3
 shot panel .build/drive/light-capture-filled.png
+type  fri 3pm
+wait 0.3
+expect chip "Fri 11 Dec"
+shot panel .build/drive/light-capture-date.png
 appearance dark
 key esc
 hotkey
@@ -30,6 +34,9 @@ shot panel .build/drive/dark-capture-empty.png
 type ENG-123 Fix login redirect
 wait 0.3
 shot panel .build/drive/dark-capture-filled.png
+type  fri 3pm
+wait 0.3
+shot panel .build/drive/dark-capture-date.png
 key esc
 expect panel closed
 expect active no

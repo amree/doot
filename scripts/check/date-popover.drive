@@ -1,6 +1,7 @@
 # M2: the date popover by keyboard (RESEARCH Part 2, 2). ⇧⌘D and D open it
 # with its field focused; ↓ ↑ move through the presets and Return picks;
-# typed text picks the first preset it starts (until the M4 parser); Esc
+# typed text goes through the date parser, else picks the first preset it
+# starts (M4); Esc
 # closes with no change; ↓ past the last preset moves into the calendar,
 # where arrows move the day and Return picks it.
 seed
@@ -95,3 +96,53 @@ key return
 wait 0.3
 expect popover closed
 expect due "Send November invoice" 2027-01-01
+# M4: the field reads dates through the parser. "next fri" → Fri 18 Dec.
+# Each change is undone, which brings the row back to Today, selected.
+key cmd+2
+expect selected "Review launch checklist"
+key d
+wait 0.5
+type next fri
+key return
+wait 0.3
+expect popover closed
+expect due "Review launch checklist" 2026-12-18
+key cmd+z
+expect selected "Review launch checklist"
+# "in 3 days" → Sun 13 and "dec 24" → Thu 24, with ⇧⌘D.
+key cmd+shift+d
+wait 0.5
+expect popover open
+type in 3 days
+key return
+wait 0.3
+expect due "Review launch checklist" 2026-12-13
+key cmd+z
+expect selected "Review launch checklist"
+key cmd+shift+d
+wait 0.5
+type dec 24
+key return
+wait 0.3
+expect due "Review launch checklist" 2026-12-24
+key cmd+z
+# A parsed date that is a preset's picks the preset: "tomorrow".
+key cmd+shift+d
+wait 0.5
+type tomorrow
+key return
+wait 0.3
+expect due "Review launch checklist" 2026-12-11
+key cmd+z
+expect due "Review launch checklist" 2026-12-10
+# Text that is no date and no preset leaves the popover open, no change.
+key cmd+shift+d
+wait 0.5
+type blah
+key return
+wait 0.3
+expect popover open
+key esc
+wait 0.3
+expect popover closed
+expect due "Review launch checklist" 2026-12-10

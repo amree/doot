@@ -143,12 +143,12 @@ final class ListModel {
         draft = ""
     }
 
-    /// The capture panel's save: an undated task, so it lands in the Inbox
-    /// (PLAN 3.4). No undo step and no selection change: the capture happens
+    /// The capture panel's save. Undated, it lands in the Inbox (PLAN 3.4);
+    /// with a date phrase, in the views of its day. No undo step and no selection change: the capture happens
     /// in another app, and the main window stays as it was (RESEARCH Part 2,
     /// 3 and 7). Delete the task to take it back.
-    func capture(_ title: String) {
-        context.insert(TodoItem(title: title, createdAt: now()))
+    func capture(_ title: String, due: CalendarDay? = nil) {
+        context.insert(TodoItem(title: title, due: due, createdAt: now()))
         save()
     }
 

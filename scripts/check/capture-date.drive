@@ -1,0 +1,100 @@
+# M4: the date chip in the capture panel (PLAN 6, 7; RESEARCH Part 2, 5).
+# The clock is pinned to Thursday 10 December 2026, Monday weeks.
+seed
+# Empty: the footer says only how to close.
+hotkey
+expect panel open
+expect chip none
+expect hints "Esc Close"
+# Text with no date: the save hints.
+type Buy milk
+expect chip none
+expect hints "↩ Save | ⇧↩ Save and add another | Esc Discard"
+key esc
+# Typed one key at a time: the chip follows the text. "fri" on the way to
+# "friday" is already Friday, and so is "friday".
+hotkey
+type Call friday
+expect chip "Fri 11 Dec"
+key esc
+# "fri 3pm" keeps the day (the time is ignored).
+hotkey
+type ENG-123 Fix login redirect fri
+expect chip "Fri 11 Dec"
+expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+type  3pm
+expect chip "Fri 11 Dec"
+expect capture "ENG-123 Fix login redirect fri 3pm"
+# Return saves the title without the phrase, due Friday: in This Week, not
+# the Inbox.
+key return
+expect panel closed
+expect due "ENG-123 Fix login redirect" 2026-12-11
+key cmd+3
+expect todo "ENG-123 Fix login redirect"
+key cmd+1
+expect missing "ENG-123 Fix login redirect"
+# "dec 24" typed key by key ("dec 2" is the 2nd on the way) ends on the 24th.
+hotkey
+type Wrap presents dec 2
+expect chip "Thu, 2 Dec 2027"
+type 4
+expect chip "Thu 24 Dec"
+key shift+return
+expect panel open
+expect capture ""
+expect chip none
+expect due "Wrap presents" 2026-12-24
+# "next fri" → Fri 18 Dec, Next Week.
+type Pay invoice next fri
+expect chip "Fri 18 Dec"
+key shift+return
+expect due "Pay invoice" 2026-12-18
+# "tomorrow" alone stays as the title, due tomorrow.
+type tomorrow
+expect chip "Fri 11 Dec"
+key return
+expect due "tomorrow" 2026-12-11
+# A word in the middle of a title is a date; ⌫ at the start of the field
+# removes the chip, the words stay, and more typing does not bring it back.
+hotkey
+type Friday standup notes
+expect chip "Fri 11 Dec"
+key cmd+left
+key delete
+expect chip none
+expect capture "Friday standup notes"
+expect hints "↩ Save | ⇧↩ Save and add another | Esc Discard"
+key cmd+right
+type  v2
+expect chip none
+# ⌫ anywhere else deletes text as usual.
+key delete
+expect capture "Friday standup notes v"
+key return
+expect due "Friday standup notes v" none
+key cmd+1
+expect todo "Friday standup notes v"
+# A later phrase gets its own chip; Esc discards both and the next open
+# starts with nothing removed.
+hotkey
+type Read the Friday report
+key cmd+left
+key delete
+expect chip none
+key cmd+right
+type  tomorrow
+expect chip "Fri 11 Dec"
+key esc
+hotkey
+type Friday
+expect chip "Fri 11 Dec"
+key esc
+expect panel closed
+# A new day moves what the phrases mean: on Friday 11, "fri" is the 18th.
+now 2026-12-11
+hotkey
+type Weekly review fri
+expect chip "Fri 18 Dec"
+key return
+expect due "Weekly review" 2026-12-18

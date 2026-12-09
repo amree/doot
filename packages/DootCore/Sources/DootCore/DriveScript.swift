@@ -71,6 +71,10 @@ public enum DriveStep: Equatable, Sendable {
         case panel(Bool)
         /// `expect capture "Buy milk"` or `expect capture none` (closed): the panel's text.
         case capture(String?)
+        /// `expect chip "Fri 11 Dec"` or `expect chip none`: the panel's date chip.
+        case chip(String?)
+        /// `expect hints "↩ Save | Esc Discard"`: the panel's footer hints, left to right.
+        case hints(String)
         /// `expect active yes` or `expect active no`: whether Doot is the frontmost app.
         case active(Bool)
         /// `expect shortcut "⌥Space"` or `expect shortcut none`: the capture hotkey as stored.
@@ -186,6 +190,8 @@ public enum DriveStep: Equatable, Sendable {
         case "focus": return ["text", "list", "popover", "sidebar", "panel", "recorder"].contains(arg) ? .focus(arg) : nil
         case "panel": return ["open", "closed"].contains(arg) ? .panel(arg == "open") : nil
         case "capture": return .capture(optional)
+        case "chip": return .chip(optional)
+        case "hints": return .hints(arg)
         case "active": return ["yes", "no"].contains(arg) ? .active(arg == "yes") : nil
         case "shortcut": return .shortcut(optional)
         case "window": return .window(arg)

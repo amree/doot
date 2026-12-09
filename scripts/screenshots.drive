@@ -21,7 +21,7 @@ key down
 key down
 key cmd+shift+d
 wait 0.6
-type next w
+type next fri
 wait 0.3
 shot .build/drive/light-date-popover.png
 key esc
@@ -56,6 +56,8 @@ key j
 expect selected "Send November invoice"
 key d
 wait 0.6
+type next fri
+wait 0.3
 shot .build/drive/dark-date-popover.png
 key esc
 key j

@@ -8,10 +8,20 @@ import SwiftUI
 /// it. Return saves and closes, ⇧Return saves and stays, Esc discards; it
 /// also discards when it loses key status. Doot is never activated, so the
 /// app you were in gets focus back.
+///
+/// The typed text stays in the field as typed; the last date phrase in it
+/// (PLAN 6) is tinted, shown as a chip, and taken out of the title on save.
+/// ⌫ at the start of the field (or the chip's x) removes the chip: the words
+/// stay in the title and that phrase is not read as a date again.
 @Observable
 final class CaptureController: NSObject, NSWindowDelegate {
-    var text = ""
-    @ObservationIgnored private let model: ListModel
+    var text = "" { didSet { if text != oldValue { reparse() } } }
+    /// The date phrase the capture will save as its due day.
+    private(set) var match: DateParser.Match?
+    /// Phrases (lowercased) not to read as dates: removed with ⌫, or pasted
+    /// (PLAN 6: only typed text is parsed). Cleared with the text.
+    @ObservationIgnored private var ignored: Set<String> = []
+    @ObservationIgnored let model: ListModel
     @ObservationIgnored private(set) var panel: CapturePanel!
     @ObservationIgnored weak var field: NSTextField?
     /// Doot's windows that showing the panel unhid while Doot was hidden (⌘H):
@@ -38,6 +48,11 @@ final class CaptureController: NSObject, NSWindowDelegate {
         host.sizingOptions = [.preferredContentSize]
         panel.contentView = host
         panel.setContentSize(host.fittingSize)
+        // Rounded like the glass. Without it, once the chips row made the
+        // panel taller, its shadow came out square at the corners.
+        host.wantsLayer = true
+        host.layer?.cornerRadius = 24
+        host.layer?.masksToBounds = true
         panel.delegate = self
         self.panel = panel
         NotificationCenter.default.addObserver(self, selector: #selector(didUnhide), name: NSApplication.didUnhideNotification, object: nil)
@@ -57,7 +72,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
     }
 
     func open() {
-        text = ""
+        clear()
         // Centred, top edge in the upper third of the screen with the pointer.
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         if let area = screen?.visibleFrame {
@@ -75,7 +90,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
     /// Esc, the hotkey again, losing key status: what was typed is discarded.
     func close() {
         guard isOpen else { return }
-        text = ""
+        clear()
         panel.undoManager?.removeAllActions()
         panel.orderOut(nil)
         rehide()
@@ -98,18 +113,85 @@ final class CaptureController: NSObject, NSWindowDelegate {
     /// Return (`keepOpen` false) and ⇧Return. A blank field saves nothing;
     /// Return then just closes.
     func save(keepOpen: Bool) {
-        if let title = CaptureRules.title(field?.stringValue ?? text) {
-            model.capture(title)
+        text = field?.stringValue ?? text
+        if let title = DateParser.title(text, removing: match) {
+            model.capture(title, due: match?.day)
         } else if keepOpen {
             NSSound.beep()
             return
         }
         if keepOpen {
-            text = ""
+            clear()
             panel.undoManager?.removeAllActions()
         } else {
             close()
         }
+    }
+
+    private func clear() {
+        ignored = []
+        text = ""
+        reparse()
+    }
+
+    /// The chip's date, said in words for VoiceOver.
+    var spokenDate: String? {
+        match.map { DateRules.format($0.day.start(in: model.calendar), "EEEE d MMMM", model.calendar) }
+    }
+
+    private func reparse() {
+        let old = match
+        match = DateParser.parse(text, now: model.today, calendar: model.calendar, ignoring: ignored)
+        tintPhrase()
+        // The words stay put, so say that a date was found (RESEARCH Part 2, 6).
+        if let spokenDate, match?.day != old?.day {
+            NSAccessibility.post(element: panel as Any, notification: .announcementRequested,
+                                 userInfo: [.announcement: "Deadline set to \(spokenDate)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        }
+    }
+
+    /// The date phrase in the accent colour, so you can see which words leave
+    /// the title. Drawing only: the field's text has no attributes.
+    private func tintPhrase() {
+        guard let editor = field?.currentEditor() as? NSTextView, let layout = editor.layoutManager else { return }
+        let all = NSRange(location: 0, length: (editor.string as NSString).length)
+        layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: all)
+        if let range = match?.range, NSMaxRange(range) <= all.length {
+            layout.addTemporaryAttribute(.foregroundColor, value: NSColor.controlAccentColor, forCharacterRange: range)
+        }
+    }
+
+    /// ⌫ at the start of the field, the chip's x: the words stay in the title.
+    func removeDate() {
+        guard let match else { return }
+        ignored.insert(match.phrase.lowercased())
+        reparse()
+    }
+
+    /// ⌘V: date phrases in what was pasted are not read (PLAN 6). The pasted
+    /// part is what differs between the text before and after.
+    func pasted(before: String) {
+        let after = (field?.stringValue ?? text) as NSString, old = before as NSString
+        var start = 0, end = 0
+        while start < min(old.length, after.length), old.character(at: start) == after.character(at: start) { start += 1 }
+        while end < min(old.length, after.length) - start,
+              old.character(at: old.length - 1 - end) == after.character(at: after.length - 1 - end) { end += 1 }
+        let inserted = NSRange(location: start, length: after.length - end - start)
+        // ponytail: ignored by wording, so the same words typed later are
+        // not read either; per-range tracking if that ever matters.
+        for m in DateParser.all(after as String, now: model.today, calendar: model.calendar)
+        where NSIntersectionRange(m.range, inserted).length > 0 {
+            ignored.insert(m.phrase.lowercased())
+        }
+        text = after as String
+        reparse()
+    }
+
+    /// The footer's hints for the current state (RESEARCH Part 1, 3; Part 2, 5).
+    var hints: [(keys: [String], label: String)] {
+        if text.allSatisfy(\.isWhitespace) { return [(["Esc"], "Close")] }
+        let save: [(keys: [String], label: String)] = [(["↩"], "Save"), (["⇧↩"], "Save and add another"), (["Esc"], "Discard")]
+        return match == nil ? save : [(["⌘←", "⌫"], "Remove date")] + save
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -153,7 +235,7 @@ final class CapturePanel: NSPanel {
         let action: String? = switch (flags, Self.key(event)) {
         case ([.command], "x"): "cut:"
         case ([.command], "c"): "copy:"
-        case ([.command], "v"): "paste:"
+        case ([.command], "v"): nil
         case ([.command], "a"): "selectAll:"
         case ([.command], "z"): "undo:"
         case ([.command, .shift], "z"): "redo:"
@@ -162,7 +244,11 @@ final class CapturePanel: NSPanel {
         case ([.command], "\u{7f}"), ([.command], "\u{8}"): "deleteToBeginningOfLine:"
         default: nil
         }
-        if let action {
+        if flags == [.command], Self.key(event) == "v", let capture = (delegate as? CaptureController) {
+            let before = capture.field?.stringValue ?? ""
+            NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: self)
+            capture.pasted(before: before)
+        } else if let action {
             NSApp.sendAction(Selector(action), to: nil, from: self)
         } else if let editor = firstResponder as? NSTextView {
             editor.interpretKeyEvents([event])
@@ -179,22 +265,33 @@ final class CapturePanel: NSPanel {
     }
 }
 
-/// Canvas frames "Capture, empty" and "Capture, filled": a status circle and
-/// the title field, then the key hints under a hairline. The chips row (date,
-/// link) arrives with M4 and M5.
+/// Canvas frames "Capture, empty", "Capture, filled" and "Capture (date
+/// chip)": a status circle and the title field, the chips row (always there,
+/// so the panel never changes size), then the key hints under a hairline.
+/// The link chip arrives with M5.
 struct CaptureView: View {
     @Bindable var capture: CaptureController
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: "circle")
-                    .resizable()
-                    .frame(width: 20, height: 20)
-                    .foregroundStyle(.primary.opacity(0.55))
-                    .accessibilityHidden(true)
-                CaptureField(capture: capture)
-                    .frame(height: 28)
+            VStack(spacing: 16) {
+                HStack(spacing: 10) {
+                    Image(systemName: "circle")
+                        .resizable()
+                        .frame(width: 20, height: 20)
+                        .foregroundStyle(.primary.opacity(0.55))
+                        .accessibilityHidden(true)
+                    CaptureField(capture: capture)
+                        .frame(height: 28)
+                }
+                HStack(spacing: 8) {
+                    if let match = capture.match {
+                        DateChip(text: DateParser.chipText(match.day, now: capture.model.today, calendar: capture.model.calendar),
+                                 spoken: capture.spokenDate ?? "", remove: capture.removeDate)
+                    }
+                    Spacer()
+                }
+                .frame(height: 24)
             }
             .padding(.horizontal, 24)
             .padding(.top, 22)
@@ -202,9 +299,7 @@ struct CaptureView: View {
             Divider()
             HStack(spacing: 14) {
                 Spacer()
-                KeyHint(key: "↩", label: "Save")
-                KeyHint(key: "⇧↩", label: "Save and add another")
-                KeyHint(key: "Esc", label: "Discard")
+                ForEach(capture.hints, id: \.label) { KeyHint(keys: $0.keys, label: $0.label) }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 8)
@@ -214,17 +309,57 @@ struct CaptureView: View {
     }
 }
 
-/// A key in a rounded outline, then what it does (PLAN 9.1, key hints).
+/// The date chip (canvas "Capture (date chip)"): calendar, "Fri 11 Dec", x.
+/// Content, not glass (RESEARCH Part 3). VoiceOver reads "Deadline, Friday
+/// 11 December, remove, button".
+struct DateChip: View {
+    let text: String
+    let spoken: String
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "calendar")
+                .font(.system(size: 11))
+                .foregroundStyle(.primary.opacity(0.7))
+            Text(text)
+                .font(.system(size: 12, weight: .medium))
+            Button(action: remove) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.7))
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Remove date (⌫ at the start of the title)")
+        }
+        .padding(.leading, 9).padding(.trailing, 2)
+        .frame(height: 24)
+        .background(Capsule().fill(Color(red: 120 / 255, green: 120 / 255, blue: 140 / 255).opacity(0.14)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Deadline, \(spoken), remove")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, remove)
+    }
+}
+
+/// Keys in rounded outlines, then what they do (PLAN 9.1, key hints).
 struct KeyHint: View {
-    let key: String
+    let keys: [String]
     var label: String?
+
+    init(key: String, label: String? = nil) { self.init(keys: [key], label: label) }
+    init(keys: [String], label: String? = nil) { (self.keys, self.label) = (keys, label) }
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(key)
-                .fontWeight(.medium)
-                .padding(.horizontal, 6).padding(.vertical, 1)
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.separator))
+            ForEach(keys, id: \.self) { key in
+                Text(key)
+                    .fontWeight(.medium)
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.separator))
+            }
             if let label { Text(label) }
         }
         .font(.subheadline)
@@ -277,6 +412,10 @@ struct CaptureField: NSViewRepresentable {
                 capture.save(keepOpen: NSApp.currentEvent?.modifierFlags.contains(.shift) == true)
             case #selector(NSResponder.cancelOperation(_:)):
                 capture.close()
+            // ⌫ at the start of the field removes the date chip (PLAN 7).
+            case #selector(NSResponder.deleteBackward(_:))
+                where capture.match != nil && textView.selectedRange() == NSRange(location: 0, length: 0):
+                capture.removeDate()
             default:
                 return false
             }

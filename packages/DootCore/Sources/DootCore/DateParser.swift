@@ -33,7 +33,7 @@ public enum DateParser {
 
     /// Every date phrase in `text`, detector matches first, then the
     /// pre-pass's where they do not overlap one.
-    static func all(_ text: String, now: Date, calendar cal: Calendar) -> [Match] {
+    public static func all(_ text: String, now: Date, calendar cal: Calendar) -> [Match] {
         let ns = text as NSString
         let whole = NSRange(location: 0, length: ns.length)
         guard whole.length > 0 else { return [] }

@@ -102,6 +102,9 @@ import Testing
             expect panel open
             expect capture "Buy milk"
             expect capture none
+            expect chip "Fri 11 Dec"
+            expect chip none
+            expect hints "Esc Close"
             expect active no
             expect shortcut "⌥Space"
             expect setting fetch off
@@ -113,7 +116,7 @@ import Testing
         #expect(steps == [
             .hotkey, .unhide, .activate("com.apple.finder"), .menuItem("Fetch Link Titles"), .settingsReset,
             .shotPanel("a.png"), .shotWindow("b.png"),
-            .expect(.panel(true)), .expect(.capture("Buy milk")), .expect(.capture(nil)), .expect(.active(false)),
+            .expect(.panel(true)), .expect(.capture("Buy milk")), .expect(.capture(nil)), .expect(.chip("Fri 11 Dec")), .expect(.chip(nil)), .expect(.hints("Esc Close")), .expect(.active(false)),
             .expect(.shortcut("⌥Space")), .expect(.setting("fetch", false)), .expect(.window("Doot Settings")),
             .expect(.focus("panel")), .expect(.mainWindow(false)), .expect(.hotkeyRegistered),
         ])

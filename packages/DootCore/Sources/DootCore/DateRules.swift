@@ -49,9 +49,10 @@ public enum DateRules {
         ]
     }
 
-    /// What the popover's field picks before the M4 parser exists: the first
-    /// preset whose name starts with the typed text ("tom" → Tomorrow), case
-    /// and surrounding spaces ignored. Blank text matches nothing.
+    /// What the popover's field picks when the date parser reads nothing: the
+    /// first preset whose name starts with the typed text ("tom" → Tomorrow,
+    /// "no" → No date), case and surrounding spaces ignored. Blank text
+    /// matches nothing.
     public static func presetIndex(matching text: String, in presets: [Preset]) -> Int? {
         let t = text.trimmingCharacters(in: .whitespaces).lowercased()
         guard !t.isEmpty else { return nil }

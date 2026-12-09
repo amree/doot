@@ -197,6 +197,10 @@ enum Drive {
         }
     }
 
+    private static var hintsText: String {
+        capture.hints.map { ($0.keys + [$0.label]).joined(separator: " ") }.joined(separator: " | ")
+    }
+
     private static func screencapture(_ arguments: [String]) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -290,6 +294,8 @@ enum Drive {
         let all = model.allItems()
         let counts = ViewKind.allCases.compactMap { model.count($0, from: all) }.map(String.init).joined(separator: " ")
         let shortcut = KeyboardShortcuts.getShortcut(for: .capture).map { "\($0)" } ?? "none"
+        let chip = capture.match.map { " chip=\(DateParser.chipText($0.day, now: model.today, calendar: model.calendar)) phrase=\"\($0.phrase)\"" } ?? ""
+        if capture.isOpen { print("  hints=\(hintsText)\(chip)") }
         print("  panel=\(capture.isOpen ? "open \"\(capture.text)\"" : "closed") keyWindow=\(NSApp.keyWindow.map { "\"\($0.title)\" \(type(of: $0))" } ?? "none") shortcut=\(shortcut) fetch=\(fetchLinkTitles) login=\(LoginItem.shared.isOn)")
         print("  view=\(model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
         let sections = model.sections(from: all)
@@ -385,6 +391,12 @@ enum Drive {
         case .capture(let text):
             let actual = capture.isOpen ? capture.text : nil
             return actual == text ? nil : "capture \(text ?? "none"), " + found(actual)
+        case .chip(let text):
+            let actual = capture.match.map { DateParser.chipText($0.day, now: model.today, calendar: model.calendar) }
+            return actual == text ? nil : "chip \(text ?? "none"), " + found(actual)
+        case .hints(let text):
+            let actual = hintsText
+            return actual == text ? nil : "hints \"\(text)\", " + found(actual)
         case .active(let active):
             // The frontmost app as the system sees it (it owns the menu bar).
             // NSApp.isActive turns true whenever a Doot window is key, the
