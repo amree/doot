@@ -1,0 +1,45 @@
+# M2: the sidebar views by keyboard. ⌘1–⌘7 in sidebar order, ⌘} and ⌘{,
+# sections and counts per view (canvas frames), and each view remembers
+# its selected row.
+seed
+expect view "Today"
+expect counts 3 4 6 3 11 2
+expect sections "In progress | Overdue | Today"
+expect selected "ENG-482 Fix webhook retry"
+expect focus list
+key cmd+1
+expect view "Inbox"
+expect count 3
+key cmd+3
+expect view "This Week"
+expect sections "8 Tuesday | 10 Today · Thursday | 11 Friday | 12 Saturday"
+expect count 7
+key cmd+4
+expect sections "14 Monday | 16 Wednesday | 18 Friday"
+key cmd+5
+expect sections "8 Tuesday | 10 Today · Thursday | 11 Friday | 12 Saturday | 14 Monday | 16 Wednesday | 18 Friday | 21 Monday | 31 Thursday"
+key cmd+6
+expect view "Next Month"
+expect sections "4 Monday | 15 Friday"
+key cmd+7
+expect view "Done"
+expect sections "10 Today · Thursday | 9 Wednesday | 7 Monday"
+expect selected "Book dentist"
+expect focus list
+# Next and previous view wrap around.
+key cmd+shift+}
+expect view "Inbox"
+key cmd+shift+{
+expect view "Done"
+key cmd+shift+{
+expect view "Next Month"
+# Selection is remembered per view.
+key cmd+2
+key down
+key down
+expect selected "Send November invoice"
+key cmd+1
+expect selected "acme/api#42 Crash on launch"
+key cmd+2
+expect selected "Send November invoice"
+expect focus list

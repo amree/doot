@@ -1,5 +1,6 @@
 # Part 2: the typed title was kept and no blank task was left. Then quit with
 # an existing title open.
+key cmd+1
 expect count 4
 expect todo "Buy milk"
 expect missing ""

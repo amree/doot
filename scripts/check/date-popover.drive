@@ -1,0 +1,97 @@
+# M2: the date popover by keyboard (RESEARCH Part 2, 2). ⇧⌘D and D open it
+# with its field focused; ↓ ↑ move through the presets and Return picks;
+# typed text picks the first preset it starts (until the M4 parser); Esc
+# closes with no change; ↓ past the last preset moves into the calendar,
+# where arrows move the day and Return picks it.
+seed
+key down
+key down
+expect selected "Send November invoice"
+key cmd+shift+d
+wait 0.5
+expect popover open
+expect focus popover
+key down
+key down
+key return
+wait 0.3
+expect popover closed
+expect due "Send November invoice" 2026-12-11
+expect focus list
+expect undo "Undo Set Date"
+# D, type a preset's start, Return.
+key cmd+3
+key j
+key j
+key j
+key j
+expect selected "Send November invoice"
+key d
+wait 0.5
+expect focus popover
+type next m
+key return
+wait 0.3
+expect due "Send November invoice" 2027-01-01
+expect popover closed
+key cmd+z
+expect due "Send November invoice" 2026-12-11
+# Esc closes without a change.
+key d
+wait 0.5
+expect popover open
+key down
+key esc
+wait 0.3
+expect popover closed
+expect due "Send November invoice" 2026-12-11
+expect focus list
+# "No date" clears it.
+key d
+wait 0.5
+type no
+key return
+wait 0.3
+expect due "Send November invoice" none
+key cmd+z
+# The calendar: ↓ six times reaches it on the task's day (Fri 11), → moves
+# a day, ↓ a week, Return picks Sat 19 Dec.
+key d
+wait 0.5
+key down
+key down
+key down
+key down
+key down
+key down
+wait 0.3
+key right
+key down
+key return
+wait 0.3
+expect popover closed
+expect due "Send November invoice" 2026-12-19
+# Sat 19 is next week, so the row left This Week; undo brings it back.
+key cmd+z
+expect selected "Send November invoice"
+expect due "Send November invoice" 2026-12-11
+# ↑ from the calendar's first week goes back to the presets: ↓ six times
+# reaches Fri 11, ↑ gives Fri 4 (the first week), ↑ goes to "No date", ↑ to
+# "Next month", Return.
+key d
+wait 0.5
+key down
+key down
+key down
+key down
+key down
+key down
+wait 0.3
+key up
+key up
+expect focus popover
+key up
+key return
+wait 0.3
+expect popover closed
+expect due "Send November invoice" 2027-01-01

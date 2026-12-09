@@ -1,5 +1,6 @@
 # The M1 keyboard-only flow, with its checks (also `make drive`).
 seed
+key cmd+1
 expect selected "acme/api#42 Crash on launch"
 key cmd+n
 type Pick up jacket k
@@ -39,7 +40,10 @@ expect done "Pick up jacket k"
 key cmd+z
 expect todo "acme/api#42 Crash on launch"
 expect done "Call the bank"
-key up
+# Undo selects the three rows it changed (Call the bank was already Done).
+key k
+key j
+expect selected "Slack message (acme)"
 key cmd+delete
 expect missing "Slack message (acme)"
 key cmd+n

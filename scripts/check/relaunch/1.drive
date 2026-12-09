@@ -1,5 +1,6 @@
 # Review M1 must-fix 2, part 1: quit with a new task's title open.
 seed
+key cmd+1
 key cmd+n
 type Buy milk
 key cmd+q

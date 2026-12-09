@@ -1,0 +1,79 @@
+# M2: Return opens a task as a card (PLAN 8.2): the title focused, status,
+# date and link chips. The Task menu acts on the open task; ⇧⌘D opens the
+# popover from the card and the card stays open; ⌘↩ and Esc close it.
+seed
+key down
+key down
+key down
+expect selected "Review launch checklist"
+key return
+expect editing "Review launch checklist"
+expect focus text
+type  v2
+key cmd+shift+k
+expect inprogress "Review launch checklist"
+expect editing "Review launch checklist v2"
+expect undo "Undo Mark as In Progress"
+key cmd+opt+k
+expect todo "Review launch checklist"
+# Bare keys type into the title while the card is open.
+type  tp
+expect editing "Review launch checklist v2 tp"
+expect due "Review launch checklist" 2026-12-10
+# Dates from the card: the popover opens on the date chip, the card stays.
+key cmd+shift+d
+wait 0.5
+expect popover open
+expect focus popover
+expect editing "Review launch checklist v2 tp"
+key down
+key down
+key return
+wait 0.3
+expect popover closed
+expect due "Review launch checklist v2 tp" 2026-12-11
+# Tomorrow is not Today: the card's row left the view, so it closed and
+# kept the title.
+expect editing none
+expect missing "Review launch checklist v2 tp"
+key cmd+3
+expect due "Review launch checklist v2 tp" 2026-12-11
+# The title committed in the same step as the date, so one ⌘Z reverts both.
+key cmd+z
+expect due "Review launch checklist" 2026-12-10
+expect todo "Review launch checklist"
+expect selected "Review launch checklist"
+# In This Week the row only moves to another day, so ⇧⌘T and ⌘T on an open
+# card keep it open with the title focused; ⌘↩ closes.
+key return
+key cmd+shift+t
+expect editing "Review launch checklist"
+expect due "Review launch checklist" 2026-12-11
+expect sections "8 Tuesday | 10 Today · Thursday | 11 Friday | 12 Saturday"
+wait 0.3
+expect focus text
+key cmd+t
+expect due "Review launch checklist" 2026-12-10
+expect editing "Review launch checklist"
+# The popover from an open card: picking a day that keeps the row in the
+# view leaves the card open with its title focused.
+key cmd+shift+d
+wait 0.5
+expect focus popover
+type tom
+key return
+wait 0.4
+expect popover closed
+expect editing "Review launch checklist"
+expect due "Review launch checklist" 2026-12-11
+expect focus text
+key cmd+return
+expect editing none
+expect focus list
+expect selected "Review launch checklist"
+# Esc closes too and keeps the title.
+key return
+type  (Esc)
+key esc
+expect editing none
+expect todo "Review launch checklist (Esc)"

@@ -1,0 +1,47 @@
+# M2: dates by keyboard. ⌘T and T set today, ⇧⌘T tomorrow, ⇧⌘I clears
+# (moves to the Inbox), ⇧⌘R reschedules every overdue task. A row that
+# leaves the view hands the selection to the next row; undo brings it back
+# and selects it.
+seed
+key cmd+1
+expect selected "acme/api#42 Crash on launch"
+key cmd+t
+expect due "acme/api#42 Crash on launch" 2026-12-10
+expect missing "acme/api#42 Crash on launch"
+expect selected "Slack message (acme)"
+expect undo "Undo Set Date"
+expect counts 2 5 7 3 12 2
+key t
+expect due "Slack message (acme)" 2026-12-10
+expect selected "Call the bank"
+key cmd+shift+t
+expect due "Call the bank" 2026-12-11
+expect count 0
+key cmd+z
+expect due "Call the bank" none
+expect selected "Call the bank"
+# Clear Date moves a task to the Inbox.
+key cmd+2
+key down
+expect selected "Reply to landlord about renewal"
+key cmd+shift+i
+expect due "Reply to landlord about renewal" none
+expect selected "acme/api#42 Crash on launch"
+expect undo "Undo Clear Date"
+key cmd+z
+expect due "Reply to landlord about renewal" 2026-12-08
+# Reschedule Overdue: every overdue task to today, one undo step.
+key cmd+shift+r
+expect due "Reply to landlord about renewal" 2026-12-10
+expect sections "In progress | Today"
+expect undo "Undo Reschedule Overdue"
+key cmd+z
+expect due "Reply to landlord about renewal" 2026-12-08
+expect sections "In progress | Overdue | Today"
+# Moving a task within the week keeps it in This Week, under its new day.
+key cmd+3
+expect selected "Reply to landlord about renewal"
+key cmd+shift+t
+expect due "Reply to landlord about renewal" 2026-12-11
+expect sections "10 Today · Thursday | 11 Friday | 12 Saturday"
+expect selected "Reply to landlord about renewal"

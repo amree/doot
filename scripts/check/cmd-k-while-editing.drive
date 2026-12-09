@@ -2,6 +2,7 @@
 # the editor open, so "Mark as Done" and "Edit Title" are two undo steps.
 # (While the title is open, ⌘Z belongs to the text field: RESEARCH Part 2, 7.)
 seed
+key cmd+1
 key return
 type  x
 key cmd+k

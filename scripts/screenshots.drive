@@ -1,31 +1,70 @@
-# Screenshots of the real window, light and dark (`make drive`). Look at them.
-appearance light
+# Screenshots of the real window, light and dark, one per canvas frame
+# (`make drive`). Look at them; compare with the canvas.
 seed
+appearance light
+wait 0.3
+shot .build/drive/light-today.png
+key cmd+3
+shot .build/drive/light-this-week.png
+key cmd+4
+shot .build/drive/light-next-week.png
+key cmd+5
+shot .build/drive/light-this-month.png
+key cmd+6
+shot .build/drive/light-next-month.png
+key cmd+1
+shot .build/drive/light-inbox.png
+key cmd+7
+shot .build/drive/light-done.png
+key cmd+2
+key down
+key down
+key cmd+shift+d
+wait 0.6
+type next w
+wait 0.3
+shot .build/drive/light-date-popover.png
+key esc
+key down
+key return
+type  for Friday
+wait 0.3
+shot .build/drive/light-card.png
+key esc
+appearance dark
+wait 0.3
+shot .build/drive/dark-today.png
+key cmd+3
+shot .build/drive/dark-this-week.png
+key cmd+4
+shot .build/drive/dark-next-week.png
+key cmd+5
+shot .build/drive/dark-this-month.png
+key cmd+6
+shot .build/drive/dark-next-month.png
+key cmd+7
+shot .build/drive/dark-done.png
+key cmd+2
+key down
+key down
+key d
+wait 0.6
+shot .build/drive/dark-date-popover.png
+key esc
+key down
+key return
+wait 0.3
+shot .build/drive/dark-card.png
+key esc
+# The Inbox with a Done row selected, and a long list (M1 shots).
+key cmd+1
 key down
 key down
 key space
-expect done "Call the bank"
-shot .build/drive/light-done-selected.png
-key cmd+n
-type Pick up jacket
-shot .build/drive/light-typing.png
-key return
-appearance dark
-key up
-shot .build/drive/dark-done-selected.png
-key cmd+a
-key cmd+k
-shot .build/drive/dark-all-done.png
-key cmd+z
-# A long list: J keeps the selection in view, ⌘N scrolls to the new row.
+shot .build/drive/dark-inbox-done-selected.png
 seed 30
-key down
-type jjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-expect selected "Pick up jacket"
-shot .build/drive/dark-j-scrolled.png
-appearance light
 key cmd+n
 type Bottom of a long list
-shot .build/drive/light-new-task-long-list.png
+shot .build/drive/dark-new-task-long-list.png
 key return
 expect selected "Bottom of a long list"

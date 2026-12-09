@@ -1,5 +1,6 @@
 # Review M1 should-fix 6: ⌘N after ⌘W reopens the window with the new row open.
 seed
+key cmd+1
 key cmd+w
 key cmd+n
 wait 0.5

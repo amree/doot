@@ -1,0 +1,43 @@
+# M2: the three statuses by keyboard: P and ⇧⌘K toggle In progress, ⌥⌘K
+# marks Todo, Space and ⌘K toggle Done. In Today an In progress task moves
+# to the In progress section and stays selected.
+seed
+key down
+expect selected "Reply to landlord about renewal"
+key p
+expect inprogress "Reply to landlord about renewal"
+expect sections "In progress | Today"
+expect selected "Reply to landlord about renewal"
+expect undo "Undo Mark as In Progress"
+key p
+expect todo "Reply to landlord about renewal"
+expect sections "In progress | Overdue | Today"
+key cmd+shift+k
+expect inprogress "Reply to landlord about renewal"
+key cmd+opt+k
+expect todo "Reply to landlord about renewal"
+expect undo "Undo Mark as Todo"
+key cmd+k
+expect done "Reply to landlord about renewal"
+# A Done overdue task stays in place until the end of the day, uncounted.
+expect sections "In progress | Overdue | Today"
+expect counts 3 3 5 3 10 2
+key space
+expect todo "Reply to landlord about renewal"
+key cmd+z
+expect done "Reply to landlord about renewal"
+expect selected "Reply to landlord about renewal"
+# ⌥⌘K on a Done task, ⇧⌘K on an In progress one.
+key cmd+opt+k
+expect todo "Reply to landlord about renewal"
+key up
+key cmd+shift+k
+expect todo "ENG-482 Fix webhook retry"
+expect sections "Overdue | Today"
+expect selected "ENG-482 Fix webhook retry"
+key cmd+z
+expect inprogress "ENG-482 Fix webhook retry"
+expect selected "ENG-482 Fix webhook retry"
+# ⇧⌘Z redoes (on the human list in M1; drive now sends shifted keys).
+key cmd+shift+z
+expect todo "ENG-482 Fix webhook retry"
