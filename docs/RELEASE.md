@@ -15,6 +15,20 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 5. Links | Next |
 | 6 to 8 | Not started |
 
+## M4.5 fix round (review fixes and user feedback, 2026-12-10)
+
+### Verified
+
+- [x] `make test`: 300 core tests and 2 app tests, none disabled. New: four-digit-year slash dates, "next year", "on the 3rd"; started rows kept in place and undo restoring a task's place (the M4.5 test now passes); the property test's own Upcoming oracle (the review's three range mutants fail it); ⌘N on `CaptureDraft` (typed date wins, follows the task, removed chip survives Esc and undo); the refactor review's three surviving mutants; the row's due text and VoiceOver label; every `TodoItem` field in `TaskRecord` (fails with a field on one side only)
+- [x] `make check`: 20 drive scripts plus relaunch 1 to 5. New: `new-task-date` ("call bank fri" via ⌘N lands in Upcoming as "call bank"; "on 25/12/2026"; ⇧Return; Esc and ⌘Z with the chip removed; an existing title not parsed) and `draft-both` (the same typing in the panel and the ⌘N card)
+- [x] Spacing: real-window screenshots of Inbox, Today, Upcoming and Done, light (Upcoming dark too), before and after; 32 pt rows, 20 pt above headers, selection 20 pt from the list's edges in every view
+
+### Still needs a human
+
+- [ ] **The new spacing**: does Upcoming still feel tight? (Numbers in PLAN 8.5.)
+- [ ] **⌘N with a date**: type "call bank fri" in the Inbox and press Return; the window moves to Upcoming with the task selected. Is following it right, or should it stay?
+- [ ] **A started row kept in place** in Inbox or Upcoming (grey, In progress glyph) until you switch views.
+
 ## Test refactor (behaviour into DootCore, 2026-12-10)
 
 No feature changed. The main window's commands and undo (`ListState`), the capture draft (`CaptureDraft`), the popover's field (`DatePopoverState`), the menus' flags (`MenuState`) and the keys (`ListKeys`, `CaptureKeys`) moved into DootCore with unit tests; the app adapts them. DECISIONS has the details.
