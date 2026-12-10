@@ -1,0 +1,36 @@
+# Recently Deleted, light and dark: the list with days left, its confirmation
+# sheet, and the empty state. Run with SCRIPT=scripts/recently-deleted-screenshots.drive.
+seed
+key cmd+1
+key down
+key down
+key delete
+now 2026-12-11
+key cmd+4
+key delete
+key cmd+3
+key cmd+a
+key down
+key delete
+now 2026-12-22
+key cmd+5
+expect view "Recently Deleted"
+appearance light
+wait 0.5
+shot .build/drive/light-recently-deleted.png
+appearance dark
+wait 0.5
+shot .build/drive/dark-recently-deleted.png
+key shift+cmd+delete
+wait 0.6
+shot .build/drive/dark-recently-deleted-empty-alert.png
+appearance light
+wait 0.5
+shot .build/drive/light-recently-deleted-empty-alert.png
+key return
+wait 0.4
+expect deleted 0
+shot .build/drive/light-recently-deleted-empty.png
+appearance dark
+wait 0.5
+shot .build/drive/dark-recently-deleted-empty.png

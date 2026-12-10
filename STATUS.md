@@ -8,6 +8,7 @@ v1 (milestones 0 to 6) is built. The local parts of M7 (icon) and M8 (App Store 
 - **Dates in plain words**: "fri", "tomorrow", "next week", "dec 20" become the due date, shown as a removable chip; the date popover (⇧⌘D) has presets, a typed date and a calendar.
 - **Links**: paste a link to get the page's title (from the clipboard, or one HTML-only fetch from the link's own site; local addresses are never fetched); a link chip, ⌘O opens it; a switch turns fetching off.
 - **Views**: Inbox, Today (In progress, Overdue with Reschedule, Today), Upcoming (this week to later), Done; each task lives in exactly one, with sidebar counts; ⌘1 to ⌘4, ⌘0.
+- **Recently Deleted** (⌘5): a deleted task waits 30 days with every field, its days left on the row; ⌘⌫ there recovers it, ⌫ or ⌥⌘⌫ deletes it for good and ⇧⌘⌫ empties the view, each after a confirmation.
 - **Tasks**: three statuses (⌘K done, ⇧⌘K in progress), one plain-text note, open as a card (Return), undo and redo for every main-window change.
 - **Search** (⌘F) over titles, notes and links, finished tasks included.
 - **Mac basics**: every command in the menu bar, a shortcuts window (⌘/), Settings (shortcut, Launch at Login, Fetch Link Titles, Light / Dark / System), sandboxed, local only, no account.
@@ -23,7 +24,7 @@ make install                                     # same, copied to /Applications
 
 ## Tests
 
-429 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`). `make check` passes: those tests plus 26 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
+454 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`). `make check` passes: those tests plus 28 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
 
 ## Still needs a human
 
@@ -43,6 +44,9 @@ make install                                     # same, copied to /Applications
 11. [ ] App lifecycle: Launch at Login in the signed build, tasks survive a relaunch, launching with the window closed, a real midnight or wake, a Sunday week start, a time zone change.
 12. [ ] The mouse: the right-click menu, the chips, the popover and calendar arrows, the search field, the Settings switches.
 
+**Recently Deleted, ⌘⌫ in a card, note alignment** (docs/RELEASE.md, the 2026-12-10 user requests)
+15. [ ] Real key presses for Recently Deleted and its sheets, ⌘⌫ in a card and the search field; open your real store with this build.
+
 **Look and accessibility**
 13. [ ] Liquid Glass (panel, popover, sidebar, toolbar) in light and dark, with Reduce Transparency and Increase Contrast; the completion animation and Reduce Motion; the new spacing in Upcoming.
 14. [ ] VoiceOver: rows, the chips, the panel, search counts, announcements.
@@ -55,5 +59,5 @@ Re-sign, final icon, name and app record, add `archive`/`upload` (WorkedEnough's
 
 ## Left open after the final review (docs/reviews/release.md)
 - The dark ⌘N card still draws a darker box behind the title (it shows in store shot 5). Fix it, then re-run `make store-shots`.
-- Decisions made for you overnight: grep `docs/DECISIONS.md` for "decided by Claude overnight" (12 entries; the newest: ↓/↑ between title and note with a "↓ Note" hint, the narrow-window search button at 520 pt of list, the 660 pt minimum window) and confirm or change each one.
+- Decisions made for you overnight: grep `docs/DECISIONS.md` for "decided by Claude overnight" (the newest: the 2026-12-10 user requests, Recently Deleted keys, its sheets and search scope; before them ↓/↑ between title and note with a "↓ Note" hint, the narrow-window search button at 520 pt of list, the 660 pt minimum window) and confirm or change each one.
 - Re-signing rewrites every hash, so hashes cited in docs/reviews and DECISIONS will stop resolving.

@@ -171,8 +171,8 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 
 | Action | Shortcut | Scope | Notes |
 |---|---|---|---|
-| Inbox, Today, Upcoming, Done | `⌘1` … `⌘4` | M | View menu, in sidebar order. Focus lands in the list. Was `⌘1`–`⌘7` for seven views until M4.5 (Part 6). |
-| Next / previous view | `⌘}` / `⌘{` | M | Same keys as tab switching in Safari. The HIG lists them as align right/left for text, which Doot does not have. |
+| Inbox, Today, Upcoming, Done, Recently Deleted | `⌘1` … `⌘5` | M | View menu, in sidebar order. Focus lands in the list. Was `⌘1`–`⌘7` for seven views until M4.5 (Part 6); `⌘5` is Recently Deleted (2026-12-10). |
+| Next / previous view | `⌘}` / `⌘{` | M | Wraps through Recently Deleted. Same keys as tab switching in Safari. The HIG lists them as align right/left for text, which Doot does not have. |
 | Move focus list ↔ sidebar | `Tab` / `⇧Tab` | M | Lists are in the default Tab loop. `←` from the list and `→` or Return from the sidebar are aliases. |
 | Search | `⌘F` | M | Focuses the toolbar search field: one global search of every task, Done included (Part 4, where the rest of its keys are). `↓` or Return moves to the first result; `Esc` clears it and returns to the list. Was "Filter tasks". |
 
@@ -195,8 +195,18 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Reschedule overdue to today | `⇧⌘R` | M | Same as the Reschedule button. Enabled only when something is overdue. |
 | Open link | `⌘O` (`O`) | M | Disabled when the task has no link. |
 | Copy | `⌘C` | L | Title, and the link on a second line. |
-| Delete | `⌫` or `⌘⌫` | L | Edit menu "Delete". No confirmation; undo instead. |
-| Undo / Redo | `⌘Z` / `⇧⌘Z` | M | Covers delete, status, date, title, reschedule and create. |
+| Delete | `⌫` or `⌘⌫` | L | Edit menu "Delete": to Recently Deleted. No confirmation; undo instead. Only from the list: a text field with the keys takes `⌘⌫` (and `⇧⌘⌫`, `⌥⌘⌫`) itself (2026-12-10). |
+| Undo / Redo | `⌘Z` / `⇧⌘Z` | M | Covers delete, recover, status, date, title, reschedule and create. Not Delete Immediately or Empty, which clear it. |
+
+**Recently Deleted** (2026-12-10, user request; Finder's Trash keys)
+
+| Action | Shortcut | Scope | Notes |
+|---|---|---|---|
+| Recover | `⌘⌫` | L in Recently Deleted | Edit menu's Delete item, titled Recover there (Finder's Put Back). Back to its home view; undoable. |
+| Delete immediately… | `⌫` or `⌥⌘⌫` | L in Recently Deleted | Edit menu, right-click. A confirmation sheet: Return deletes, `Esc` cancels. Not undoable. |
+| Empty Recently Deleted… | `⇧⌘⌫` | M | Edit menu, the view's Empty toolbar button. Off when empty. A confirmation naming the count: Return empties, `Esc` cancels. Not undoable. |
+
+Space, `P`, `T`, `D`, `O`, Return and the Task menu do nothing on a deleted task: it is read only until recovered.
 
 "Move between views" means two things. Navigating is `⌘1`–`⌘4`. Moving a task is changing its date (`⌘T`, `⇧⌘T`, `⇧⌘D`, `⇧⌘I`) or its status (P puts it in Today), because a view is only where its date and status put it.
 
@@ -212,7 +222,7 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Close | `⌘↩` | E | Closes and keeps the changes (PLAN.md 8.2). `⌘Z` after closing reverts them. The row stays selected. |
 | Close and revert | `Esc` | E | Decided 2026-12-10, no confirmation: a new, never-saved task is discarded (with text, `⌘Z` "Undo Discard New Task" brings it back open with the text); an existing title goes back to what it was when the card opened (if it had changed, `⌘Z` "Undo Revert Title" puts the typed title in); with nothing typed it just closes. Status and date changes made in the card stay: each is its own undo step. |
 | Close with Return | Return | E | Suggestion, not in PLAN.md: the title is a single line, so plain Return can close too. |
-| Delete | `⌘⌫` | E | Plain `⌫` edits the title. |
+| Delete to the start of the line | `⌘⌫` | E | The field's own key, never Delete Task (user report 2026-12-10: it deleted the task). Close the card and press `⌘⌫` on the list to delete. |
 
 Bare keys (Space, `P`, `T`, `D`, `O`, `J`, `K`) are off while a card is open, because a text field has focus. Standard text shortcuts (`⌘A`, `⌘Z`, `⌥←`) belong to the field. An empty new task is discarded on close. `Esc` discards or reverts; `⌘↩` and Return keep (decided 2026-12-10).
 
@@ -271,7 +281,7 @@ Rules that keep bare keys safe:
 
 | Screen / control | Default path | With Keyboard navigation | Hard in SwiftUI? Workaround |
 |---|---|---|---|
-| Sidebar | `⌘1`–`⌘4` from anywhere. Or `⇧Tab` from the list, `↑` `↓`, then `→` or Return to enter the list. | Same. | No. Use `List(selection:)`. |
+| Sidebar | `⌘1`–`⌘5` from anywhere. Or `⇧Tab` from the list, `↑` `↓`, then `→` or Return to enter the list. | Same. | No. Use `List(selection:)`. |
 | Task list | Focused on launch. `↑` `↓`, all L keys. | Same. | Bare keys need `onKeyPress` on the list. **Verify** that Space and Return reach it and are not consumed by `List`. |
 | "+ New task" row and the New Task toolbar button | `⌘N`. | Tab to the button, Space. | No. The button and the menu item call the same action. |
 | Task open as a card | Return on a row opens it with the title focused. Type; `⌘K` `⇧⌘K` `⌥⌘K` for status; `⇧⌘D` or `⌘T` for the date; `⌘O` for the link; `⌘↩` or `Esc` closes. | Tab also moves from the title to the three chips; Space activates one. | **Yes.** Text fields inside `List` rows have a history of focus bugs on macOS. Show the `TextField` only in the open row and set `@FocusState` one run-loop turn after it appears. Fallback: an `NSTextField` in `NSViewRepresentable`. `⌘↩` needs a menu item (File > Close Task) so it works wherever focus is in the card. **Verify in M1.** |
@@ -284,13 +294,14 @@ Rules that keep bare keys safe:
 | Date popover: presets | `↓` from the field, Return. | Same. | Build the presets as a small `List(selection:)` or handle `↓`/`↑`/Return on the field with `onKeyPress`. Plain `Button`s would not be reachable by default. |
 | Date popover: calendar | `↓` past the last preset moves focus into it; arrows; Return. | Tab also reaches it. | **Yes.** It is the system graphical `DatePicker`. Whether it takes focus from code and moves by arrow key on 27 is **unverified (check in M2)**. Rule: it ships only if it works from the keyboard. If it does not, remove it; the field and presets already reach every date. Do not build a custom grid. |
 | Search field (toolbar) | `⌘F`; `↓` or Return to results; `Esc` clears. In a narrow window the field is a magnifying-glass button until `⌘F` or a click (DECISIONS 2026-12-10). | Same. | `.searchable` plus `.searchFocused` for `⌘F`. Verified in M6: `↓` never reached SwiftUI from `.searchable`'s field, so Doot uses the fallback, an `NSSearchField` in a toolbar item (Part 4, section 7; DECISIONS M6). |
-| Empty state ("New Task" button) | `⌘N`. `⌘1`–`⌘4` still work. | Tab, Space. | **Yes.** An empty `List` may not take focus, so list-level `onKeyPress` will not fire. All commands needed here are menu commands, which do not depend on focus. Keep the `List` in the hierarchy with the empty view as an overlay so focus has somewhere to rest. |
+| Empty state ("New Task" button) | `⌘N`. `⌘1`–`⌘5` still work. | Tab, Space. | **Yes.** An empty `List` may not take focus, so list-level `onKeyPress` will not fire. All commands needed here are menu commands, which do not depend on focus. Keep the `List` in the hierarchy with the empty view as an overlay so focus has somewhere to rest. |
 | Capture panel: field | Focused on open. Type, `⌘V`, Return, `⇧Return`, `Esc`. | Same. | **Yes.** It is an AppKit `NSPanel`. Main-menu key equivalents may still fire while it is key, acting on the hidden main window. Override `performKeyEquivalent` on the panel: pass `⌘V` `⌘C` `⌘X` `⌘A` `⌘Z` `⇧⌘Z` to the field and swallow the rest. **Verify in M3.** |
 | Capture panel: chips and their x | `⌫` at the start of the field removes the last chip. | Not needed. | Detect "Backspace at position 0" with `onKeyPress(.delete)` and the field's selection; **verify** the selection API on 27, else use an `NSTextField` delegate (`deleteBackward:`). |
 | Capture panel: clipboard hint | `⌘V`. | n/a | No. It is a label, not a control. |
 | Settings: hotkey recorder | `⌘,`, then Tab to the recorder. Focusing it starts recording; press the new shortcut. `Esc` cancels, `⌫` clears, Tab leaves. | Same. | No. `KeyboardShortcuts.Recorder` is an `NSSearchField`, so Tab reaches it by default. It deliberately skips initial focus so opening Settings does not start a recording (read from the package source). |
 | Settings: "Launch at login" and "Fetch link titles" switches | Mirror both as checkable items in the app menu (Doot > Launch at Login, Doot > Fetch Link Titles). Reach them with `⌘?` and typing the name, or `⌃F2` and arrows. | In Settings: Tab to the switch, Space. | **Yes.** Switches are not in the default Tab loop and SwiftUI offers no override. The menu items are the workaround; they bind to the same `@AppStorage` values. |
 | Sidebar toggle (toolbar) | `⌃⌘S`. | Tab, Space. | No. Free with `NavigationSplitView`. |
+| Recently Deleted: Recover, Delete Immediately, Empty | `⌘⌫`, `⌫` or `⌥⌘⌫`, `⇧⌘⌫`; the confirmation sheet takes Return and `Esc`. | Tab, Space on the Empty toolbar button and the sheet's buttons. | No. Menu items; the sheet is an `NSAlert` with Return and `Esc` equivalents. |
 | Shortcuts window | `⌘/` opens, `⌘W` or `Esc` closes. | Same. | No. Read-only. |
 | Menu bar | `⌃F2` (system), or `⌘?` and type. | Same. | No. |
 | Window | `⌘W` closes, `⌘0` or the Dock reopens, `⌘M` minimises, `⌃⌘F` full screen. | Same. | No. |
@@ -474,7 +485,7 @@ For Doot:
 
 - **Date popover.** Arrow points at the row's due text or the card's date chip, or at the row when opened by key. Picking a preset or a day applies at once. A date typed and resolved is applied on Return and also on click-outside. `Esc` is the only way to cancel.
 - **Shortcuts reference.** A small ordinary window, not a sheet, so it can stay open beside the list.
-- **No sheets and no alerts in v1.** Delete relies on Undo.
+- **No sheets and no alerts in v1, except before a permanent delete.** Delete relies on Undo (it moves the task to Recently Deleted). Delete Immediately and Empty Recently Deleted cannot be undone, so each asks first, in a sheet on the main window naming what goes (2026-12-10). The delete button is the default, as in Finder's Empty Trash; `Esc` cancels.
 - **Capture panel.** This is the one deliberate departure. The HIG's panel is an inspector that belongs to an active app. Doot's is a quick-entry window over other apps, so it is shown while Doot is inactive, has no title bar and is built around a text field. The precedent is Spotlight. Rules that still apply and are followed: not in the Window menu, no minimise, system material rather than a hand-drawn one, light and dark follow the system (no HUD style), and it gets an accessibility title ("New Task") since it has no visible one. As a non-activating `NSPanel` it becomes key without activating Doot, which matches the HIG's description of a panel being key while another window stays main.
 
 ### 6. Typography

@@ -77,12 +77,14 @@ One model. It is called `TodoItem`, not `Task`, because `Task` collides with Swi
 | `url` | `URL?` | The source link (https, `message://`, `slack://` and so on). Click opens it. |
 | `createdAt` | `Date` | Secondary sort key. |
 | `completedAt` | `Date?` | Set when status becomes Done, cleared otherwise. |
+| `note` | `String` | Plain text under the title (M6); "" = none. |
+| `deletedAt` | `Date?` | Set when the task is deleted (it moves to Recently Deleted with every other field kept), cleared by Recover. Optional, so stores from before it migrate with no step (user request 2026-12-10). |
 
 ```swift
 enum Status: String, Codable, CaseIterable { case todo, inProgress, done }
 ```
 
-Left out on purpose: tags, projects, priorities, subtasks, notes, recurrence, reminders, time of day, manual ordering.
+Left out on purpose: tags, projects, priorities, subtasks, recurrence, reminders, time of day, manual ordering.
 
 ### 3.2 Targets
 
@@ -103,7 +105,7 @@ The split follows WorkedEnough ("testable by default", section 13.1). No extensi
 
 ### 3.4 Views and statuses (decided)
 
-Sidebar, in order: **Inbox, Today, Upcoming, Done** (open question 19, decided 2026-12-10; RESEARCH Part 6).
+Sidebar, in order: **Inbox, Today, Upcoming, Done**, then **Recently Deleted** at the bottom (open question 19, decided 2026-12-10; RESEARCH Part 6; Recently Deleted added by user request 2026-12-10).
 
 - **One home per task.** Every open task is in exactly one of Inbox, Today and Upcoming, taken in this order: In progress is Today, whatever its date; no date is Inbox; due today or earlier is Today; anything later is Upcoming. The three sidebar counts add up to the open tasks.
 - **No date**: goes to Inbox. Inbox is the default destination for a capture with no date phrase.
@@ -111,6 +113,7 @@ Sidebar, in order: **Inbox, Today, Upcoming, Done** (open question 19, decided 2
 - **Upcoming**: one list from tomorrow on, in sections This Week, Next Week, This Month, Next Month, Later. They do not overlap: each takes what the one before it left (This Week is tomorrow to the end of the week, This Month what is left of the month after next week, and so on), so a section can be empty, and an empty section is not drawn. Each header has its range in grey ("14 – 20 Dec", "January"; Later has none). Each row shows its date at the right ("Fri", "Mon 14", "Mon 4 Jan"). No day headers, no count per section. Week boundaries follow the system's first-weekday setting.
 - **In progress**: every In progress task shows in an "In progress" section at the top of Today, whatever its date, and nowhere else. Its row shows its date ("Wed 16", or "No date"); a date of today goes without saying.
 - **Done**: a task marked Done stays in its one home, dimmed and struck through, until the end of that day. The Done view lists all completed tasks, newest first.
+- **Recently Deleted** (trash symbol, with a count of everything in it), as in Notes, Reminders and Photos. Deleting a task (⌫, ⌘⌫, the menus) moves it here with every field; ⌘Z undoes that. A deleted task is in no other view, count, search or overdue check, and it is read only: no status, date, card or link until it is recovered. Rows are last deleted first and show the days left ("30 days" on the day it was deleted, "1 day" on the last); 30 days after deletion it is purged, at launch or when the day changes. **Recover** (⌘⌫ here, as Finder's Put Back; Edit menu, right-click) puts it back in its home view by the rule above, with every field, and the window stays in Recently Deleted (undoable). **Delete Immediately…** (⌫ or ⌥⌘⌫ here, right-click) and **Empty Recently Deleted…** (⇧⌘⌫ from any view, Edit menu, the view's Empty toolbar button) are permanent, after a confirmation sheet naming what goes (Return deletes, Esc cancels), and clear the undo history. Search in Recently Deleted finds only deleted tasks; anywhere else it leaves them out. ⌘N there adds to the Inbox. Rules: `RecentlyDeleted`, `ViewRules`, `ListState` in DootCore.
 - **Setting status**: clicking the status circle toggles Done. Every status also has a Task menu command: Mark as Done (Cmd-K), Mark as In Progress (Shift-Cmd-K) and Mark as Todo (Option-Cmd-K). The right-click menu on a row offers the same three. With the list focused, Space toggles Done and P toggles In progress.
 - **Adding inline** ("+ New task" at the bottom of a list) gives the new task a date that keeps it in the view: Inbox none, Today today, Upcoming tomorrow (Upcoming's first day). In Done it goes to the Inbox. The new task's card is the capture panel's draft (same title field, date chip and key hints; user rule, one implementation): a date typed in the title wins over the view's, and Return then shows the task in its view (DECISIONS, M4.5 review fixes and user feedback).
 
@@ -270,13 +273,13 @@ The sketch above shows structure only. The look follows the Things 3 inspiration
 - Row: status circle, title, then right-aligned source host (grey, with a link glyph; clickable, opens the link) and due text. Due text appears only where the section header does not already say it. Overdue text is red with a small flag.
 - Return or double-click opens the row in place as a card: the title becomes editable and one line of chips shows the task's status, date and link. The rest of the list dims. Cmd-Return closes it and keeps the changes; Esc closes it and reverts the title (a new task is discarded), and Cmd-Z brings the typed text back. There is no notes field and no separate detail pane. Clicking the date chip, or the due text on a closed row, opens the date popover.
 - Keyboard. The full map, with scopes, lives in RESEARCH.md (Part 2, section 2) and is the source; this is the summary.
-  - Views: Cmd-1 to Cmd-4 in sidebar order (Inbox, Today, Upcoming, Done), Cmd-} and Cmd-{ for next and previous view, Cmd-0 shows the main window, Control-Cmd-S hides the sidebar, Cmd-F searches every task (section 8.2.1).
+  - Views: Cmd-1 to Cmd-5 in sidebar order (Inbox, Today, Upcoming, Done, Recently Deleted), Cmd-} and Cmd-{ for next and previous view, Cmd-0 shows the main window, Control-Cmd-S hides the sidebar, Cmd-F searches every task (section 8.2.1).
   - List: arrows (or J and K) move, Shift-arrows extend, Cmd-A selects all, Return opens the task as a card, Cmd-N adds a task and opens it.
   - Status: Space or Cmd-K toggles Done, P or Shift-Cmd-K toggles In progress, Option-Cmd-K marks as Todo.
   - Dates: Shift-Cmd-D (or D) opens the date popover, Cmd-T (or T) due today, Shift-Cmd-T due tomorrow, Shift-Cmd-I clears the date (moves to Inbox), Shift-Cmd-R reschedules overdue to today. Cmd-S is left unbound so Save is not redefined.
-  - Other: Cmd-O (or O) opens the link, Cmd-C copies title and link, Delete or Cmd-Delete removes with no confirmation, Cmd-Z and Shift-Cmd-Z undo and redo everything, Cmd-/ shows the keyboard shortcuts window.
-  - Card: Cmd-Return (or Return) closes and keeps the changes, Cmd-Z reverts them. Esc discards a new task and reverts an edited title, with no confirmation; Cmd-Z after Esc brings the typed text back (decided 2026-12-10). Cmd-Delete deletes. Single-letter keys are off while a card is open.
-- The right-click menu on a row: Todo, In progress, Done (check on the current one), Set Date…, Open Link, Delete. It shows no keyboard shortcuts, and Open Link is left out when the task has no link. Every item also exists in the menu bar (section 8.6).
+  - Other: Cmd-O (or O) opens the link, Cmd-C copies title and link, Delete or Cmd-Delete moves to Recently Deleted with no confirmation (in Recently Deleted: Cmd-Delete recovers, Delete or Option-Cmd-Delete deletes for good after a confirmation, Shift-Cmd-Delete empties it from any view), Cmd-Z and Shift-Cmd-Z undo and redo everything, Cmd-/ shows the keyboard shortcuts window.
+  - Card: Cmd-Return (or Return) closes and keeps the changes, Cmd-Z reverts them. Esc discards a new task and reverts an edited title, with no confirmation; Cmd-Z after Esc brings the typed text back (decided 2026-12-10). Cmd-Delete in the title or note deletes to the start of the line, never the task (user report 2026-12-10); a task is deleted by keyboard only from the list. Single-letter keys are off while a card is open.
+- The right-click menu on a row: Todo, In progress, Done (check on the current one), Set Date…, Open Link, Delete. In Recently Deleted: Recover, Delete Immediately…. It shows no keyboard shortcuts, and Open Link is left out when the task has no link. Every item also exists in the menu bar (section 8.6).
 - Completing a task: the check draws in (about 200 ms), the title fades to grey and is struck through, and the row stays where it is. With Reduce Motion on, the state changes without animation.
 
 ### 8.2.1 Search
@@ -342,8 +345,8 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 |---|---|
 | Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles · Services · Hide Doot, Hide Others, Show All · Quit Doot |
 | File | New Task `⌘N` · Open Task (Return, handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
-| Edit | Undo, Redo · Cut, Copy, Paste, Delete, Select All · Find > Search `⌘F` |
-| View | Inbox, Today, Upcoming, Done `⌘1`–`⌘4` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Appearance > System, Light, Dark · Enter Full Screen `⌃⌘F` |
+| Edit | Undo, Redo · Cut, Copy, Paste, Delete `⌘⌫` (Recover in Recently Deleted), Delete Immediately… `⌥⌘⌫`, Empty Recently Deleted… `⇧⌘⌫`, Select All · Find > Search `⌘F` |
+| View | Inbox, Today, Upcoming, Done, Recently Deleted `⌘1`–`⌘5` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Appearance > System, Light, Dark · Enter Full Screen `⌃⌘F` |
 | Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Reschedule Overdue `⇧⌘R` |
 | Window | Minimize, Zoom · Main Window `⌘0` · Bring All to Front |
 | Help | Keyboard Shortcuts `⌘/` (no help book) |
@@ -388,7 +391,7 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | This Evening | It splits a day by time, which date-only deadlines cannot express. Doot's "In progress" section does the comparable job of showing what you are on now. |
 | Start date separate from deadline | One date per task keeps every task in one home: Inbox, Today or Upcoming. |
 | Anytime and Someday | Inbox is the one place for undated tasks. |
-| Logbook | The Done view is the same idea, minus cancelled items and a separate trash. |
+| Logbook | The Done view is the same idea, minus cancelled items. Deleted tasks go to Recently Deleted (added 2026-12-10, user request), kept apart from Done. |
 | Magic Plus drag | It is a touch gesture for placing items in projects and headings. Doot has a plus button, Cmd-N and the hotkey. |
 | Calendar events in Today | Needs calendar permission and a second data source. |
 | Quick Entry with Autofill | It reads the frontmost app through a helper; capture is paste only by decision. |

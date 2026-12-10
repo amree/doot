@@ -50,6 +50,7 @@ ONE PLACE FOR EVERY TASK
 • Today: what is due, what is late, and what you have started
 • Upcoming: the rest, by week and month, starting tomorrow
 • Done: what you finished
+• Recently Deleted: deleted tasks wait here for 30 days, so you can put one back
 Every open task lives in exactly one of them, so nothing shows up twice.
 
 TODO, IN PROGRESS, DONE

@@ -17,6 +17,24 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 7. App icon | Local part done: the placeholder `Doot.icon` renders crisply at every size in the built app; [ICON.md](ICON.md) has the Icon Composer steps. The final layered icon is a person's job. |
 | 8. App Store preparation | Local part done: privacy manifest in both builds, `make store-shots` and `make site`, seven real screenshots, listing, review notes, site files. Signing, the site deploy, App Store Connect and the submission are a person's (below). |
 
+## User requests: note alignment, Recently Deleted, ⌘⌫ in a card (2026-12-10)
+
+### Verified
+
+- [x] `make test`: 454 core tests (new: `RecentlyDeletedTests`, `FieldOwnsTests`, drive alert parsing), 2 app tests (the round trip carries `deletedAt`). `make check` passes with 28 drive scripts (new: `recently-deleted`, `card-cmd-delete`; `views` and `inbox` updated) and 5 relaunch scripts.
+- [x] **Note alignment**: measured at 2x, the note's first character is at the title's x in the ⌘N card (566/566 px), an open card (565/566) and the panel (351/350, different font sizes).
+- [x] **⌘⌫ in a card's title or note, and in the search field**, clears to the start of the line; no task is deleted (`card-cmd-delete.drive`).
+- [x] **Recently Deleted** by keyboard: ⌫ to it, ⌘Z back, the sidebar by arrows, ⌘5, read-only rows, ⌘⌫ Recover and its undo, Delete Immediately (⌫, ⌥⌘⌫) and Empty (⇧⌘⌫) with their sheets cancelled by Esc and by the button, confirmed by Return and by the button, Empty off at zero, ⇧⌘⌫ and ⌥⌘⌫ swallowed in a card field, the purge on the 30th day after (`recently-deleted.drive`). Screenshots, light and dark: `.build/drive/*-recently-deleted*.png` (`scripts/recently-deleted-screenshots.drive`); snapshots 17 and 18.
+- [x] **Migration**: a store written by the build before this (c92ff4e, seeded, with a note) opened by the new build: all 20 tasks and the note kept, Recently Deleted 0; a delete there survived a relaunch.
+- [x] `make build`, `make xcbuild`, and `make app` to a scratch path: no `--drive`, `--snapshots` or `DOOT_STORE` in the release binary.
+
+### Still needs a human
+
+- [ ] Real key presses in the sandboxed build: ⌘⌫ in a card's title and note and in the search field; ⌫, ⌘⌫, ⌥⌘⌫ and ⇧⌘⌫ in Recently Deleted; Return and Esc in the sheets.
+- [ ] Open your real store with this build (it migrates in place; check the counts are unchanged).
+- [ ] The decisions in DECISIONS (2026-12-10, user requests): Finder's keys (⌘⌫ recovers in Recently Deleted while ⌫ deletes for good, after asking), Return as the sheets' default, search scope, the undo history cleared by a permanent delete.
+- [ ] VoiceOver on a Recently Deleted row ("deleted, 29 days left"; Recover and Delete immediately actions) and the right-click menu there.
+
 ## User report: narrow toolbar, title to note, card title box (2026-12-10)
 
 ### Verified
