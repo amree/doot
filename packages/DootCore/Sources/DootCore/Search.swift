@@ -1,0 +1,67 @@
+import Foundation
+
+/// One global search (PLAN 8.2.1, RESEARCH Part 4): every word typed must be
+/// in the title, the link or the note, ignoring case and accents, anywhere
+/// in a word. No dates, operators or scopes.
+public enum Search {
+    private static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+
+    /// The words of a query. Empty means search is off.
+    public static func words(_ query: String) -> [String] {
+        query.split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
+    /// Every word is in the title, the link (the whole URL) or the note.
+    // ponytail: linear scan of every task per keystroke; a #Predicate with
+    // localizedStandardContains (SwiftData pushes it to SQLite) if a store
+    // ever makes typing lag. 10,000 tasks are timed in SearchTests.
+    public static func matches(_ words: [String], title: String, link: URL?, note: String) -> Bool {
+        guard !words.isEmpty else { return false }
+        // One folded haystack: a word has no whitespace, so it never spans the joins.
+        let text = fold("\(title)\n\(link?.absoluteString ?? "")\n\(note)")
+        return words.allSatisfy { text.contains(fold($0)) }
+    }
+
+    /// Case and accents removed, as the match ignores them. Not the user's
+    /// locale: the tests pin theirs.
+    static func fold(_ s: String) -> String { s.folding(options: options, locale: nil) }
+
+    /// The parts of a title or host label to draw semibold: every place each
+    /// word is found, so what is highlighted is what matched.
+    public static func ranges(of words: [String], in text: String) -> [Range<String.Index>] {
+        var out: [Range<String.Index>] = []
+        for w in words where !w.isEmpty {
+            var from = text.startIndex
+            while from < text.endIndex, let r = text.range(of: w, options: options, range: from..<text.endIndex) {
+                out.append(r)
+                from = r.upperBound
+            }
+        }
+        return out
+    }
+
+    /// The toolbar subtitle and the VoiceOver announcement: "4 results",
+    /// "1 result", "No results".
+    public static func countText(_ n: Int) -> String {
+        n == 0 ? "No results" : n == 1 ? "1 result" : "\(n) results"
+    }
+}
+
+public extension ViewRules {
+    /// Search results: the matched tasks once each. Live tasks first with no
+    /// header, by due date (undated last); a task completed today stays
+    /// there, struck through, by the same rule that keeps it in place in the
+    /// views (`ListRules.isVisible`). Then "Done": earlier completions,
+    /// newest first.
+    static func searchSections(tasks: [TaskInfo], now: Date, calendar cal: Calendar) -> [ListSection] {
+        var live: [TaskInfo] = [], done: [TaskInfo] = []
+        for t in tasks {
+            if ListRules.isVisible(status: t.status, completedAt: t.completedAt, now: now, calendar: cal) { live.append(t) }
+            else { done.append(t) }
+        }
+        live.sort { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, due: $1.due, createdAt: $1.createdAt) }
+        done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+        return [ListSection(kind: .plain, ids: live.map(\.id)), ListSection(kind: .done, ids: done.map(\.id))]
+            .filter { !$0.ids.isEmpty }
+    }
+}

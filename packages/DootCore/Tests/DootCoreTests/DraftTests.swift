@@ -81,20 +81,20 @@ import Testing
 
     @Test func saveStripsPhraseAndSetsDue() {
         var d = draft("ENG-123 Fix login redirect fri 3pm")
-        #expect(d.save(keepOpen: false) == .save(title: "ENG-123 Fix login redirect", due: CalendarDay(year: 2026, month: 12, day: 11), url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "ENG-123 Fix login redirect", due: CalendarDay(year: 2026, month: 12, day: 11), url: nil, note: "", close: true))
         #expect(d.text == "")
         #expect(d.match == nil)
     }
 
     @Test func saveCollapsesWhitespace() {
         var d = draft("  Buy   milk ")
-        #expect(d.save(keepOpen: false) == .save(title: "Buy milk", due: nil, url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Buy milk", due: nil, url: nil, note: "", close: true))
     }
 
     @Test func tomorrowAloneStaysAsTitle() {
         var d = draft("tomorrow")
         #expect(d.chipText == "Fri 11 Dec")
-        #expect(d.save(keepOpen: false) == .save(title: "tomorrow", due: CalendarDay(year: 2026, month: 12, day: 11), url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "tomorrow", due: CalendarDay(year: 2026, month: 12, day: 11), url: nil, note: "", close: true))
     }
 
     @Test func blankReturnCloses() {
@@ -112,7 +112,7 @@ import Testing
     @Test func keepOpenSaveClearsTextAndRemovedRanges() {
         var d = draft("Friday notes")
         d.removeDate()
-        #expect(d.save(keepOpen: true) == .save(title: "Friday notes", due: nil, url: nil, close: false))
+        #expect(d.save(keepOpen: true) == .save(title: "Friday notes", due: nil, url: nil, note: "", close: false))
         #expect(d.text == "")
         d.type("Friday")
         #expect(d.chipText == "Fri 11 Dec")
@@ -128,7 +128,7 @@ import Testing
         d.type(" v2")
         #expect(d.match == nil)
         d.setText("Friday standup notes v")
-        #expect(d.save(keepOpen: false) == .save(title: "Friday standup notes v", due: nil, url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Friday standup notes v", due: nil, url: nil, note: "", close: true))
     }
 
     @Test func removedRangeMovesWhenTextIsTypedBeforeIt() {
@@ -152,14 +152,14 @@ import Testing
         d.removeDate()
         d.type(" by next friday")
         #expect(d.chipText == "Fri 18 Dec")
-        #expect(d.save(keepOpen: false) == .save(title: "Read the Friday report", due: CalendarDay(year: 2026, month: 12, day: 18), url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Read the Friday report", due: CalendarDay(year: 2026, month: 12, day: 18), url: nil, note: "", close: true))
     }
 
     @Test(arguments: ["24/7 support rota", "Call mum at 3pm", "yesterday's standup notes"])
     func notDatesInTitle(text: String) {
         var d = draft(text)
         #expect(d.match == nil)
-        #expect(d.save(keepOpen: true) == .save(title: text, due: nil, url: nil, close: false))
+        #expect(d.save(keepOpen: true) == .save(title: text, due: nil, url: nil, note: "", close: false))
     }
 
     @Test func clearResetsRemovedRanges() {
@@ -177,7 +177,7 @@ import Testing
         d.today = cal.at(2026, 12, 11, 9)
         d.type("Weekly review fri")
         #expect(d.chipText == "Fri 18 Dec")
-        #expect(d.save(keepOpen: false) == .save(title: "Weekly review", due: CalendarDay(year: 2026, month: 12, day: 18), url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Weekly review", due: CalendarDay(year: 2026, month: 12, day: 18), url: nil, note: "", close: true))
     }
 
     @Test func pastedPhraseIsNotRead() {
@@ -186,7 +186,7 @@ import Testing
         #expect(d.match == nil)
         d.type(" fri")
         #expect(d.match?.phrase == "fri")
-        #expect(d.save(keepOpen: false) == .save(title: "Call Friday team", due: CalendarDay(year: 2026, month: 12, day: 11), url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Call Friday team", due: CalendarDay(year: 2026, month: 12, day: 11), url: nil, note: "", close: true))
     }
 
     @Test func announcesOnlyWhenDayChanges() {
@@ -215,9 +215,9 @@ import Testing
     @Test func defaultDueAppliesWhenNoDateIsTyped() {
         let today = CalendarDay(year: 2026, month: 12, day: 10)
         var d = draft("Send invoice", defaultDue: today)
-        #expect(d.save(keepOpen: false) == .save(title: "Send invoice", due: today, url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Send invoice", due: today, url: nil, note: "", close: true))
         d.type("Send invoice fri")
-        #expect(d.save(keepOpen: false) == .save(title: "Send invoice", due: CalendarDay(year: 2026, month: 12, day: 11), url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Send invoice", due: CalendarDay(year: 2026, month: 12, day: 11), url: nil, note: "", close: true))
     }
 
     @Test func discardReturnsWhatWasTyped() {

@@ -350,6 +350,7 @@ enum Drive {
         case .inProgress: "In progress"
         case .overdue: "Overdue"
         case .today: "Today"
+        case .done: "Done"
         case .upcoming(let r):
             ([r.title] + [ViewRules.rangeLabel(r, now: model.today, calendar: model.calendar)].compactMap { $0 }).joined(separator: " ")
         case .day(let d):

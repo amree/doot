@@ -45,6 +45,11 @@ public struct ListState: Equatable, Sendable {
     /// Settings > Fetch Link Titles, handed to the new task's draft.
     public var fetchLinkTitles = false
 
+    /// The toolbar search field's text (PLAN 8.2.1). While it has a word the
+    /// list shows the results instead of the view; not saved.
+    public private(set) var query = ""
+    public var isSearching: Bool { !Search.words(query).isEmpty }
+
     /// The open card.
     public enum Editor: Equatable, Sendable {
         /// An existing task's title.
@@ -58,6 +63,22 @@ public struct ListState: Equatable, Sendable {
             switch self {
             case .title(let d): d.id
             case .newTask(let id, _): id
+            }
+        }
+
+        /// The card's note.
+        @MainActor public var note: String {
+            get {
+                switch self {
+                case .title(let d): d.note
+                case .newTask(_, let d): d.note
+                }
+            }
+            set {
+                switch self {
+                case .title(var d): d.note = newValue; self = .title(d)
+                case .newTask(let id, var d): d.setNote(newValue); self = .newTask(id: id, draft: d)
+                }
             }
         }
 
@@ -101,9 +122,15 @@ public struct ListState: Equatable, Sendable {
                  completedAt: t.completedAt, keptIn: keptNew[t.id])
     }
 
-    /// The sections of a view (this one by default), top to bottom.
+    /// The sections of a view (this one by default, or the search results
+    /// while searching), top to bottom.
     public func sections(_ tasks: [TaskRecord], view kind: ViewKind? = nil) -> [ListSection] {
-        ViewRules.sections(kind ?? view, tasks: tasks.map(info), markedDoneFromInProgress: keptInProgress,
+        if kind == nil, isSearching {
+            let words = Search.words(query)
+            let found = tasks.filter { Search.matches(words, title: $0.title, link: $0.url, note: $0.note) }
+            return ViewRules.searchSections(tasks: found.map(info), now: today, calendar: calendar)
+        }
+        return ViewRules.sections(kind ?? view, tasks: tasks.map(info), markedDoneFromInProgress: keptInProgress,
                            keptInPlace: keptInPlace, now: today, calendar: calendar)
     }
 
@@ -122,7 +149,7 @@ public struct ListState: Equatable, Sendable {
 
     public func menuState(_ tasks: [TaskRecord]) -> MenuState {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
-                  popover: datePopoverID != nil, hasLink: !links(tasks).isEmpty)
+                  popover: datePopoverID != nil, hasLink: !links(tasks).isEmpty, searching: isSearching)
     }
 
     // MARK: Navigation and clock
@@ -132,6 +159,54 @@ public struct ListState: Equatable, Sendable {
     /// open card is closed first, keeping its title.
     public mutating func show(_ kind: ViewKind, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { $0.show(kind, &$1) }
+    }
+
+    // MARK: Search
+
+    /// ⌘F: the card closes first (changes kept) and the popover too; focus
+    /// goes to the field (the app's part).
+    public mutating func beginSearch(_ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            s.closeEditor(&w)
+            s.datePopoverID = nil
+        }
+    }
+
+    /// The field's text. The first character saves the view's row; each
+    /// change selects the first result; emptying the field brings the view
+    /// back with its own row (RESEARCH Part 4, 4).
+    public mutating func setQuery(_ text: String, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            let was = s.isSearching
+            if !was {
+                s.closeEditor(&w)
+                s.datePopoverID = nil
+                s.lastSelection[s.view] = s.selection
+            }
+            s.query = text
+            if s.isSearching {
+                s.selection = s.rows(w.tasks).first.map { [$0] } ?? []
+            } else if was {
+                s.query = ""
+                s.restoreViewSelection(w.tasks)
+            }
+        }
+    }
+
+    /// Esc in the field or the results: the view and row from before.
+    public mutating func endSearch(_ tasks: [TaskRecord]) -> ListEffect {
+        setQuery("", tasks)
+    }
+
+    private mutating func leaveSearch(_ w: inout Work) {
+        guard !query.isEmpty else { return }
+        let was = isSearching
+        query = ""
+        if was { restoreViewSelection(w.tasks) }
+    }
+
+    private mutating func restoreViewSelection(_ tasks: [TaskRecord]) {
+        selection = ListRules.ensureSelection(lastSelection[view] ?? [], in: rows(tasks))
     }
 
     /// J / K.
@@ -183,8 +258,8 @@ public struct ListState: Equatable, Sendable {
                 return s.openNew(id: id, now: now, draft: CaptureDraft(today: s.today, calendar: s.calendar), &w)
             }
             draft.defaultDue = record.due
-            guard case .save(let title, let due, let url, _) = draft.save(keepOpen: true) else { return }
-            (record.title, record.due, record.url) = (title, due, url)
+            guard case .save(let title, let due, let url, let note, _) = draft.save(keepOpen: true) else { return }
+            (record.title, record.due, record.url, record.note) = (title, due, url, note)
             s.keepNew(record)
             w.write(.update(record))
             w.register("New Task", .remove([old]))
@@ -201,6 +276,7 @@ public struct ListState: Equatable, Sendable {
     /// Adds a row dated to stay in this view (PLAN 3.4) and opens `draft` on it.
     private mutating func openNew(id: UUID, now: Date, draft: CaptureDraft, _ w: inout Work) {
         datePopoverID = nil
+        leaveSearch(&w)
         if view == .done { show(.inbox, &w) }
         let due = ViewRules.newTaskDue(view, now: today, calendar: calendar).map { CalendarDay($0, calendar: calendar) }
         w.write(.insert(TaskRecord(id: id, title: "", due: due, createdAt: now)))
@@ -218,7 +294,7 @@ public struct ListState: Equatable, Sendable {
             s.closeEditor(&w)
             guard let record = w.record(id) else { return }
             s.selection = [id]
-            s.editor = .title(TitleDraft(id: id, title: record.title))
+            s.editor = .title(TitleDraft(id: id, title: record.title, note: record.note))
         }
     }
 
@@ -227,6 +303,16 @@ public struct ListState: Equatable, Sendable {
     public mutating func setDraft(_ text: String) -> CaptureDraft.FetchRequest? {
         guard editor?.isNew == true else { editor?.text = text; return nil }
         return editDraft { $0.setText(text) } ?? nil
+    }
+
+    /// The card's note field.
+    public mutating func setNote(_ text: String) {
+        if editor?.isNew == true { editDraft { $0.setNote(text) } } else { editor?.note = text }
+    }
+
+    /// The note field took or lost the keys (the footer's hints).
+    public mutating func setNoteFocused(_ focused: Bool) {
+        editDraft { $0.noteFocused = focused }
     }
 
     /// The date chip's x.
@@ -307,10 +393,11 @@ public struct ListState: Equatable, Sendable {
                 if typed != nil { w.register("Discard New Task", .reopenNew(fields, draft: snapshot)) }
             case .title(let draft):
                 s.editor = nil
-                guard case .revert(let typed) = draft.cancel(current: record.title) else { return }
                 var fields = record
-                fields.title = typed
-                w.register("Revert Title", s.snapshot([fields]))
+                if case .revert(let typed) = draft.cancel(current: record.title) { fields.title = typed }
+                if let note = draft.commitNote(current: record.note) { fields.note = note }
+                guard fields != record else { return }
+                w.register(fields.title != record.title ? "Revert Title" : "Revert Note", s.snapshot([fields]))
             }
         }
     }
@@ -408,8 +495,9 @@ public struct ListState: Equatable, Sendable {
     /// with a date phrase, in the views of its day. No undo step and no
     /// selection change: the capture happens in another app, and the main
     /// window stays as it was (RESEARCH Part 2, 3 and 7).
-    public static func capture(_ title: String, due: CalendarDay?, url: URL? = nil, id: UUID = UUID(), now: Date) -> StoreChange {
-        .insert(TaskRecord(id: id, title: title, due: due, url: url, createdAt: now))
+    public static func capture(_ title: String, due: CalendarDay?, url: URL? = nil, note: String = "", id: UUID = UUID(),
+                               now: Date) -> StoreChange {
+        .insert(TaskRecord(id: id, title: title, due: due, url: url, createdAt: now, note: note))
     }
 
     // MARK: Inside one command
@@ -445,6 +533,8 @@ public struct ListState: Equatable, Sendable {
     }
 
     private mutating func show(_ kind: ViewKind, _ w: inout Work) {
+        // ⌘1–⌘4 and the sidebar leave a search, even for the view it came from.
+        leaveSearch(&w)
         guard kind != view else { return }
         closeEditor(&w)
         datePopoverID = nil
@@ -463,22 +553,35 @@ public struct ListState: Equatable, Sendable {
         case .newTask(let id, var draft):
             // The record's date is the view's, or one ⌘T gave the open card.
             draft.defaultDue = record.due
-            if case .save(let title, let due, let url, _) = draft.save(keepOpen: false) {
-                (record.title, record.due, record.url) = (title, due, url)
+            var snapshot = draft
+            snapshot.cancelFetch()
+            switch draft.save(keepOpen: false) {
+            case .save(let title, let due, let url, let note, _):
+                (record.title, record.due, record.url, record.note) = (title, due, url, note)
                 keepNew(record)
                 w.write(.update(record))
                 w.register("New Task", .remove([id]))
-            } else {
+            case let decision:
                 let order = rows(w.tasks)
                 w.write(.delete(id))
                 selection = ListRules.selection(afterRemoving: [id], from: order).map { [$0] } ?? []
+                // A note with no title is discarded like an empty task, but
+                // ⌘Z brings it back open (RESEARCH Part 5, 2).
+                if decision == .beep { w.register("Discard New Task", .reopenNew(record, draft: snapshot)) }
             }
         case .title(let draft):
-            guard case .rename(let title) = draft.commit(current: record.title) else { return }
             let old = record
-            record.title = title
+            if case .rename(let title) = draft.commit(current: record.title) { record.title = title }
+            if let note = draft.commitNote(current: record.note) { record.note = note }
+            guard record != old else { return }
+            let order = rows(w.tasks)
             w.write(.update(record))
-            w.register("Edit Title", snapshot([old]))
+            w.register(record.title != old.title ? "Edit Title" : "Edit Note", snapshot([old]))
+            // A result whose new title or note no longer matches leaves the
+            // results; the selection moves on (RESEARCH Part 4, 4).
+            if selection == [record.id], !rows(w.tasks).contains(record.id) {
+                selection = ListRules.selection(afterRemoving: [record.id], from: order).map { [$0] } ?? []
+            }
         }
     }
 
@@ -606,6 +709,12 @@ public struct ListState: Equatable, Sendable {
     /// is always found (RESEARCH Part 6).
     private mutating func reveal(_ ids: Set<UUID>, _ w: inout Work) {
         var visible = ids.intersection(rows(w.tasks))
+        // Undo during a search: among the results, or the search ends and
+        // the rule below applies (RESEARCH Part 4, 4).
+        if visible.isEmpty, isSearching {
+            leaveSearch(&w)
+            visible = ids.intersection(rows(w.tasks))
+        }
         if visible.isEmpty, let kind = ViewRules.view(showing: ids, tasks: w.tasks.map(info),
                                                       markedDoneFromInProgress: keptInProgress,
                                                       keptInPlace: keptInPlace, now: today, calendar: calendar) {

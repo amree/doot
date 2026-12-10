@@ -24,6 +24,14 @@ public struct CaptureDraft: Equatable {
     public private(set) var link: Link?
     /// "Added: …" after ⇧Return (Linear touch 3), until the next edit.
     public private(set) var added: String?
+    /// The plain-text note (RESEARCH Part 5, option B). Saved trimmed; a
+    /// blank note is no note.
+    public private(set) var note = ""
+    /// The panel shows the note area: hidden until Tab, closed again by ⌫ or
+    /// ⇧Tab in an empty note. The ⌘N card always shows it.
+    public var noteOpen = false
+    /// The note has the keys: the footer says ⌘↩ saves (Return is a new line).
+    public var noteFocused = false
     /// What VoiceOver should say after the last edit: "Deadline set to
     /// Friday 11 December" when the date changed to a new day, "Added: …"
     /// after ⇧Return, else nil.
@@ -175,9 +183,35 @@ public struct CaptureDraft: Equatable {
         added = nil
     }
 
+    /// The note's text, as typed.
+    public mutating func setNote(_ new: String) {
+        guard new != note else { return }
+        note = new
+        added = nil
+        announcement = nil
+    }
+
+    /// Tab in the title: the note opens and takes the keys.
+    public mutating func openNote() {
+        noteOpen = true
+        noteFocused = true
+    }
+
+    /// ⇧Tab in the note, or ⌫ in an empty one: back to the title. An empty
+    /// note closes its area, so the panel looks as before.
+    public mutating func leaveNote() {
+        noteFocused = false
+        if isNoteBlank { noteOpen = false }
+    }
+
+    private var isNoteBlank: Bool { note.allSatisfy(\.isWhitespace) }
+
     public mutating func clear() {
         ignored = []
         text = ""
+        note = ""
+        noteOpen = false
+        noteFocused = false
         link = nil
         keptDue = nil
         added = nil
@@ -186,10 +220,11 @@ public struct CaptureDraft: Equatable {
 
     public enum Save: Equatable, Sendable {
         /// Save this task; `close` false keeps the panel open, emptied.
-        case save(title: String, due: CalendarDay?, url: URL?, close: Bool)
+        case save(title: String, due: CalendarDay?, url: URL?, note: String, close: Bool)
         /// Nothing to save: close.
         case close
-        /// Nothing to save and asked to stay open: beep.
+        /// Nothing to save and asked to stay open, or a note with no title
+        /// (a title is required): beep, keep everything, focus the title.
         case beep
     }
 
@@ -207,27 +242,30 @@ public struct CaptureDraft: Equatable {
         }
         if title == nil, let url { title = LinkRules.hostTitle(url) }
         guard let title else {
-            if keepOpen { return .beep }
+            if keepOpen || !isNoteBlank { return .beep }
             clear()
             return .close
         }
         let due = self.due ?? defaultDue
         let kept = self.due
+        let note = self.note.trimmingCharacters(in: .whitespacesAndNewlines)
         clear()
         if keepOpen {
             keptDue = kept
             added = title
             announcement = "Added: \(title)"
         }
-        return .save(title: title, due: due, url: url, close: !keepOpen)
+        return .save(title: title, due: due, url: url, note: note, close: !keepOpen)
     }
 
     /// Esc: empties the draft and returns what was typed, trimmed, if
-    /// anything. The main window offers it back with undo; the panel drops it.
+    /// anything ("" for a note with no title). The main window offers it
+    /// back with undo; the panel drops it.
     public mutating func discard() -> String? {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hadNote = !isNoteBlank
         clear()
-        return typed.isEmpty ? nil : typed
+        return typed.isEmpty ? (hadNote ? "" : nil) : typed
     }
 
     /// The date the chip shows: the typed one, else the one ⇧Return kept.
@@ -262,10 +300,14 @@ public struct CaptureDraft: Equatable {
 
     /// The footer's hints for the current state (RESEARCH Part 1, 3; Part 2, 5).
     public var hints: [Hint] {
+        if noteFocused {
+            return [Hint(keys: ["⌘↩"], label: "Save"), Hint(keys: ["⇧⌘↩"], label: "Save and add another"),
+                    Hint(keys: ["⇧⇥"], label: "Title"), Hint(keys: ["Esc"], label: "Discard")]
+        }
         let start = isBlank ? ["⌫"] : ["⌘←", "⌫"]
         let remove = link != nil ? [Hint(keys: start, label: "Remove link")]
             : due != nil ? [Hint(keys: start, label: "Remove date")] : []
-        if isBlank && link == nil { return remove + [Hint(keys: ["Esc"], label: "Close")] }
+        if isBlank && link == nil && isNoteBlank { return remove + [Hint(keys: ["Esc"], label: "Close")] }
         return remove + [Hint(keys: ["↩"], label: "Save"), Hint(keys: ["⇧↩"], label: "Save and add another"),
                          Hint(keys: ["Esc"], label: "Discard")]
     }
@@ -329,10 +371,19 @@ public struct CaptureDraft: Equatable {
 public struct TitleDraft: Equatable, Sendable {
     public let id: UUID
     public var text: String
+    /// The note as typed in the card.
+    public var note: String
 
-    /// Opens with the task's title.
-    public init(id: UUID, title: String) {
-        (self.id, self.text) = (id, title)
+    /// Opens with the task's title and note.
+    public init(id: UUID, title: String, note: String = "") {
+        (self.id, self.text, self.note) = (id, title, note)
+    }
+
+    /// The note to store on close, trimmed, or nil when it is the same as
+    /// `current`. Unlike the title, a note may be emptied.
+    public func commitNote(current: String) -> String? {
+        let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return n == current ? nil : n
     }
 
     public enum Commit: Equatable, Sendable { case rename(String), keep }

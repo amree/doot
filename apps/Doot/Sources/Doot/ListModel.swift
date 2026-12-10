@@ -126,8 +126,8 @@ final class ListModel {
         if state.editingID == before { NSSound.beep() }
     }
 
-    func capture(_ title: String, due: CalendarDay? = nil, url: URL? = nil) {
-        apply(ListEffect(changes: [ListState.capture(title, due: due, url: url, now: now())]))
+    func capture(_ title: String, due: CalendarDay? = nil, url: URL? = nil, note: String = "") {
+        apply(ListEffect(changes: [ListState.capture(title, due: due, url: url, note: note, now: now())]))
     }
 
     /// A link fetch came back: the open card's draft, else a saved task.

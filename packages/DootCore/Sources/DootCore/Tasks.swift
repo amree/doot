@@ -12,11 +12,13 @@ public struct TaskRecord: Identifiable, Equatable, Sendable {
     public var createdAt: Date
     /// Set when status becomes Done, cleared otherwise.
     public var completedAt: Date?
+    /// Plain text under the title (RESEARCH Part 5, option B); "" = none.
+    public var note: String
 
     public init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
-                createdAt: Date, completedAt: Date? = nil) {
-        (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt) =
-            (id, title, status, due, url, createdAt, completedAt)
+                createdAt: Date, completedAt: Date? = nil, note: String = "") {
+        (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt, self.note) =
+            (id, title, status, due, url, createdAt, completedAt, note)
     }
 
     public mutating func setStatus(_ new: Status, now: Date) {

@@ -71,14 +71,14 @@ import Testing
         #expect(d.link?.url.absoluteString == linear)
         #expect(d.text == "fix this please")
         #expect(request == nil)
-        #expect(d.save(keepOpen: false) == .save(title: "fix this please", due: nil, url: URL(string: linear), close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "fix this please", due: nil, url: URL(string: linear), note: "", close: true))
     }
 
     @Test func linkPastedAfterTypedTextKeepsTheTypedTitle() {
         var d = draft("Review ")
         #expect(d.paste(before: "Review ", after: "Review " + linear) == nil)
         #expect(d.text == "Review ")
-        #expect(d.save(keepOpen: false) == .save(title: "Review", due: nil, url: URL(string: linear), close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Review", due: nil, url: URL(string: linear), note: "", close: true))
     }
 
     @Test func pastedTitleIsNotReadForDates() {
@@ -88,7 +88,7 @@ import Testing
         d.type(" fri")
         #expect(d.chipText == "Fri 11 Dec")
         #expect(d.save(keepOpen: false) == .save(title: "Notes for Friday", due: CalendarDay(year: 2026, month: 12, day: 11),
-                                                 url: URL(string: "https://example.com/notes"), close: true))
+                                                 url: URL(string: "https://example.com/notes"), note: "", close: true))
     }
 
     @Test func pasteWithoutALinkIsPlainTextNotReadForDates() {
@@ -118,10 +118,10 @@ import Testing
 
     @Test func typedLinkWithNoSpaceIsFoundOnSave() {
         var d = draft("see https://example.com/docs/setup")
-        #expect(d.save(keepOpen: false) == .save(title: "see", due: nil, url: URL(string: "https://example.com/docs/setup"), close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "see", due: nil, url: URL(string: "https://example.com/docs/setup"), note: "", close: true))
         var e = draft("https://example.com/docs/setup")
         #expect(e.save(keepOpen: false) == .save(title: "example.com · docs/setup", due: nil,
-                                                 url: URL(string: "https://example.com/docs/setup"), close: true))
+                                                 url: URL(string: "https://example.com/docs/setup"), note: "", close: true))
     }
 
     // MARK: The fetch and "user edited"
@@ -133,7 +133,7 @@ import Testing
         #expect(taken)
         #expect(d.text == "Fix webhook retry with backoff")
         #expect(d.linkStatus == nil)
-        #expect(d.save(keepOpen: false) == .save(title: "Fix webhook retry with backoff", due: nil, url: URL(string: linear), close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Fix webhook retry with backoff", due: nil, url: URL(string: linear), note: "", close: true))
     }
 
     @Test func fetchedTitleKeepsWordsTypedAfterIt() {
@@ -223,7 +223,7 @@ import Testing
         d.paste(before: "", after: linear)
         d.setText("")
         #expect(hints(d) == "⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard")
-        #expect(d.save(keepOpen: false) == .save(title: "ENG-482 Fix webhook retry", due: nil, url: URL(string: linear), close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "ENG-482 Fix webhook retry", due: nil, url: URL(string: linear), note: "", close: true))
     }
 
     @Test func clipboardHintOnlyOnAnEmptyField() {
@@ -243,7 +243,7 @@ import Testing
         var d = draft("Call bank fri")
         d.paste(before: d.text, after: d.text + " " + linear)
         let fri = CalendarDay(year: 2026, month: 12, day: 11)
-        #expect(d.save(keepOpen: true) == .save(title: "Call bank", due: fri, url: URL(string: linear), close: false))
+        #expect(d.save(keepOpen: true) == .save(title: "Call bank", due: fri, url: URL(string: linear), note: "", close: false))
         #expect(d.text == "")
         #expect(d.link == nil)
         #expect(d.chipText == "Fri 11 Dec")
@@ -252,7 +252,7 @@ import Testing
         #expect(hints(d) == "⌫ Remove date | Esc Close")
         d.type("Pay rent")
         #expect(d.added == nil)
-        #expect(d.save(keepOpen: false) == .save(title: "Pay rent", due: fri, url: nil, close: true))
+        #expect(d.save(keepOpen: false) == .save(title: "Pay rent", due: fri, url: nil, note: "", close: true))
         #expect(d.chipText == nil)
     }
 
@@ -268,7 +268,7 @@ import Testing
         e.removeLastChip()
         #expect(e.chipText == nil)
         e.type("B")
-        #expect(e.save(keepOpen: false) == .save(title: "B", due: nil, url: nil, close: true))
+        #expect(e.save(keepOpen: false) == .save(title: "B", due: nil, url: nil, note: "", close: true))
     }
 
     @Test func addAnotherWithoutADateKeepsNone() {

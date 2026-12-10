@@ -17,9 +17,12 @@ final class TodoItem {
     var createdAt: Date
     /// Set when status becomes Done, cleared otherwise.
     var completedAt: Date?
+    /// Plain text under the title (M6); "" = none. The default makes it a
+    /// lightweight migration for stores from before M6.
+    var note: String = ""
 
     init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
-         createdAt: Date = .now, completedAt: Date? = nil) {
+         createdAt: Date = .now, completedAt: Date? = nil, note: String = "") {
         self.id = id
         self.title = title
         self.statusRaw = status.rawValue
@@ -27,6 +30,7 @@ final class TodoItem {
         self.url = url
         self.createdAt = createdAt
         self.completedAt = completedAt
+        self.note = note
     }
 
     var status: Status {
@@ -42,15 +46,17 @@ final class TodoItem {
 extension TodoItem {
     convenience init(_ r: TaskRecord) {
         self.init(id: r.id, title: r.title, status: r.status, due: r.due, url: r.url, createdAt: r.createdAt,
-                  completedAt: r.completedAt)
+                  completedAt: r.completedAt, note: r.note)
     }
 
     /// Every field, as `ListState` reads it and undo puts it back.
     var record: TaskRecord {
-        TaskRecord(id: id, title: title, status: status, due: due, url: url, createdAt: createdAt, completedAt: completedAt)
+        TaskRecord(id: id, title: title, status: status, due: due, url: url, createdAt: createdAt, completedAt: completedAt,
+                   note: note)
     }
 
     func apply(_ r: TaskRecord) {
-        (title, statusRaw, due, url, createdAt, completedAt) = (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt)
+        (title, statusRaw, due, url, createdAt, completedAt, note) =
+            (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt, r.note)
     }
 }

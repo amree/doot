@@ -64,6 +64,8 @@ public struct ListSection: Hashable, Sendable {
         case upcoming(UpcomingRange)
         /// Done: one section per day it was completed (start of day).
         case day(Date)
+        /// Search results: the tasks completed before today, under "Done".
+        case done
     }
 
     public var kind: Kind

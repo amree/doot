@@ -120,19 +120,38 @@ public enum DateRules {
     }
 }
 
+public extension DateRules {
+    /// The text at the right of a search result, which no header dates
+    /// (RESEARCH Part 4, 2): the due text on every live row ("2d late",
+    /// "Today", "Sat", "Mon 4 Jan"), "Inbox" for no date, and the completion
+    /// day under Done ("Wed 9 Dec").
+    static func searchRowText(_ due: Date?, status: Status, completedAt: Date?, section: ListSection.Kind, now: Date,
+                              calendar cal: Calendar) -> (text: String, overdue: Bool)? {
+        if section == .done {
+            guard let completedAt else { return nil }
+            let thisYear = cal.isDate(completedAt, equalTo: now, toGranularity: .year)
+            return (format(completedAt, thisYear ? "EEE d MMM" : "EEE d MMM yyyy", cal), false)
+        }
+        guard due != nil else { return ("Inbox", false) }
+        return dueText(due, status: status, headerSaysDate: false, now: now, calendar: cal)
+    }
+}
+
 /// What VoiceOver reads for a closed row: "Call the bank, to do, due today,
 /// has link"; "2d late" is said as "2 days late".
 public enum RowLabel {
-    public static func text(title: String, status: Status, due: String?, hasLink: Bool) -> String {
+    /// `completed`: `due` is the completion day (a Done search result).
+    public static func text(title: String, status: Status, due: String?, hasLink: Bool, hasNote: Bool = false,
+                            completed: Bool = false) -> String {
         let word = switch status {
         case .done: "done"
         case .inProgress: "in progress"
         case .todo: "to do"
         }
         let dueLabel = due.map { d in
-            d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
+            completed ? ", completed \(d)" : d == "Inbox" ? ", in Inbox" : d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
                 : d == "No date" ? ", no date" : ", due \(d.lowercased())"
         } ?? ""
-        return "\(title), \(word)\(dueLabel)\(hasLink ? ", has link" : "")"
+        return "\(title), \(word)\(dueLabel)\(hasNote ? ", has note" : "")\(hasLink ? ", has link" : "")"
     }
 }

@@ -153,8 +153,8 @@ final class CaptureController: NSObject, NSWindowDelegate {
         var decision = CaptureDraft.Save.beep
         edit { decision = $0.save(keepOpen: keepOpen) }
         switch decision {
-        case .save(let title, let due, let url, let close):
-            model.capture(title, due: due, url: url)
+        case .save(let title, let due, let url, let note, let close):
+            model.capture(title, due: due, url: url, note: note)
             if close { self.close() } else { panel.undoManager?.removeAllActions() }
         case .close: close()
         case .beep: NSSound.beep()

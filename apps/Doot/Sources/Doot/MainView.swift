@@ -294,6 +294,7 @@ struct SectionHeader: View {
         switch kind {
         case .inProgress: "In progress"
         case .overdue: "Overdue"
+        case .done: "Done"
         default: "Today"
         }
     }

@@ -11,12 +11,19 @@ public struct MenuState: Equatable, Sendable {
     public var popover: Bool
     /// The open card or a selected row has a link.
     public var hasLink: Bool
+    /// Search results are showing: no view is checked in the View menu.
+    public var searching: Bool
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
-                popover: Bool = false, hasLink: Bool = false) {
-        (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink) =
-            (selected, editing, hasOverdue, view, popover, hasLink)
+                popover: Bool = false, hasLink: Bool = false, searching: Bool = false) {
+        (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching) =
+            (selected, editing, hasOverdue, view, popover, hasLink, searching)
     }
+
+    /// The View menu's check: the view shown, none during a search.
+    public func isChecked(_ kind: ViewKind) -> Bool { view == kind && !searching }
+    /// Edit > Find > Search (⌘F): off under the date popover, like Delete.
+    public var searchEnabled: Bool { !popover }
 
     /// The Task menu (Mark as…, Set Date, Due Today, Due Tomorrow, Clear
     /// Date): on for a selection or an open card. Off while the date popover
