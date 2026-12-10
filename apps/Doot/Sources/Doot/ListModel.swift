@@ -40,8 +40,52 @@ final class ListModel {
         set {
             state.fetchLinkTitles = Links.fetchEnabled
             Links.start(state.setDraft(newValue), then: linkFetched)
+            announceDraft()
         }
     }
+    /// The open card's note.
+    var note: String {
+        get { state.editor?.note ?? "" }
+        set { state.setNote(newValue) }
+    }
+    func setNoteFocused(_ focused: Bool) { state.setNoteFocused(focused) }
+
+    /// What a new task's draft asks VoiceOver to say ("Deadline set to
+    /// Friday 11 December", "Added: …"), as the capture panel does (M5 left
+    /// the card silent).
+    private func announceDraft() {
+        guard let text = state.editor?.draft?.announcement else { return }
+        Self.announce(text)
+        state.draftAnnounced()
+    }
+
+    /// A VoiceOver announcement, high priority.
+    static func announce(_ text: String) {
+        NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+    /// The toolbar search field's text (ListState's search).
+    var query: String {
+        get { state.query }
+        set { apply(state.setQuery(newValue, records())) }
+    }
+    var isSearching: Bool { state.isSearching }
+    /// Bumped by ⌘F: focus goes to the search field.
+    private(set) var searchFocusRequest = 0
+
+    /// ⌘F: closes the card (changes kept), then focus to the field.
+    func beginSearch() {
+        apply(state.beginSearch(records()))
+        searchFocusRequest += 1
+    }
+
+    /// Esc in the field or the results: the view and row from before, focus
+    /// in the list.
+    func endSearch() {
+        apply(state.endSearch(records()))
+        listFocusRequest += 1
+    }
+
     /// The row (or open card) the date popover hangs from, if it is open.
     var datePopoverID: UUID? {
         get { state.datePopoverID }
@@ -124,6 +168,7 @@ final class ListModel {
         let before = state.editingID
         apply(state.addAnother(now: now(), records()))
         if state.editingID == before { NSSound.beep() }
+        announceDraft()
     }
 
     /// The capture panel's save. `pending`: the link's title fetch still
@@ -150,13 +195,14 @@ final class ListModel {
     func openTask(_ id: UUID? = nil) { apply(state.openTask(id, records())) }
     /// this view is shown in its view.
     func closeEditor() { apply(state.closeEditor(records())) }
-    func removeDraftDate() { state.removeDraftDate() }
+    func removeDraftDate() { state.removeDraftDate(); announceDraft() }
     func removeDraftLink() { state.removeDraftLink() }
     func removeDraftChip() { state.removeDraftChip() }
     func dismissAdded() { state.dismissAdded() }
     func pasteIntoDraft(before: String, after: String, clipboardTitle: String?) {
         state.fetchLinkTitles = Links.fetchEnabled
         Links.start(state.pasteIntoDraft(before: before, after: after, clipboardTitle: clipboardTitle), then: linkFetched)
+        announceDraft()
     }
     func cancelEditor() { apply(state.cancelEditor(records())) }
     func toggleDone(_ ids: Set<UUID>? = nil) { apply(state.toggleDone(ids, now: now(), records())) }

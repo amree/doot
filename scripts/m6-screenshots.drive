@@ -1,0 +1,67 @@
+# M6 screenshots, light and dark: search results and no results (canvas
+# "Search: results", "Search: no results"), a card with a note ("Task open,
+# with a note"), the capture panel with a note ("Capture, note open"),
+# Settings with Appearance, and the keyboard shortcuts window.
+# Run with SCRIPT=scripts/m6-screenshots.drive. Ends on the default settings.
+settings reset
+seed
+appearance light
+key cmd+f
+type renew
+key down
+wait 0.4
+shot .build/drive/light-search.png
+appearance dark
+wait 0.4
+shot .build/drive/dark-search.png
+key cmd+f
+type dentsit
+wait 0.4
+shot .build/drive/dark-search-none.png
+appearance light
+wait 0.4
+shot .build/drive/light-search-none.png
+key esc
+key down
+key down
+key down
+expect selected "Review launch checklist"
+key return
+key tab
+type Pricing page copy is still the old one. Check with Sam first.
+key return
+type Rollback steps are in the last comment.
+wait 0.4
+shot .build/drive/light-card-note.png
+appearance dark
+wait 0.4
+shot .build/drive/dark-card-note.png
+key cmd+return
+key cmd+,
+wait 0.6
+appearance light
+wait 0.3
+shot window .build/drive/light-settings-appearance.png
+appearance dark
+wait 0.3
+shot window .build/drive/dark-settings-appearance.png
+key cmd+w
+key cmd+/
+wait 0.6
+shot window .build/drive/dark-shortcuts.png
+appearance light
+wait 0.3
+shot window .build/drive/light-shortcuts.png
+key esc
+activate com.apple.finder
+hotkey
+type Call the plumber about the boiler fri
+key tab
+type Ask for Dev, 03-5550 0142. Quote ref Q-2291. They open at 9.
+wait 0.5
+shot panel .build/drive/light-capture-note.png
+appearance dark
+wait 0.4
+shot panel .build/drive/dark-capture-note.png
+key esc
+settings reset

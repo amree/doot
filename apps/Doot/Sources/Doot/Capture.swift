@@ -25,6 +25,11 @@ final class CaptureController: NSObject, NSWindowDelegate {
     @ObservationIgnored let model: ListModel
     @ObservationIgnored private(set) var panel: CapturePanel!
     @ObservationIgnored weak var field: NSTextField?
+    /// The note, while its area is open.
+    @ObservationIgnored weak var noteView: NSTextView?
+    /// Where the panel's top-left corner was put: the panel grows downward
+    /// when the note opens, so its top edge stays where the eye is.
+    @ObservationIgnored private var topLeft: NSPoint?
     /// Doot's windows that showing the panel unhid while Doot was hidden (⌘H):
     /// ordered out at once, and hidden again with Doot when the panel closes.
     @ObservationIgnored private var unhidden: [NSWindow] = []
@@ -82,14 +87,18 @@ final class CaptureController: NSObject, NSWindowDelegate {
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         if let area = screen?.visibleFrame {
             let size = panel.frame.size
-            panel.setFrameTopLeftPoint(NSPoint(x: area.midX - size.width / 2, y: area.maxY - area.height * 0.22))
+            let point = NSPoint(x: area.midX - size.width / 2, y: area.maxY - area.height * 0.22)
+            topLeft = point
+            panel.setFrameTopLeftPoint(point)
         }
         // Ordering any window front unhides a hidden app, and the main window
         // came up over the app you were in. The unhide lands a moment later
         // (didUnhide), where those windows are put away again.
         rehideOnClose = NSApp.isHidden
         panel.makeKeyAndOrderFront(nil)
-        if let field {
+        if draft.noteFocused, let noteView {
+            panel.makeFirstResponder(noteView)
+        } else if let field {
             panel.makeFirstResponder(field)
             // Text kept from last time: cursor at its end, not all selected,
             // so the next key adds to it rather than replacing it.
@@ -156,10 +165,50 @@ final class CaptureController: NSObject, NSWindowDelegate {
         switch decision {
         case .save(let title, let due, let url, let note, let close):
             model.capture(title, due: due, url: url, note: note, pending: pending)
-            if close { self.close() } else { panel.undoManager?.removeAllActions() }
+            if close { self.close() } else {
+                panel.undoManager?.removeAllActions()
+                // From the note (⇧⌘↩): the note area closed; the title takes the keys.
+                if let field, panel.firstResponder !== field.currentEditor() { panel.makeFirstResponder(field) }
+            }
         case .close: close()
-        case .beep: NSSound.beep()
+        case .beep:
+            // A note with no title: nothing saved, nothing lost; the title takes the keys.
+            NSSound.beep()
+            if draft.noteFocused { backToTitle() }
         }
+    }
+
+    /// Tab in the title: the note area opens and takes the keys.
+    func openNote() {
+        edit { $0.openNote() }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let noteView = self.noteView else { return }
+            self.panel.makeFirstResponder(noteView)
+        }
+    }
+
+    /// ⇧Tab in the note, or ⌫ in an empty one: back to the title; an empty
+    /// note closes its area.
+    func backToTitle() {
+        edit { $0.leaveNote() }
+        guard let field else { return }
+        panel.makeFirstResponder(field)
+        let end = (field.stringValue as NSString).length
+        (field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: end, length: 0))
+    }
+
+    /// The note's reports.
+    var noteActions: DraftNoteActions {
+        DraftNoteActions(
+            text: { [weak self] t in self?.edit { $0.setNote(t) } },
+            backToTitle: { [weak self] in self?.backToTitle() },
+            cancel: { [weak self] in self?.close() },
+            submit: { [weak self] in self?.save(keepOpen: $0) },
+            focus: { [weak self] f in if f { self?.edit { $0.noteFocused = true } } })
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        if let topLeft, isOpen { panel.setFrameTopLeftPoint(topLeft) }
     }
 
     private func clear() {
@@ -219,7 +268,8 @@ final class CaptureController: NSObject, NSWindowDelegate {
             paste: { [weak self] in self?.pasted(before: $0, after: $1, clipboardTitle: $2) },
             submit: { [weak self] in self?.save(keepOpen: $0) },
             cancel: { [weak self] in self?.close() },
-            removeChip: { [weak self] in self?.edit { $0.removeLastChip() } })
+            removeChip: { [weak self] in self?.edit { $0.removeLastChip() } },
+            tab: { [weak self] in self?.openNote() })
     }
 
     /// The footer's hints for the current state (RESEARCH Part 1, 3; Part 2, 5).
@@ -268,6 +318,8 @@ final class CapturePanel: NSPanel {
             NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: self)
         case .save:
             (delegate as? CaptureController)?.save(keepOpen: false)
+        case .saveAndAddAnother:
+            (delegate as? CaptureController)?.save(keepOpen: true)
         case .send(let selector):
             NSApp.sendAction(Selector(selector), to: nil, from: self)
         case .toField:
@@ -295,6 +347,12 @@ struct CaptureView: View {
                     DraftField(draft: capture.draft, font: .preferredFont(forTextStyle: .title1), actions: capture.fieldActions,
                                made: { capture.field = $0 })
                         .frame(height: 28)
+                }
+                // Canvas "Capture, note open": under the title, hidden until Tab.
+                if capture.draft.noteOpen {
+                    DraftNote(text: capture.draft.note, font: .systemFont(ofSize: 15), actions: capture.noteActions,
+                              made: { capture.noteView = $0 })
+                        .padding(.leading, 30)
                 }
                 DraftChips(draft: capture.draft, removeDate: capture.removeDate, removeLink: capture.removeLink)
                     .frame(height: 24)

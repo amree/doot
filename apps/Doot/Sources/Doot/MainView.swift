@@ -8,7 +8,9 @@ struct MainView: View {
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: Focus?
 
-    enum Focus: Hashable { case sidebar, list, title(UUID) }
+    /// What SwiftUI focuses. A card's title and note are AppKit fields that
+    /// focus themselves (`CardFields`).
+    enum Focus: Hashable { case sidebar, list, search }
 
     private var menuState: MenuState { model.menuState }
 
@@ -20,14 +22,29 @@ struct MainView: View {
                 .navigationSplitViewColumnWidth(min: 180, ideal: 220)
         } detail: {
             TaskList(model: model, sections: sections, focus: $focus)
-                .navigationTitle(model.view.title)
-                .navigationSubtitle(ViewRules.subtitle(
+                // While searching the results belong to no view (RESEARCH Part 4, 2).
+                .navigationTitle(model.isSearching ? "Search" : model.view.title)
+                .navigationSubtitle(model.isSearching ? Search.countText(rows.count) : ViewRules.subtitle(
                     model.view, doneCount: items.filter { $0.status == .done }.count,
                     now: model.today, calendar: model.calendar))
+                // The count, once typing pauses (RESEARCH Part 4, 5).
+                .task(id: model.query) {
+                    guard model.isSearching else { return }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if !Task.isCancelled { ListModel.announce(Search.countText(rows.count)) }
+                }
                 .toolbar {
                     ToolbarItem {
                         Button("New Task", systemImage: "plus") { model.newTask() }
                             .help("New task (⌘N)")
+                    }
+                    // RESEARCH Part 4's fallback: `.searchable`'s field never
+                    // passed ↓ or Esc to SwiftUI on macOS 27 (drive spike), so
+                    // the system search field, wrapped, whose delegate sees them.
+                    ToolbarItem(placement: .primaryAction) {
+                        SearchField(model: model, toResults: { if !rows.isEmpty { focus = .list } },
+                                    leave: { model.endSearch(); focus = .list })
+                            .frame(minWidth: 160, idealWidth: 220, maxWidth: 260)
                     }
                 }
         }
@@ -52,24 +69,11 @@ struct MainView: View {
         // ↑ ↓ keep moving through the views; → or Return enters the list.
         .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
         .onChange(of: model.listFocusRequest) { focus = .list }
-        // The popover closing gives focus back to the card's title or the list.
-        // A new task's card takes its field back itself (NewTaskCard).
+        .onChange(of: model.searchFocusRequest) { focus = .search }
+        // The popover closing gives focus back to the list; an open card
+        // takes its own field back (CardFields).
         .onChange(of: model.datePopoverID) { old, new in
-            guard old != nil, new == nil else { return }
-            if model.state.editor?.isNew == true { focus = nil } else { focus = model.editingID.map(Focus.title) ?? .list }
-        }
-        // Clicking away from the title keeps what was typed. Only for the row
-        // that lost focus: ⌘N moves focus to a new row that must stay open.
-        // The date popover takes focus from an open card without closing it.
-        // A status or date change can move the open card to another section;
-        // its field is rebuilt and takes focus again, so wait a moment and
-        // close only if focus did not come back.
-        .onChange(of: focus) { old, new in
-            guard case .title(let id) = old, new != old else { return }
-            Task {
-                if new == nil { try? await Task.sleep(for: .milliseconds(150)) }
-                if focus != .title(id), model.editingID == id, model.datePopoverID == nil { model.closeEditor() }
-            }
+            if old != nil, new == nil, model.editingID == nil { focus = .list }
         }
         // Closing the window keeps an open title too (quitting: AppDelegate).
         .onDisappear { model.closeEditor() }
@@ -99,7 +103,8 @@ struct Sidebar: View {
     var focus: FocusState<MainView.Focus?>.Binding
 
     var body: some View {
-        let selection = Binding<ViewKind?>(get: { model.view }, set: { if let v = $0 { model.show(v) } })
+        // No row is selected during a search; picking one leaves it.
+        let selection = Binding<ViewKind?>(get: { model.isSearching ? nil : model.view }, set: { if let v = $0 { model.show(v) } })
         List(selection: selection) {
             Section { row(.inbox) }
             Section { row(.today); row(.upcoming) }
@@ -164,7 +169,7 @@ struct TaskList: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(rowInsets)
                 }
-                if !rows.isEmpty, model.view != .done {
+                if !rows.isEmpty, model.view != .done, !model.isSearching {
                     Button { model.newTask() } label: {
                         // Not tertiary: tertiary is under 4.5:1 (review M1).
                         Label("New task", systemImage: "plus").foregroundStyle(Color.metadata)
@@ -233,9 +238,14 @@ struct TaskList: View {
             }
             // ⌫ reaches the list as deleteBackward, not as a key press.
             .onDeleteCommand { model.deleteSelection() }
+            // Esc in the results: back to the view and its row (a card's
+            // fields take Esc themselves while one is open).
+            .onExitCommand { if model.isSearching, model.editingID == nil { model.endSearch() } }
             .overlay {
                 // The List stays in the hierarchy so focus has somewhere to rest.
-                if rows.isEmpty { EmptyState(model: model) }
+                if rows.isEmpty {
+                    if model.isSearching { ContentUnavailableView.search(text: model.query) } else { EmptyState(model: model) }
+                }
             }
             // List is lazy: a row off screen is never built, so the new row's
             // field would never take focus. Scroll to the open row, and to a
@@ -305,13 +315,8 @@ struct TaskRow: View {
     let section: ListSection.Kind
     @Bindable var model: ListModel
     var focus: FocusState<MainView.Focus?>.Binding
-    @State private var titleSelection: TextSelection?
-    /// The title's selection when the main window last lost the keys.
-    @State private var savedRange: NSRange?
-
-    private func mainWindow(_ note: Notification) -> NSWindow? {
-        (note.object as? NSWindow).flatMap { $0.identifier?.rawValue.hasPrefix("main") == true ? $0 : nil }
-    }
+    @State private var fields = CardFields()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOpen: Bool { model.editingID == item.id }
 
@@ -321,17 +326,29 @@ struct TaskRow: View {
                 NewTaskCard(item: item, draft: draft, model: model, glyph: glyph, popoverAnchor: popoverAnchor)
             } else if isOpen { card } else { row }
         }
-        .modifier(RowAccessibility(item: item, model: model, isOpen: isOpen, due: dueText?.text))
+        .modifier(RowAccessibility(item: item, model: model, isOpen: isOpen, due: dueText?.text, completed: section == .done))
     }
 
+    /// Search results say where each task lives; a view's rows say less
+    /// where the header says it (RESEARCH Part 4, 2).
     private var dueText: (text: String, overdue: Bool)? {
-        DateRules.rowDueText(model.due(item), status: item.status, section: section, view: model.view, now: model.today,
-                             calendar: model.calendar, kept: model.state.isKeptInPlace(item.id))
+        if model.isSearching {
+            return DateRules.searchRowText(model.due(item), status: item.status, completedAt: item.completedAt, section: section,
+                                           now: model.today, calendar: model.calendar)
+        }
+        return DateRules.rowDueText(model.due(item), status: item.status, section: section, view: model.view, now: model.today,
+                                    calendar: model.calendar, kept: model.state.isKeptInPlace(item.id))
     }
+
+    /// Completing: the check draws in, the title fades to grey and is struck
+    /// through, the row stays (PLAN 8.2). None with Reduce Motion.
+    private var completion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.2) }
 
     private var glyph: some View {
         Button { model.toggleDone([item.id]) } label: {
             StatusGlyph(status: item.status)
+                .contentTransition(.symbolEffect(.replace))
+                .animation(completion, value: item.status)
                 .frame(width: 20, height: 20)
                 .contentShape(Rectangle())
         }
@@ -341,7 +358,18 @@ struct TaskRow: View {
         .accessibilityHidden(true)
     }
 
-    /// A closed row: glyph, title, then the host and due text on the right.
+    /// The matched letters semibold, one `Text`, so VoiceOver reads the
+    /// title as one run (RESEARCH Part 4, 5).
+    private func highlighted(_ text: String) -> Text {
+        guard model.isSearching else { return Text(text) }
+        var a = AttributedString(text)
+        for r in Search.ranges(of: Search.words(model.query), in: text) {
+            if let ar = Range(NSRange(r, in: text), in: a) { a[ar].inlinePresentationIntent = .stronglyEmphasized }
+        }
+        return Text(a)
+    }
+
+    /// A closed row: glyph, title, then the note glyph, host and due text on the right.
     private var row: some View {
         let done = item.status == .done
         // A selected row draws its text in the hierarchical `.primary` style,
@@ -354,14 +382,24 @@ struct TaskRow: View {
             // strikethrough says Done. A row started in Inbox or Upcoming and
             // kept in place is grey too, until it moves to Today.
             let dim = done || model.state.isKeptInPlace(item.id)
-            Text(item.title)
+            highlighted(item.title)
                 .strikethrough(done)
                 .foregroundStyle(dim && !selected ? AnyShapeStyle(Color.metadata) : AnyShapeStyle(.primary))
                 .lineLimit(1)
+                .animation(completion, value: done)
             Spacer(minLength: 8)
+            // A note shows as one small glyph, never its text (RESEARCH Part 5, 2).
+            if !item.note.isEmpty {
+                Image(systemName: "note.text")
+                    .imageScale(.small)
+                    .font(.subheadline)
+                    .foregroundStyle(grey)
+                    .help("Has a note")
+            }
             if let url = item.url, let host = LinkRules.hostLabel(url) {
                 Button { model.openLinks(item.id) } label: {
-                    Label(host, systemImage: "link").labelStyle(.titleAndIcon).imageScale(.small)
+                    Label { highlighted(host) } icon: { Image(systemName: "link") }
+                        .labelStyle(.titleAndIcon).imageScale(.small)
                 }
                 .buttonStyle(.plain)
                 .font(.subheadline)
@@ -388,45 +426,32 @@ struct TaskRow: View {
         .overlay(alignment: .trailing) { popoverAnchor }
     }
 
-    /// The open card (PLAN 8.2, canvas "Task open as a card"): the title field,
-    /// then chips for status, date and link, and the ⌘↩ hint.
+    /// The open card (PLAN 8.2, canvas "Task open with a note"): the title
+    /// field, the note, then chips for status, date and link, and the ⌘↩ hint.
     private var card: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let id = item.id
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 glyph
-                TextField("New task", text: $model.draft, selection: $titleSelection)
-                    .textFieldStyle(.plain)
-                    .focused(focus, equals: .title(item.id))
-                    .onSubmit { model.closeEditor() }
-                    .onExitCommand { model.cancelEditor() }
-                    // Focus set in the same update that inserts the field is
-                    // often dropped; set it once it is on screen, then put the
-                    // cursor at the end instead of selecting the title.
-                    .task {
-                        focus.wrappedValue = .title(item.id)
-                        await Task.yield()
-                        titleSelection = TextSelection(insertionPoint: model.draft.endIndex)
-                    }
-                    // Back from the capture panel (or another app) the field
-                    // came back with the cursor at the start, and typing went
-                    // in front of the title (capture-over-card.drive). Keep the
-                    // cursor where it was when the window lost the keys.
-                    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { note in
-                        guard let window = mainWindow(note) else { return }
-                        savedRange = (window.firstResponder as? NSTextView)?.selectedRange()
-                    }
-                    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
-                        guard let window = mainWindow(note) else { return }
-                        let range = savedRange
-                        DispatchQueue.main.async {
-                            guard let editor = window.firstResponder as? NSTextView else { return }
-                            let length = (editor.string as NSString).length
-                            let r = range.map { NSRange(location: min($0.location, length), length: min($0.length, length - min($0.location, length))) }
-                            editor.setSelectedRange(r ?? NSRange(location: length, length: 0))
-                        }
-                    }
+                DraftField(text: model.draft, label: "Title", font: .preferredFont(forTextStyle: .body), actions: DraftFieldActions(
+                    text: { model.draft = $0 },
+                    paste: { _, after, _ in model.draft = after },
+                    submit: { _ in model.closeEditor() },
+                    cancel: { model.cancelEditor() },
+                    removeChip: {},
+                    endEditing: { CardFields.closeIfLeft(id, model) },
+                    tab: { fields.focusNote() }),
+                    made: { fields.field = $0; fields.focusTitle() })
             }
             .frame(height: 22)
+            DraftNote(text: model.note, font: .systemFont(ofSize: 13), actions: DraftNoteActions(
+                text: { model.note = $0 },
+                backToTitle: { fields.focusTitle() },
+                cancel: { model.cancelEditor() },
+                submit: { _ in model.closeEditor() },
+                focus: { if !$0 { CardFields.closeIfLeft(id, model) } }),
+                made: { fields.note = $0 })
+                .padding(.leading, 28)
             HStack(spacing: 8) {
                 Menu {
                     ForEach(Status.allCases, id: \.self) { status in
@@ -440,17 +465,20 @@ struct TaskRow: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help("Status (⌘K, ⇧⌘K, ⌥⌘K)")
+                .accessibilityLabel("Status, \(item.status.title)")
                 Button { model.openDatePopover(item.id) } label: {
                     Chip(text: model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "No date",
                          symbol: "calendar")
                 }
                 .buttonStyle(.plain)
                 .help("Set date (⇧⌘D)")
+                .accessibilityLabel("Date, \(model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "none")")
                 .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
                 if let url = item.url, let label = ListRules.linkChipLabel(url) {
                     Button { model.openLinks(item.id) } label: { Chip(text: label, symbol: "link") }
                         .buttonStyle(.plain)
                         .help("Open link (⌘O)")
+                        .accessibilityLabel("Open link, \(label)")
                 }
                 Spacer()
                 Text("⌘↩")
@@ -459,22 +487,15 @@ struct TaskRow: View {
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.separator))
                     .help("Close (⌘↩ or Esc)")
+                    .accessibilityHidden(true)
             }
             .padding(.leading, 28)
         }
         .padding(.vertical, 8)
-        .background {
-            // 12 pt wider than the list on each side, radius 10 (canvas).
-            // The shadow is kept small: the list clips each row, and a
-            // larger one showed as a grey band cut off at the row's top.
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color.card)
-                .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
-                .padding(.horizontal, -12)
-        }
+        .background { CardBackground() }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
+        .onChange(of: model.datePopoverID) { if $1 == nil { fields.focusTitle() } }
     }
 
     private var popoverBinding: Binding<Bool> {
@@ -487,36 +508,77 @@ struct TaskRow: View {
     }
 }
 
+/// The open card's surface: 12 pt wider than the list on each side, radius
+/// 10 (canvas). The shadow is kept small: the list clips each row, and a
+/// larger one showed as a grey band cut off at the row's top.
+struct CardBackground: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .fill(Color.card)
+            .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+            .padding(.horizontal, -12)
+    }
+}
+
+/// A card's title and note fields (AppKit), to focus them and to tell
+/// whether the card still has the keys.
+final class CardFields {
+    weak var field: NSTextField?
+    weak var note: NSTextView?
+
+    /// Focus the title once it is in the window (the row may be built a
+    /// moment later, after the list scrolls to it), cursor at the end.
+    func focusTitle(tries: Int = 20) {
+        guard let field, let window = field.window else {
+            if tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.focusTitle(tries: tries - 1) } }
+            return
+        }
+        if field.currentEditor() != nil, window.firstResponder === field.currentEditor() { return }
+        window.makeFirstResponder(field)
+        let end = (field.stringValue as NSString).length
+        (field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: end, length: 0))
+    }
+
+    func focusNote(tries: Int = 20) {
+        guard let note, let window = note.window else {
+            if tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.focusNote(tries: tries - 1) } }
+            return
+        }
+        window.makeFirstResponder(note)
+        note.setSelectedRange(NSRange(location: (note.string as NSString).length, length: 0))
+    }
+
+    /// Whether a card's title or note has the keys in the main window. A
+    /// status or date change can rebuild the card in another section, so
+    /// this asks the window, not one card's fields.
+    static var cardHasKeys: Bool {
+        let responder = (NSApp.keyWindow ?? NSApp.mainWindow)?.firstResponder
+        return responder is DraftFieldEditor || responder is DraftNoteTextView
+    }
+
+    /// Focus left a card's field: clicking away keeps what was typed. Wait a
+    /// moment (focus may be moving between the title and the note, or into
+    /// a rebuilt card), and leave the card open under the date popover.
+    static func closeIfLeft(_ id: UUID, _ model: ListModel) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            if model.editingID == id, model.datePopoverID == nil, !cardHasKeys { model.closeEditor() }
+        }
+    }
+}
+
 /// The card of a task made by ⌘N (user decision: inline, in the list): the
-/// capture panel's own title field, chips row and key hints, drawn on the
-/// card where the task will land. Return saves (a typed date wins over the
-/// view's), ⇧Return saves and adds another, Esc discards.
+/// capture panel's own title field, note, chips row and key hints, drawn on
+/// the card where the task will land. Return saves (a typed date wins over
+/// the view's), ⇧Return or ⇧⌘↩ saves and adds another, Esc discards.
 struct NewTaskCard<Glyph: View, Anchor: View>: View {
     let item: TodoItem
     let draft: CaptureDraft
     let model: ListModel
     let glyph: Glyph
     let popoverAnchor: Anchor
-    @State private var field = FieldRef()
-
-    /// The field, to focus it and to tell whether it still has the keys.
-    final class FieldRef {
-        weak var field: NSTextField?
-
-        var isEditing: Bool { field?.currentEditor() != nil }
-
-        /// Focus once the field is in the window (the row may be built a
-        /// moment later, after the list scrolls to it), cursor at the end.
-        func focus(tries: Int = 20) {
-            guard let field, let window = field.window else {
-                if tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.focus(tries: tries - 1) } }
-                return
-            }
-            window.makeFirstResponder(field)
-            let end = (field.stringValue as NSString).length
-            (field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: end, length: 0))
-        }
-    }
+    @State private var fields = CardFields()
 
     var body: some View {
         let id = item.id
@@ -529,20 +591,25 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                     submit: { shift in shift ? model.addAnother() : model.closeEditor() },
                     cancel: { model.cancelEditor() },
                     removeChip: { model.removeDraftChip() },
-                    endEditing: {
-                        // Clicking away keeps what was typed; the date popover
-                        // takes the keys without closing the card.
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(150))
-                            if model.editingID == id, model.datePopoverID == nil, !field.isEditing { model.closeEditor() }
-                        }
-                    }),
+                    endEditing: { CardFields.closeIfLeft(id, model) },
+                    tab: { fields.focusNote() }),
                     made: { f in
-                        field.field = f
-                        field.focus()
+                        fields.field = f
+                        fields.focusTitle()
                     })
             }
             .frame(height: 22)
+            DraftNote(text: draft.note, font: .systemFont(ofSize: 13), actions: DraftNoteActions(
+                text: { model.note = $0 },
+                backToTitle: { fields.focusTitle() },
+                cancel: { model.cancelEditor() },
+                submit: { shift in shift ? model.addAnother() : model.closeEditor() },
+                focus: { focused in
+                    model.setNoteFocused(focused)
+                    if !focused { CardFields.closeIfLeft(id, model) }
+                }),
+                made: { fields.note = $0 })
+                .padding(.leading, 28)
             DraftChips(draft: draft, removeDate: { model.removeDraftDate() }, removeLink: { model.removeDraftLink() })
                 .frame(height: 22)
                 .padding(.leading, 28)
@@ -550,17 +617,13 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                 .padding(.leading, 28)
         }
         .padding(.vertical, 8)
-        .background {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color.card)
-                .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
-                .padding(.horizontal, -12)
-        }
+        .background { CardBackground() }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
         .overlay(alignment: .topTrailing) { popoverAnchor }
-        .onChange(of: model.datePopoverID) { if $1 == nil { field.focus() } }
+        .onChange(of: model.datePopoverID) { if $1 == nil { fields.focusTitle() } }
+        // ⇧Return opens the next new task in a new card: its title takes the keys.
+        .onChange(of: model.editingID) { if $1 == id { fields.focusTitle() } }
     }
 }
 
@@ -614,6 +677,8 @@ private struct RowAccessibility: ViewModifier {
     let model: ListModel
     let isOpen: Bool
     let due: String?
+    /// `due` is the completion day (a Done search result).
+    var completed = false
 
     func body(content: Content) -> some View {
         if isOpen {
@@ -622,7 +687,8 @@ private struct RowAccessibility: ViewModifier {
             let done = item.status == .done
             content
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(RowLabel.text(title: item.title, status: item.status, due: due, hasLink: item.url != nil))
+                .accessibilityLabel(RowLabel.text(title: item.title, status: item.status, due: due, hasLink: item.url != nil,
+                                                  hasNote: !item.note.isEmpty, completed: completed))
                 .accessibilityAction(named: done ? "Mark as todo" : "Mark as done") { model.toggleDone([item.id]) }
                 .accessibilityAction(named: "Mark in progress") { model.toggleInProgress([item.id]) }
                 .accessibilityAction(named: "Set date") { model.openDatePopover(item.id) }
@@ -690,4 +756,70 @@ extension Color {
         return dark ? NSColor(srgbRed: 0xFF / 255, green: 0x6B / 255, blue: 0x61 / 255, alpha: 1)
             : NSColor(srgbRed: 0xD9 / 255, green: 0x2D / 255, blue: 0x20 / 255, alpha: 1)
     })
+}
+
+/// The toolbar's search field: `NSSearchField` (the look, the clear button,
+/// the VoiceOver role), with ↓ and Return going into the results and Esc
+/// leaving the search (RESEARCH Part 4, 3 and 7).
+struct SearchField: NSViewRepresentable {
+    let model: ListModel
+    /// ↓ or Return: focus to the results, if any.
+    let toResults: () -> Void
+    /// Esc: the view and row from before, focus in the list.
+    let leave: () -> Void
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.placeholderString = "Search all tasks"
+        field.sendsSearchStringImmediately = true
+        field.sendsWholeSearchString = false
+        field.delegate = context.coordinator
+        field.setAccessibilityLabel("Search all tasks")
+        context.coordinator.field = field
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        context.coordinator.owner = self
+        // ⌘1–⌘4, the sidebar and ⌘N clear the query in the model.
+        if field.stringValue != model.query { field.stringValue = model.query }
+        // ⌘F: focus the field with its text selected.
+        if context.coordinator.focusRequest != model.searchFocusRequest {
+            context.coordinator.focusRequest = model.searchFocusRequest
+            DispatchQueue.main.async {
+                field.window?.makeFirstResponder(field)
+                field.currentEditor()?.selectAll(nil)
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(owner: self) }
+
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
+        var owner: SearchField
+        weak var field: NSSearchField?
+        var focusRequest: Int
+
+        init(owner: SearchField) {
+            self.owner = owner
+            focusRequest = owner.model.searchFocusRequest
+        }
+
+        func controlTextDidChange(_ note: Notification) {
+            owner.model.query = field?.stringValue ?? ""
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            switch selector {
+            case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.insertNewline(_:)):
+                owner.toResults()
+            case #selector(NSResponder.cancelOperation(_:)):
+                field?.stringValue = ""
+                owner.leave()
+            default:
+                return false
+            }
+            return true
+        }
+    }
 }

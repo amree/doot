@@ -41,6 +41,15 @@ menuitem Launch at Login
 expect setting login on
 menuitem Launch at Login
 expect setting login off
+# M6: Appearance, from the View menu (Settings' segmented row stores the
+# same value). Applied app-wide and stored.
+expect appearance system
+menuitem Dark
+expect appearance dark
+menuitem Light
+expect appearance light
+menuitem System
+expect appearance system
 # ⌘W closes Settings and the main window has the keys again.
 key cmd+w
 expect window "Today"
@@ -48,3 +57,17 @@ expect focus list
 settings reset
 expect shortcut "⌥Space"
 expect hotkey registered
+# M6: Help > Keyboard Shortcuts (⌘/) opens its window; Esc closes it.
+key cmd+/
+wait 0.5
+expect window "Keyboard Shortcuts"
+key esc
+wait 0.3
+expect window "Today"
+# Window > Main Window (⌘0) brings the main window back after ⌘W.
+key cmd+w
+expect mainwindow hidden
+key cmd+0
+wait 0.5
+expect mainwindow shown
+expect window "Today"

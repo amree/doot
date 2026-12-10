@@ -197,6 +197,8 @@ enum Drive {
         case .settingsReset:
             KeyboardShortcuts.reset(.capture)
             UserDefaults.standard.removeObject(forKey: Prefs.fetchLinkTitles)
+            UserDefaults.standard.removeObject(forKey: Prefs.appearance)
+            NSApp.appearance = nil
             LoginItem.shared.set(false)
         case .paste(let text, let title):
             // As ⌘V would: the text goes into the focused field in one
@@ -329,7 +331,7 @@ enum Drive {
             print("  hints=\(hintsText)\(chip)\(link)\(d.added.map { " added=\"\($0)\"" } ?? "") fetches=\(Links.fetches) requests=\(DriveStub.count)")
         }
         print("  panel=\(capture.isOpen ? "open \"\(capture.text)\"" : "closed") keyWindow=\(NSApp.keyWindow.map { "\"\($0.title)\" \(type(of: $0))" } ?? "none") shortcut=\(shortcut) fetch=\(fetchLinkTitles) login=\(LoginItem.shared.isOn)")
-        print("  view=\(model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
+        print("  view=\(model.isSearching ? "Search \"\(model.query)\"" : model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
         let sections = model.sections(from: all)
         if sections.isEmpty { print("  (empty)") }
         for (section, items) in sections {
@@ -408,7 +410,8 @@ enum Drive {
             let undo = window.undoManager.flatMap { $0.canUndo ? $0.undoMenuItemTitle : nil }
             return undo == title ? nil : "undo \(title ?? "none"), " + found(undo)
         case .view(let title):
-            return model.view.title == title ? nil : "view \(title), " + found(model.view.title)
+            let shown = model.isSearching ? "Search" : model.view.title
+            return shown == title ? nil : "view \(title), " + found(shown)
         case .due(let title, let day):
             guard let match = all.first(where: { $0.title == title }) else { return "due \"\(title)\", no such task" }
             let actual = match.due?.description
@@ -445,6 +448,13 @@ enum Drive {
         case .setting(let name, let on):
             let actual = name == "fetch" ? fetchLinkTitles : LoginItem.shared.isOn
             return actual == on ? nil : "setting \(name) \(on ? "on" : "off"), found \(actual ? "on" : "off")"
+        case .appearance(let name):
+            let stored = Appearance.stored.rawValue
+            let app = NSApp.appearance.map { $0.name == .darkAqua ? "dark" : "light" } ?? "system"
+            return stored == name && app == name ? nil : "appearance \(name), stored \(stored), app \(app)"
+        case .note(let text):
+            let actual = capture.isOpen ? capture.draft.note : model.editingID == nil ? nil : model.note
+            return actual == text ? nil : "note \(text ?? "none"), " + found(actual)
         case .window(let title):
             return NSApp.keyWindow?.title == title ? nil : "window \(title), " + found(NSApp.keyWindow?.title)
         case .mainWindow(let shown):
@@ -485,7 +495,11 @@ enum Drive {
             // Two lists: the sidebar is the one at the window's left edge.
             let inSidebar = (responder as? NSView).map { $0.convert($0.bounds, to: nil).minX < 40 && $0.bounds.width < 400 } ?? false
             let delegate = (responder as? NSTextView)?.delegate
-            let actual = fieldWindow is CapturePanel || responder is NSTextView && key is CapturePanel ? "panel"
+            // The shortcut recorder is an NSSearchField too: ask for it first.
+            let isRecorder = delegate.map { String(describing: type(of: $0)).contains("Recorder") } == true
+            let actual = isRecorder ? "recorder" : delegate is NSSearchField ? "search"
+                : responder is DraftNoteTextView ? "note"
+                : fieldWindow is CapturePanel || responder is NSTextView && key is CapturePanel ? "panel"
                 : delegate.map { String(describing: type(of: $0)).contains("Recorder") } == true ? "recorder"
                 : responder is NSText ? (inPopover ? "popover" : "text")
                 : name.contains("List") ? (inSidebar ? "sidebar" : "list") : name

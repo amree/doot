@@ -1,3 +1,4 @@
+import DootCore
 import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
@@ -12,6 +13,33 @@ extension KeyboardShortcuts.Name {
 enum Prefs {
     /// Fetch link titles over the network (PLAN 5); read by M5. Default on.
     static let fetchLinkTitles = "fetchLinkTitles"
+    /// Settings > Appearance: "system", "light" or "dark" (`Appearance`).
+    static let appearance = "appearance"
+}
+
+extension Appearance {
+    /// What is stored, System by default.
+    static var stored: Appearance {
+        Appearance(stored: UserDefaults.standard.string(forKey: Prefs.appearance))
+    }
+
+    /// Every Doot window follows NSApp's appearance: the main window, the
+    /// capture panel, popovers, Settings (as WorkedEnough does it).
+    func apply() {
+        NSApp.appearance = switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+
+    /// The binding Settings and the View menu share: store, then apply.
+    static func binding(_ raw: Binding<String>) -> Binding<Appearance> {
+        Binding(get: { Appearance(stored: raw.wrappedValue) }, set: {
+            raw.wrappedValue = $0.rawValue
+            $0.apply()
+        })
+    }
 }
 
 /// Launch at login through `SMAppService.mainApp` (PLAN 3.3). The system owns
@@ -67,14 +95,20 @@ final class LoginItem {
     }
 }
 
-/// One pane, three rows (PLAN 8.4, canvas "Settings"). The window is titled
-/// "Doot Settings" by the system's `Settings` scene.
+/// One pane (PLAN 8.4, canvas "Settings"): Appearance on one line, as
+/// WorkedEnough has it, then the three rows. The window is titled "Doot
+/// Settings" by the system's `Settings` scene.
 struct SettingsView: View {
     @AppStorage(Prefs.fetchLinkTitles) private var fetchLinkTitles = true
+    @AppStorage(Prefs.appearance) private var appearance = Appearance.system.rawValue
     private let login = LoginItem.shared
 
     var body: some View {
         Form {
+            Picker("Appearance", selection: Appearance.binding($appearance)) {
+                ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
             KeyboardShortcuts.Recorder("Capture shortcut", name: .capture)
             Toggle(isOn: Binding(get: { login.isOn }, set: { login.set($0) })) {
                 Text("Launch at login")
@@ -103,6 +137,7 @@ struct SettingsView: View {
 /// switches, which are not in the default Tab loop (RESEARCH Part 2, 4).
 struct SettingsCommands: Commands {
     @AppStorage(Prefs.fetchLinkTitles) private var fetchLinkTitles = true
+    @AppStorage(Prefs.appearance) private var appearance = Appearance.system.rawValue
 
     var body: some Commands {
         // After Settings…, before Services (HIG app menu order). On macOS 27
@@ -110,6 +145,12 @@ struct SettingsCommands: Commands {
         CommandGroup(before: .systemServices) {
             Toggle("Launch at Login", isOn: Binding(get: { LoginItem.shared.isOn }, set: { LoginItem.shared.set($0) }))
             Toggle("Fetch Link Titles", isOn: $fetchLinkTitles)
+        }
+        // View > Appearance: the keyboard path to the setting (M6-EXTRAS).
+        CommandGroup(after: .sidebar) {
+            Picker("Appearance", selection: Appearance.binding($appearance)) {
+                ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
         }
     }
 }

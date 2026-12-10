@@ -28,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         capture = CaptureController(model: .main)
         capture.registerHotkey()
+        // Drive scripts start in the system's appearance whatever was stored
+        // (they force one with `appearance`), so a stored Dark never changes them.
+        if !CommandLine.arguments.contains("--drive") { Appearance.stored.apply() }
         #if DEBUG
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshots"), i + 1 < args.count {
@@ -72,6 +75,12 @@ struct DootApp: App {
         Settings {
             SettingsView()
         }
+        // Help > Keyboard Shortcuts (⌘/).
+        Window("Keyboard Shortcuts", id: "shortcuts") {
+            ShortcutsView()
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
     }
 }
 
@@ -136,11 +145,35 @@ struct TaskCommands: Commands {
                 .keyboardShortcut(.delete)
                 .disabled(!state.deleteEnabled)
             Button("Select All") { send(#selector(NSResponder.selectAll(_:))) }.keyboardShortcut("a")
+            Divider()
+            // Edit > Find > Search (RESEARCH Part 4): one global search.
+            Menu("Find") {
+                Button("Search") {
+                    openWindow(id: "main")
+                    model.beginSearch()
+                }
+                .keyboardShortcut("f")
+                .disabled(!state.searchEnabled)
+            }
+        }
+        // Window > Main Window (⌘0): brings the window back after ⌘W (PLAN 8.6).
+        CommandGroup(before: .windowList) {
+            Button("Main Window") {
+                openWindow(id: "main")
+                NSApp.activate()
+            }
+            .keyboardShortcut("0")
+            Divider()
+        }
+        // Help: the shortcuts window, instead of a help book Doot does not have.
+        CommandGroup(replacing: .help) {
+            Button("Keyboard Shortcuts") { openWindow(id: "shortcuts") }
+                .keyboardShortcut("/")
         }
         // The four views in sidebar order, then next and previous (PLAN 8.6).
         CommandGroup(before: .sidebar) {
             ForEach(Array(ViewKind.allCases.enumerated()), id: \.element) { i, kind in
-                Toggle(kind.title, isOn: Binding(get: { state.view == kind }, set: { _ in model.showFromMenu(kind) }))
+                Toggle(kind.title, isOn: Binding(get: { state.isChecked(kind) }, set: { _ in model.showFromMenu(kind) }))
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
             }
             Divider()

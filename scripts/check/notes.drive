@@ -1,0 +1,57 @@
+# M6: the note, key routing only (the rules are NoteTests): Tab and ⇧Tab
+# between the title and the note in the card and the panel, Return is a
+# new line in the note, ⌘↩ saves, ⇧⌘↩ saves and adds another.
+seed
+key cmd+1
+key down
+key down
+expect selected "Call the bank"
+key return
+expect focus text
+key tab
+expect focus note
+type Ask for Dev
+key return
+type 03-5550 0142
+expect editing "Call the bank"
+key shift+tab
+expect focus text
+type  today
+key tab
+key cmd+return
+expect editing none
+expect undo "Undo Edit Title"
+expect focus list
+# Esc from the note reverts both.
+key return
+key tab
+type x
+key esc
+expect editing none
+expect undo "Undo Revert Note"
+# The ⌘N card: Tab to the note, ⇧⌘↩ saves and opens the next.
+key cmd+n
+type Call the plumber
+key tab
+expect focus note
+type Quote Q-2291
+key cmd+shift+return
+expect editing ""
+expect note ""
+key esc
+# The panel: the note opens on Tab, ⌫ in an empty note closes it.
+hotkey
+type Buy milk
+key tab
+expect focus note
+expect hints "⌘↩ Save | ⇧⌘↩ Save and add another | ⇧⇥ Title | Esc Discard"
+key delete
+expect focus panel
+key tab
+type 2 litres
+key return
+type semi-skimmed
+expect panel open
+key cmd+return
+expect panel closed
+expect todo "Buy milk"

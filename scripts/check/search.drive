@@ -1,0 +1,64 @@
+# M6: search, the key routing only (the rules are SearchTests and
+# ListStateSearchTests). ⌘F focuses the toolbar field; ↓ and Return go into
+# the results; Esc leaves the search from the field or the results.
+seed
+key down
+key down
+expect selected "Send November invoice"
+key cmd+f
+expect focus search
+type renew
+expect view "Search"
+expect count 4
+expect selected "Reply to landlord about renewal"
+key down
+expect focus list
+# Results are the ordinary list: Space marks a result, and it stays.
+key down
+expect selected "Renew car insurance"
+key space
+expect done "Renew car insurance"
+expect count 4
+key cmd+z
+expect todo "Renew car insurance"
+expect view "Search"
+# Esc in the results: back to Today, on the row from before.
+key esc
+expect view "Today"
+expect focus list
+expect selected "Send November invoice"
+# Return from the field; ⌘F again selects the text, so typing replaces it.
+key cmd+f
+type bank
+key return
+expect focus list
+expect selected "Call the bank"
+key cmd+f
+type xyzzy
+expect count 0
+# No results: ↓ stays in the field.
+key down
+expect focus search
+# Esc in the field.
+key esc
+expect view "Today"
+expect focus list
+# A view key during a search leaves it, even for the view it came from.
+key cmd+f
+type renew
+key cmd+2
+expect view "Today"
+key cmd+f
+type renew
+key cmd+3
+expect view "Upcoming"
+# Return on a result opens it in place, as a card (user decision).
+key cmd+f
+type passport
+key return
+key return
+expect editing "Renew passport"
+key esc
+expect view "Search"
+key esc
+expect view "Upcoming"

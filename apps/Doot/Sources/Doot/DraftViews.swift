@@ -20,18 +20,38 @@ struct DraftFieldActions {
     var removeChip: () -> Void
     /// The field stopped being edited (focus left it).
     var endEditing: () -> Void = {}
+    /// Tab: to the note (nil: Tab does what it always does).
+    var tab: (() -> Void)?
 }
 
 /// The title field: an `NSTextField`, so Return, ⇧Return and Esc arrive as
 /// commands the owner can tell apart (SwiftUI's `onSubmit` cannot see
 /// Shift), and the panel can focus it directly. The date phrase is tinted
 /// in the accent colour, drawing only (the field's text has no attributes).
+///
+/// Also the title of an existing task's card (`text` with no date phrase or
+/// chip): one field everywhere, and no field box in dark (review M2 nit).
 struct DraftField: NSViewRepresentable {
-    let draft: CaptureDraft
+    let text: String
+    /// The date phrase to tint.
+    var match: NSRange?
+    var hasChip = false
+    var label = "New task"
     let font: NSFont
     let actions: DraftFieldActions
     /// Called once with the field, so the owner can focus it.
     var made: (NSTextField) -> Void = { _ in }
+
+    /// A new task's draft: its text, phrase and chips.
+    init(draft: CaptureDraft, font: NSFont, actions: DraftFieldActions, made: @escaping (NSTextField) -> Void = { _ in }) {
+        self.init(text: draft.text, match: draft.match?.range, hasChip: draft.hasChip, font: font, actions: actions, made: made)
+    }
+
+    init(text: String, match: NSRange? = nil, hasChip: Bool = false, label: String = "New task", font: NSFont,
+         actions: DraftFieldActions, made: @escaping (NSTextField) -> Void = { _ in }) {
+        (self.text, self.match, self.hasChip, self.label, self.font, self.actions, self.made) =
+            (text, match, hasChip, label, font, actions, made)
+    }
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
@@ -46,16 +66,16 @@ struct DraftField: NSViewRepresentable {
         field.lineBreakMode = .byTruncatingHead
         field.cell?.usesSingleLineMode = true
         field.delegate = context.coordinator
-        field.setAccessibilityLabel("New task")
+        field.setAccessibilityLabel(label)
         made(field)
         return field
     }
 
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.actions = actions
-        context.coordinator.hasChip = draft.hasChip
-        if field.stringValue != draft.text { field.stringValue = draft.text }
-        context.coordinator.last = draft.text
+        context.coordinator.hasChip = hasChip
+        if field.stringValue != text { field.stringValue = text }
+        context.coordinator.last = text
         tint(field)
     }
 
@@ -63,7 +83,7 @@ struct DraftField: NSViewRepresentable {
         guard let editor = field.currentEditor() as? NSTextView, let layout = editor.layoutManager else { return }
         let all = NSRange(location: 0, length: (editor.string as NSString).length)
         layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: all)
-        if let range = draft.match?.range, NSMaxRange(range) <= all.length {
+        if let range = match, NSMaxRange(range) <= all.length {
             layout.addTemporaryAttribute(.foregroundColor, value: NSColor.controlAccentColor, forCharacterRange: range)
         }
     }
@@ -118,6 +138,9 @@ struct DraftField: NSViewRepresentable {
                 actions.submit(NSApp.currentEvent?.modifierFlags.contains(.shift) == true)
             case #selector(NSResponder.cancelOperation(_:)):
                 actions.cancel()
+            case #selector(NSResponder.insertTab(_:)) where actions.tab != nil
+                && NSApp.currentEvent?.modifierFlags.contains(.shift) != true:
+                actions.tab?()
             // ⌫ at the start of the field removes the last chip (PLAN 7).
             case #selector(NSResponder.deleteBackward(_:))
                 where hasChip && textView.selectedRange() == NSRange(location: 0, length: 0):
@@ -146,6 +169,18 @@ final class DraftFieldEditor: NSTextView {
     override func pasteAsRichText(_ sender: Any?) { pasting { super.pasteAsRichText(sender) } }
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { pasting { super.performDragOperation(sender) } }
 
+    /// ⇧⌘↩ saves and adds another (RESEARCH Part 5, 3) where no menu item
+    /// has it (the ⌘N card): it reaches the field as ⇧Return does. In the
+    /// capture panel `CaptureKeys` sees it first.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard window?.firstResponder === self, event.keyCode == 36, mods == [.command, .shift] else {
+            return super.performKeyEquivalent(with: event)
+        }
+        doCommand(by: #selector(insertNewline(_:)))
+        return true
+    }
+
     #if DEBUG
     /// Drive's `paste` step: one insertion that counts as a paste, with no pasteboard.
     func insertAsPaste(_ text: String) { pasting { insertText(text, replacementRange: selectedRange()) } }
@@ -164,6 +199,134 @@ final class DraftFieldCell: NSTextFieldCell {
         Self.editors.setObject(editor, forKey: window)
         return editor
     }
+}
+
+/// What the note reports. The owner applies each to its draft.
+struct DraftNoteActions {
+    var text: (String) -> Void
+    /// ⇧Tab, or ⌫ in an empty note: back to the title.
+    var backToTitle: () -> Void
+    var cancel: () -> Void
+    /// ⌘↩ (`false`) and ⇧⌘↩ (`true`) where no menu item takes them first.
+    var submit: (_ shift: Bool) -> Void
+    /// The note took (`true`) or lost the keys.
+    var focus: (Bool) -> Void = { _ in }
+}
+
+/// The note under the title (RESEARCH Part 5, option B): plain text, Return
+/// is a new line, placeholder "Notes", growing to six lines, then scrolling.
+/// One view for the capture panel, the ⌘N card and an existing task's card.
+struct DraftNote: NSViewRepresentable {
+    let text: String
+    let font: NSFont
+    let actions: DraftNoteActions
+    var made: (DraftNoteTextView) -> Void = { _ in }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSTextView.scrollableTextView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.borderType = .noBorder
+        let view = DraftNoteTextView(frame: scroll.contentView.bounds)
+        view.autoresizingMask = [.width]
+        view.isVerticallyResizable = true
+        view.textContainer?.widthTracksTextView = true
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainerInset = .zero
+        view.drawsBackground = false
+        view.isRichText = false
+        view.importsGraphics = false
+        view.allowsUndo = true
+        view.isAutomaticLinkDetectionEnabled = false
+        view.font = font
+        view.textColor = .secondaryLabelColor
+        view.delegate = context.coordinator
+        view.setAccessibilityLabel("Notes")
+        view.setValue(NSAttributedString(string: "Notes", attributes: [.font: font, .foregroundColor: NSColor.placeholderTextColor]),
+                      forKey: "placeholderAttributedString")
+        view.coordinator = context.coordinator
+        scroll.documentView = view
+        made(view)
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.actions = actions
+        guard let view = scroll.documentView as? DraftNoteTextView else { return }
+        if view.string != text { view.string = text }
+    }
+
+    /// One line empty, up to six as it grows.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView scroll: NSScrollView, context: Context) -> CGSize? {
+        guard let view = scroll.documentView as? NSTextView, let layout = view.layoutManager,
+              let container = view.textContainer else { return nil }
+        let width = proposal.width ?? 400
+        container.size = NSSize(width: width, height: .greatestFiniteMagnitude)
+        layout.ensureLayout(for: container)
+        let line = layout.defaultLineHeight(for: font)
+        let used = layout.usedRect(for: container).height
+        return CGSize(width: width, height: min(max(used, line), line * 6).rounded(.up))
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(actions: actions) }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var actions: DraftNoteActions
+        init(actions: DraftNoteActions) { self.actions = actions }
+
+        func textDidChange(_ note: Notification) {
+            actions.text((note.object as? NSTextView)?.string ?? "")
+        }
+
+        private var shiftHeld: Bool { NSApp.currentEvent?.modifierFlags.contains(.shift) == true }
+
+        func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            switch selector {
+            case #selector(NSResponder.insertBacktab(_:)): actions.backToTitle()
+            // Some ⇧Tab events arrive as Tab with Shift held.
+            case #selector(NSResponder.insertTab(_:)) where shiftHeld: actions.backToTitle()
+            case #selector(NSResponder.insertTab(_:)): break // the note is the last stop
+            case #selector(NSResponder.deleteBackward(_:)) where textView.string.isEmpty: actions.backToTitle()
+            case #selector(NSResponder.cancelOperation(_:)): actions.cancel()
+            default: return false
+            }
+            return true
+        }
+    }
+}
+
+/// The note's text view: knows when it has the keys, and takes ⌘↩ and ⇧⌘↩.
+final class DraftNoteTextView: NSTextView {
+    weak var coordinator: DraftNote.Coordinator?
+
+    /// Whether a note has the keys in the key window (a card stays open
+    /// while focus moves between its title and its note).
+    static var isFocused: Bool { NSApp.keyWindow?.firstResponder is DraftNoteTextView }
+
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok { coordinator?.actions.focus(true) }
+        return ok
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        if ok { coordinator?.actions.focus(false) }
+        return ok
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard window?.firstResponder === self, event.keyCode == 36, mods == [.command] || mods == [.command, .shift] else {
+            return super.performKeyEquivalent(with: event)
+        }
+        coordinator?.actions.submit(mods.contains(.shift))
+        return true
+    }
+
+    /// Plain text only: a pasted image or styled text comes in as text.
+    override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
 }
 
 /// The chips row: the date chip, the link chip with "Fetching title…"

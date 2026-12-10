@@ -91,6 +91,14 @@ enum Snapshots {
                 m.selection = [find(items, "Call the bank").id]
                 m.toggleDone()
             }),
+            // M6: canvas "Search: results", "Search: no results", "Task open, with a note".
+            ("11-search", true, { m, _ in m.query = "renew"; m.selection = [] }),
+            ("12-search-none", true, { m, _ in m.query = "dentsit" }),
+            ("13-card-note", true, { m, items in
+                let task = find(items, "Review launch checklist")
+                task.note = "Pricing page copy is still the old one. Check with Sam first.\nRollback steps are in the last comment."
+                m.openTask(task.id)
+            }),
         ]
         for (appearance, name) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             for (shot, seed, configure) in shots {
