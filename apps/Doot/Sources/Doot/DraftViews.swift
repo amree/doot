@@ -176,6 +176,15 @@ class OwnUndoTextView: NSTextView {
 final class DraftFieldEditor: OwnUndoTextView {
     private(set) var isPasting = false
 
+    /// No box of its own: the cell turns the editor's background back on
+    /// each time it starts editing, and a text view's default showed as a
+    /// darker rectangle behind the title in dark mode (release review
+    /// should-fix 2). The field blends with the card, as the note does.
+    override var drawsBackground: Bool {
+        get { false }
+        set {}
+    }
+
     /// Emptied when the field stops being edited (one editor serves every card).
     override func resignFirstResponder() -> Bool {
         let ok = super.resignFirstResponder()
