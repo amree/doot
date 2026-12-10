@@ -206,7 +206,8 @@ enum Drive {
                 finish(1)
             }
             pasteTitle = title
-            editor.insertText(text, replacementRange: editor.selectedRange())
+            if let draftEditor = editor as? DraftFieldEditor { draftEditor.insertAsPaste(text) }
+            else { editor.insertText(text, replacementRange: editor.selectedRange()) }
             pasteTitle = nil
         case .clipboard(let link):
             CaptureController.fakeClipboardLink = link

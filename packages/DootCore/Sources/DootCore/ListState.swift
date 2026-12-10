@@ -38,6 +38,11 @@ public struct ListState: Equatable, Sendable {
     /// until the view changes or the day ends, as a started row does
     /// (confirmed by the user, M5; it replaced "Return follows the task").
     public private(set) var keptNew: [UUID: ViewKind] = [:]
+    /// Tasks saved while their link's title was being fetched, by fetch id,
+    /// as they were saved. A late title renames only that task, and only if
+    /// it is unchanged since (review M5 should-fix 2): otherwise an undo step
+    /// holds the old title and the rename would be lost or undone wrongly.
+    private var awaitingTitle: [UUID: TaskRecord] = [:]
 
     /// A row kept where it is though its home is elsewhere: drawn grey.
     public func isKeptInPlace(_ id: UUID) -> Bool { keptInPlace.contains(id) || keptNew[id] != nil }
@@ -258,10 +263,12 @@ public struct ListState: Equatable, Sendable {
                 return s.openNew(id: id, now: now, draft: CaptureDraft(today: s.today, calendar: s.calendar), &w)
             }
             draft.defaultDue = record.due
+            let pending = draft.link?.fetch
             guard case .save(let title, let due, let url, let note, _) = draft.save(keepOpen: true) else { return }
             (record.title, record.due, record.url, record.note) = (title, due, url, note)
             s.keepNew(record)
             w.write(.update(record))
+            s.awaitTitle(pending, for: record)
             w.register("New Task", .remove([old]))
             s.editor = nil
             s.openNew(id: id, now: now, draft: draft, &w)
@@ -339,10 +346,17 @@ public struct ListState: Equatable, Sendable {
     public mutating func linkFetched(_ request: CaptureDraft.FetchRequest, _ result: LinkFetch?,
                                      _ tasks: [TaskRecord]) -> ListEffect {
         if editDraft({ $0.fetched(request, result) }) == true { return ListEffect() }
-        guard let title = CaptureDraft.lateTitle(request, result) else { return ListEffect() }
-        let changes = tasks.filter { $0.url == request.url && $0.title == request.provisional && $0.id != editingID }
-            .map { t -> StoreChange in var t = t; t.title = title; return .update(t) }
-        return ListEffect(changes: changes)
+        guard let saved = awaitingTitle.removeValue(forKey: request.id), saved.id != editingID,
+              saved.title == request.provisional, tasks.first(where: { $0.id == saved.id }) == saved,
+              let title = CaptureDraft.lateTitle(request, result) else { return ListEffect() }
+        var renamed = saved
+        renamed.title = title
+        return ListEffect(changes: [.update(renamed)])
+    }
+
+    /// The capture panel saved `record` while `request` was under way.
+    public mutating func awaitTitle(_ request: CaptureDraft.FetchRequest?, for record: TaskRecord) {
+        if let request { awaitingTitle[request.id] = record }
     }
 
     /// The links ⌘O opens: those of the open card, else of the selected rows.
@@ -555,11 +569,13 @@ public struct ListState: Equatable, Sendable {
             draft.defaultDue = record.due
             var snapshot = draft
             snapshot.cancelFetch()
+            let pending = draft.link?.fetch
             switch draft.save(keepOpen: false) {
             case .save(let title, let due, let url, let note, _):
                 (record.title, record.due, record.url, record.note) = (title, due, url, note)
                 keepNew(record)
                 w.write(.update(record))
+                awaitTitle(pending, for: record)
                 w.register("New Task", .remove([id]))
             case let decision:
                 let order = rows(w.tasks)

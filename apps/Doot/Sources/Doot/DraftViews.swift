@@ -35,6 +35,9 @@ struct DraftField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
+        let cell = DraftFieldCell(textCell: "")
+        (cell.isEditable, cell.isSelectable, cell.isScrollable, cell.wraps) = (true, true, true, false)
+        field.cell = cell
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -91,11 +94,13 @@ struct DraftField: NSViewRepresentable {
         }
 
         func controlTextDidChange(_ note: Notification) {
-            let text = (note.object as? NSTextField)?.stringValue ?? ""
-            // Typing inserts one character at a time; anything more at once
-            // came in by paste, whichever way (review features should-fix 4).
-            // An input method committing several characters counts too.
-            if DateParser.edit(from: last, to: text).inserted > 1 {
+            let field = note.object as? NSTextField
+            let text = field?.stringValue ?? ""
+            // A paste is the paste action itself (⌘V, Edit > Paste, right-click,
+            // a drop), never the size of the change: ⌘Z restoring text,
+            // autocorrect, text replacement, dictation and input methods are
+            // typing, and their dates are read (review M5 must-fix 1).
+            if (field?.currentEditor() as? DraftFieldEditor)?.isPasting == true {
                 actions.paste(last, text, DraftField.clipboardTitle())
             } else {
                 actions.text(text)
@@ -122,6 +127,42 @@ struct DraftField: NSViewRepresentable {
             }
             return true
         }
+    }
+}
+
+/// The field editor of every draft field: it knows when the change under
+/// way is a paste. One per window, made by `DraftFieldCell`.
+final class DraftFieldEditor: NSTextView {
+    private(set) var isPasting = false
+
+    private func pasting<T>(_ body: () -> T) -> T {
+        isPasting = true
+        defer { isPasting = false }
+        return body()
+    }
+
+    override func paste(_ sender: Any?) { pasting { super.paste(sender) } }
+    override func pasteAsPlainText(_ sender: Any?) { pasting { super.pasteAsPlainText(sender) } }
+    override func pasteAsRichText(_ sender: Any?) { pasting { super.pasteAsRichText(sender) } }
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { pasting { super.performDragOperation(sender) } }
+
+    #if DEBUG
+    /// Drive's `paste` step: one insertion that counts as a paste, with no pasteboard.
+    func insertAsPaste(_ text: String) { pasting { insertText(text, replacementRange: selectedRange()) } }
+    #endif
+}
+
+/// Gives the draft field a `DraftFieldEditor` (`NSCell.fieldEditor(for:)`).
+final class DraftFieldCell: NSTextFieldCell {
+    private static let editors = NSMapTable<NSWindow, DraftFieldEditor>.weakToStrongObjects()
+
+    override func fieldEditor(for controlView: NSView) -> NSTextView? {
+        guard let window = controlView.window else { return nil }
+        if let editor = Self.editors.object(forKey: window) { return editor }
+        let editor = DraftFieldEditor()
+        editor.isFieldEditor = true
+        Self.editors.setObject(editor, forKey: window)
+        return editor
     }
 }
 

@@ -297,6 +297,49 @@ import Testing
     }
 }
 
+/// Review M5 must-fix 1: only the paste action is a paste. Text that comes
+/// in several characters at once any other way is typing, and its dates
+/// are read: ⌘Z restoring a deletion, autocorrect, a text replacement,
+/// dictation.
+@MainActor @Suite struct TypedNotPastedTests {
+    let cal = calendar()
+    func draft() -> CaptureDraft { CaptureDraft(today: cal.at(2026, 12, 10, 9), calendar: cal) }
+
+    @Test(arguments: [("", "Call bob fri"), ("meet tommorow", "meet tomorrow"), ("tmrw", "tomorrow"),
+                      ("call ", "call next friday")])
+    func severalCharactersAtOnceAreStillRead(before: String, after: String) {
+        var d = draft()
+        d.setText(before)
+        d.setText(after)
+        #expect(d.match != nil, "\(after)")
+    }
+
+    @Test func thePasteActionIsNotRead() {
+        var d = draft()
+        d.paste(before: "", after: "Call bob fri")
+        #expect(d.match == nil)
+    }
+
+    @Test func aResultForAnotherRequestIsRefused() {
+        var d = draft()
+        d.fetchEnabled = true
+        let mine = d.paste(before: "", after: "https://github.com/acme/web/pull/7")!
+        let other = CaptureDraft.FetchRequest(id: UUID(), url: mine.url, provisional: mine.provisional)
+        let taken = d.fetched(other, LinkFetch(html: "<title>Nope</title>", finalURL: nil, status: 200))
+        #expect(!taken)
+        #expect(d.text == mine.provisional)
+    }
+
+    @Test func aFetchedTitleIsNotReadForDates() {
+        var d = draft()
+        d.fetchEnabled = true
+        let r = d.paste(before: "", after: "https://github.com/acme/web/pull/7")!
+        d.fetched(r, LinkFetch(html: "<title>Ship it on Friday</title>", finalURL: nil, status: 200))
+        #expect(d.text == "Ship it on Friday")
+        #expect(d.match == nil)
+    }
+}
+
 /// The ⌘N card's side of M5, through `ListState`.
 @MainActor @Suite struct ListStateLinkTests {
     let linear = "https://linear.app/acme/issue/ENG-482/fix-webhook-retry"
@@ -343,6 +386,50 @@ import Testing
         h.returnKey()
         h.run { $0.linkFetched(r2, page, $1) }
         #expect(h.record("Mine") != nil)
+    }
+
+    @Test func lateTitleSkipsATaskChangedSinceTheSave() {
+        // Review M5 should-fix 2: Space before the fetch ends snapshots the
+        // provisional title for undo; renaming now would be lost by ⌘Z.
+        var h = Harness()
+        h.state.fetchLinkTitles = true
+        h.show(.inbox)
+        h.newTask()
+        let request = h.state.pasteIntoDraft(before: "", after: linear)!
+        h.returnKey()
+        h.space()
+        h.run { $0.linkFetched(request, LinkFetch(html: "<title>Webhook retry</title>", finalURL: nil, status: 200), $1) }
+        #expect(h.last.changes.isEmpty)
+    }
+
+    @Test func lateTitleRenamesOnlyTheTaskThisDraftSaved() {
+        var h = Harness()
+        h.state.fetchLinkTitles = true
+        h.show(.inbox)
+        h.newTask()
+        let request = h.state.pasteIntoDraft(before: "", after: linear)!
+        h.returnKey()
+        let twin = TaskRecord(title: request.provisional, url: URL(string: linear), createdAt: h.clock)
+        h.tasks.append(twin)
+        h.run { $0.linkFetched(request, LinkFetch(html: "<title>Webhook retry</title>", finalURL: nil, status: 200), $1) }
+        #expect(h.last.changes.count == 1)
+        #expect(h.tasks.first { $0.id == twin.id }?.title == request.provisional)
+        // A second answer to the same request does nothing.
+        h.run { $0.linkFetched(request, LinkFetch(html: "<title>Other</title>", finalURL: nil, status: 200), $1) }
+        #expect(h.last.changes.isEmpty)
+    }
+
+    @Test func lateTitleLeavesATaskOpenAsACard() {
+        var h = Harness()
+        h.state.fetchLinkTitles = true
+        h.show(.inbox)
+        h.newTask()
+        let request = h.state.pasteIntoDraft(before: "", after: linear)!
+        h.returnKey()
+        let saved = h.tasks.last { $0.url == URL(string: linear) }!.id
+        h.run { $0.openTask(saved, $1) }
+        h.run { $0.linkFetched(request, LinkFetch(html: "<title>Webhook retry</title>", finalURL: nil, status: 200), $1) }
+        #expect(h.last.changes.isEmpty)
     }
 
     @Test func fetchForTheOpenCardGoesToItsDraft() {
@@ -474,6 +561,7 @@ import Testing
         let c = LinkFetch.configuration()
         #expect(c.httpCookieStorage == nil)
         #expect(!c.httpShouldSetCookies)
+        #expect(c.httpCookieAcceptPolicy == .never)
         #expect(c.urlCache == nil)
         #expect(c.timeoutIntervalForResource == 5)
     }
@@ -493,8 +581,48 @@ import Testing
     @Test func stopsAtTheEndOfTheHeadOnAHugeBody() async {
         StubProtocol.reset()
         let r = await fetcher().fetch(URL(string: "https://stub.test/huge")!)
-        #expect(r?.html.map { $0.utf8.count <= LinkFetch.maxBytes } == true)
+        // Stopped at the first 4 KB chunk that holds </head>, not at the cap.
+        #expect(r?.html.map { $0.utf8.count <= 8192 } == true)
         #expect(r.flatMap(\.html).flatMap(LinkRules.pageTitle) == "Huge")
+    }
+
+    @Test func aHeadWithNoEndIsCutAtTheCap() async {
+        StubProtocol.reset()
+        let r = await fetcher().fetch(URL(string: "https://stub.test/bighead")!)
+        #expect(r?.html?.utf8.count == LinkFetch.maxBytes)
+    }
+
+    @Test func aNonPageIsNotRead() async {
+        StubProtocol.reset()
+        let r = await fetcher().fetch(URL(string: "https://stub.test/image")!)
+        #expect(r?.status == 200)
+        #expect(r?.html == nil)
+    }
+
+    @Test func sendsTheNeutralUserAgent() async {
+        StubProtocol.reset()
+        _ = await fetcher().fetch(URL(string: "https://stub.test/page")!)
+        #expect(StubProtocol.agents == [LinkFetch.userAgent])
+        #expect(!LinkFetch.userAgent.contains("Doot") && !LinkFetch.userAgent.contains("Darwin"))
+    }
+
+    @Test func headEndInAnyCaseAndAcrossChunks() {
+        #expect(LinkFetch.hasHeadEnd(Data("x</HeAd>".utf8)))
+        #expect(!LinkFetch.hasHeadEnd(Data("<head><title>".utf8)))
+        let data = Data("aaaa</he".utf8) + Data("ad>".utf8)
+        #expect(LinkFetch.hasHeadEnd(data, from: 8))
+        #expect(!LinkFetch.hasHeadEnd(Data("</head>zzzzzzzzzzzz".utf8), from: 15))
+    }
+
+    @Test func localAndPrivateHostsAreNotFetched() {
+        for s in ["https://localhost:8443/", "http://nas/x", "https://nas.local/x", "http://192.168.1.1/admin",
+                  "http://[fe80::1]/", "http://10.0.0.2", "https://router.lan", "https://box.home.arpa/", "https://x.internal/"] {
+            #expect(LinkRules.isLocalHost(URL(string: s)!), "\(s)")
+            #expect(!LinkFetch.shouldFetch(URL(string: s)!, enabled: true), "\(s)")
+        }
+        for s in ["https://github.com/a", "https://3.basecamp.com/1", "https://localhost.example.com/"] {
+            #expect(!LinkRules.isLocalHost(URL(string: s)!), "\(s)")
+        }
     }
 
     @Test func followsAWebRedirectAndReportsWhereItEnded() async {
@@ -525,7 +653,8 @@ import Testing
 /// (302 to /login), /to-file (302 to file:), anything else 404.
 final class StubProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var requests: [String] = []
-    static func reset() { requests = [] }
+    nonisolated(unsafe) static var agents: [String?] = []
+    static func reset() { requests = []; agents = [] }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -533,6 +662,7 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url, let client else { return }
         Self.requests.append(url.absoluteString)
+        Self.agents.append(request.value(forHTTPHeaderField: "User-Agent"))
         func respond(_ status: Int, _ headers: [String: String] = [:], _ body: Data = Data()) {
             let r = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
                                     headerFields: ["Content-Type": "text/html; charset=utf-8"].merging(headers) { $1 })!
@@ -552,6 +682,8 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
         switch url.path() {
         case "/page": respond(200, [:], Data("<html><head><title>Stub page</title></head><body>x</body></html>".utf8))
         case "/huge": respond(200, [:], Data("<html><head><title>Huge</title></head>".utf8) + Data(repeating: 0x41, count: 2_000_000))
+        case "/bighead": respond(200, [:], Data("<html><head><title>Big</title>".utf8) + Data(repeating: 0x41, count: 2_000_000))
+        case "/image": respond(200, ["Content-Type": "image/png"], Data(repeating: 0x41, count: 100_000))
         case "/redirect": redirect(to: "https://stub.test/login")
         case "/login": respond(200, [:], Data("<title>Acme</title>".utf8))
         case "/to-file": redirect(to: "file:///etc/hosts")

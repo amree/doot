@@ -63,7 +63,7 @@ Every command is in the menu bar, and nearly all have a shortcut. Move with the 
 
 YOUR TASKS STAY ON YOUR MAC
 No account, no sign-up, no analytics, no tracking. Tasks are stored on your Mac and nowhere else.
-To read a pasted link's title, Doot downloads only that page's HTML from the link's website, following any redirects, with no cookies, and reads the title from it. It loads no images, icons or other files, and sends nothing to the developer or anyone else. When your browser copies a link it often copies the page's title too; Doot uses that, which needs no network. Turn off "Fetch Link Titles" in Settings and Doot fetches nothing at all.
+To read the title of a link you add (pasted or typed), Doot downloads only that page's HTML from the link's website, following any redirects, with no cookies, and reads the title from it. It loads no images, icons or other files, and sends nothing to the developer or anyone else. When your browser copies a link it often copies the page's title too; Doot uses that, which needs no network. Turn off "Fetch Link Titles" in Settings and Doot fetches nothing at all.
 
 Requires macOS 27 or later.
 
@@ -74,7 +74,7 @@ First release.
 ## App Privacy
 
 Data collection: **Data Not Collected.** No tracking, no analytics or advertising SDKs.
-The one network use: when the user pastes a link, the app downloads that page's
+The one network use: when the user adds a link (pasted or typed), the app downloads that page's
 HTML only (redirects followed, no cookies, no subresources) to read its title;
 nothing goes to the developer, and with the setting off nothing is fetched. The fetched page is used only to read
 its title on the device, which is not "collection" under Apple's definition

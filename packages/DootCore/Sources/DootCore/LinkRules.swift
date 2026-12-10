@@ -14,11 +14,26 @@ public enum LinkRules {
 
     static let schemes: Set<String> = ["http", "https", "message", "slack"]
 
+    /// A host on this Mac or the local network: `localhost`, a single label
+    /// ("nas"), `.local` and the other private suffixes, or a literal IP
+    /// address. Never fetched (review M5 should-fix 3): a GET there raises the
+    /// local network permission alert and has no public title to find.
+    public static func isLocalHost(_ url: URL) -> Bool {
+        guard let host = url.host()?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[].")),
+              !host.isEmpty else { return true }
+        if host.contains(":") { return true }                       // IPv6
+        let labels = host.split(separator: ".")
+        if labels.count < 2 { return true }                         // localhost, nas
+        if labels.allSatisfy({ $0.allSatisfy(\.isNumber) }) { return true } // IPv4
+        let suffixes = ["localhost", "local", "lan", "internal", "home.arpa"]
+        return suffixes.contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
+
     /// Open Link opens only the schemes Doot stores (never `file:` or an app's own).
     public static func canOpen(_ url: URL) -> Bool { schemes.contains(url.scheme?.lowercased() ?? "") }
 
     // NSDataDetector, like NSRegularExpression, is immutable and thread-safe.
-    nonisolated(unsafe) static let detector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    static let detector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
     /// The first link in `text` (http, https, Mail's `message:`, `slack:`)
     /// and the remaining words. Every link is removed from the words, and a

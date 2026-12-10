@@ -31,7 +31,7 @@
 <p>Your tasks, their dates, notes and links are stored in a database inside the app’s own container on your Mac, <code>~/Library/Containers/dev.amree.doot.mac</code>. There is no sync, and the developer never sees them.</p>
 
 <h2>The one network request: link titles</h2>
-<p>When you paste a link into Doot, it reads the page’s title so the task shows a readable name instead of an address. It does this in the simplest way it can:</p>
+<p>When you add a link to Doot (pasted, or typed and followed by a space), it reads the page’s title so the task shows a readable name instead of an address. It does this in the simplest way it can:</p>
 <ul>
 <li>It downloads only that page’s HTML, from the link’s website, and stops once it has the title. It loads no images, icons, scripts or other files the page refers to.</li>
 <li>If the website redirects to another address, Doot follows the redirect, as a browser would.</li>
@@ -39,7 +39,7 @@
 <li>Nothing else goes with it: not your tasks, not who you are. Nothing goes to the developer or to any other service.</li>
 </ul>
 <p>When your browser copies a link it often copies the page’s title too. Doot then uses that title, which needs no network at all.</p>
-<p>You can turn fetching off: <b>Settings → Fetch Link Titles</b>, or <b>Doot → Fetch Link Titles</b> in the menu bar. With it off, Doot fetches nothing; a pasted link keeps a title made from its address.</p>
+<p>You can turn fetching off: <b>Settings → Fetch Link Titles</b>, or <b>Doot → Fetch Link Titles</b> in the menu bar. With it off, Doot fetches nothing; a link keeps a title made from its address. Links to your own Mac or local network (localhost, <code>.local</code> names, private addresses) are never fetched.</p>
 
 <h2>The clipboard</h2>
 <p>When the capture panel opens, Doot asks macOS only whether the clipboard holds a link, so it can offer “press ⌘V”. It reads what is on the clipboard only when you paste.</p>

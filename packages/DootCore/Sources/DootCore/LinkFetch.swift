@@ -17,11 +17,17 @@ public struct LinkFetch: Equatable, Sendable {
         (self.html, self.finalURL, self.status) = (html, finalURL, status)
     }
 
-    /// The setting is on and the link is a web page: no fetch for Mail's
-    /// `message:` or `slack:` links, and none at all with the setting off.
+    /// The setting is on and the link is a public web page: no fetch for
+    /// Mail's `message:` or `slack:` links, none on this Mac or the local
+    /// network (`LinkRules.isLocalHost`), and none at all with the setting off.
     public static func shouldFetch(_ url: URL, enabled: Bool) -> Bool {
-        enabled && ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+        enabled && ["http", "https"].contains(url.scheme?.lowercased() ?? "") && !LinkRules.isLocalHost(url)
     }
+
+    /// Safari's frozen User-Agent: no app name and no macOS build (review M5
+    /// should-fix 4), so the site learns no more than from any Mac browser.
+    public static let userAgent =
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
     /// A redirect is followed only to http or https.
     public static func allowsRedirect(to url: URL?) -> Bool {
@@ -31,9 +37,17 @@ public struct LinkFetch: Equatable, Sendable {
     public static let maxBytes = 512 * 1024
     public static let timeout: TimeInterval = 5
 
-    /// Whether `data` holds the end of the head: reading can stop there.
-    public static func hasHeadEnd(_ data: Data) -> Bool {
-        data.range(of: Data("</head>".utf8)) != nil || data.range(of: Data("</HEAD>".utf8)) != nil
+    /// Whether `data` holds the end of the head, in any case: reading can
+    /// stop there. `from`: where the new bytes start (the 6 before it are
+    /// searched again, so a tag cut between two chunks is found).
+    public static func hasHeadEnd(_ data: Data, from: Int = 0) -> Bool {
+        let tag = Array("</head>".utf8)
+        let bytes = [UInt8](data[(data.startIndex + max(0, from - tag.count + 1))...])
+        guard bytes.count >= tag.count else { return false }
+        for i in 0...(bytes.count - tag.count) where bytes[i] == 0x3C {
+            if (1..<tag.count).allSatisfy({ bytes[i + $0] | 0x20 == tag[$0] | 0x20 }) { return true }
+        }
+        return false
     }
 
     /// The body as text by the response's charset; UTF-8 when there is none.
@@ -87,20 +101,27 @@ public final class SessionLinkFetcher: NSObject, LinkFetching, URLSessionTaskDel
         guard LinkFetch.allowsRedirect(to: url) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("text/html", forHTTPHeaderField: "Accept")
+        request.setValue(LinkFetch.userAgent, forHTTPHeaderField: "User-Agent")
         do {
             let (bytes, response) = try await session.bytes(for: request, delegate: self)
+            let http = response as? HTTPURLResponse
+            // Not a page (a download, an image): nothing to read.
+            if let type = response.mimeType, !type.contains("html") {
+                bytes.task.cancel()
+                return LinkFetch(html: nil, finalURL: response.url, status: http?.statusCode)
+            }
             var data = Data()
             var chunk = Data()
             for try await byte in bytes {
                 chunk.append(byte)
                 if chunk.count < 4096 { continue }
+                let from = data.count
                 data.append(chunk)
                 chunk.removeAll(keepingCapacity: true)
-                if data.count >= LinkFetch.maxBytes || LinkFetch.hasHeadEnd(data) { break }
+                if data.count >= LinkFetch.maxBytes || LinkFetch.hasHeadEnd(data, from: from) { break }
             }
             data.append(chunk)
             bytes.task.cancel()
-            let http = response as? HTTPURLResponse
             return LinkFetch(html: LinkFetch.decode(data.prefix(LinkFetch.maxBytes), charset: response.textEncodingName),
                              finalURL: response.url, status: http?.statusCode)
         } catch {

@@ -165,7 +165,7 @@ public enum DateParser {
     }
 
     /// " next year" right after a date phrase.
-    nonisolated(unsafe) static let nextYear = try! NSRegularExpression(pattern: #"^\s+next year\b"#, options: .caseInsensitive)
+    static let nextYear = try! NSRegularExpression(pattern: #"^\s+next year\b"#, options: .caseInsensitive)
 
     /// Whether a phrase in a title is read as a date (see `all`).
     static func isTitleDate(_ text: NSString, _ range: NSRange) -> Bool {

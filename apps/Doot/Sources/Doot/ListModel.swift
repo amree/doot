@@ -126,8 +126,13 @@ final class ListModel {
         if state.editingID == before { NSSound.beep() }
     }
 
-    func capture(_ title: String, due: CalendarDay? = nil, url: URL? = nil, note: String = "") {
-        apply(ListEffect(changes: [ListState.capture(title, due: due, url: url, note: note, now: now())]))
+    /// The capture panel's save. `pending`: the link's title fetch still
+    /// under way, which may rename this task when it ends.
+    func capture(_ title: String, due: CalendarDay? = nil, url: URL? = nil, note: String = "",
+                 pending: CaptureDraft.FetchRequest? = nil) {
+        let change = ListState.capture(title, due: due, url: url, note: note, now: now())
+        apply(ListEffect(changes: [change]))
+        if case .insert(let record) = change { state.awaitTitle(pending, for: record) }
     }
 
     /// A link fetch came back: the open card's draft, else a saved task.

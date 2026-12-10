@@ -137,3 +137,21 @@ type Weekly review fri
 expect chip "Fri 18 Dec"
 key return
 expect due "Weekly review" 2026-12-18
+# Review M5 must-fix 1: only the paste action is a paste. ⌘Z bringing back
+# deleted text (the clock is on Friday 11 now) in one change is typing, so its date is read again; a paste
+# of the same words is not.
+hotkey
+type Call bob fri
+expect chip "Fri 18 Dec"
+key cmd+a
+key delete
+expect chip none
+key cmd+z
+expect capture "Call bob fri"
+expect chip "Fri 18 Dec"
+key esc
+hotkey
+paste Call bob fri
+expect capture "Call bob fri"
+expect chip none
+key esc
