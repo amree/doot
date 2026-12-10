@@ -367,6 +367,7 @@ struct TaskRow: View {
     @Bindable var model: ListModel
     var focus: FocusState<MainView.Focus?>.Binding
     @State private var fields = CardFields()
+    @State private var titleX = DraftColumn.initial
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOpen: Bool { model.editingID == item.id }
@@ -493,6 +494,7 @@ struct TaskRow: View {
                     endEditing: { CardFields.closeIfLeft(id, model) },
                     toNote: { fields.focusNote(atStart: $0) }),
                     made: { fields.field = $0; fields.focusTitle() })
+                    .draftTitleX($titleX)
             }
             .frame(height: 22)
             DraftNote(text: model.note, font: .systemFont(ofSize: 13), actions: DraftNoteActions(
@@ -502,7 +504,7 @@ struct TaskRow: View {
                 submit: { _ in model.closeEditor() },
                 focus: { if !$0 { CardFields.closeIfLeft(id, model) } }),
                 made: { fields.note = $0 })
-                .padding(.leading, 28)
+                .padding(.leading, titleX)
             HStack(spacing: 8) {
                 Menu {
                     ForEach(Status.allCases, id: \.self) { status in
@@ -540,8 +542,9 @@ struct TaskRow: View {
                     .help("Close (⌘↩ or Esc)")
                     .accessibilityHidden(true)
             }
-            .padding(.leading, 28)
+            .padding(.leading, titleX)
         }
+        .draftColumn()
         .padding(.vertical, 8)
         .background { CardBackground() }
         .padding(.horizontal, 10)
@@ -633,6 +636,7 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
     let glyph: Glyph
     let popoverAnchor: Anchor
     @State private var fields = CardFields()
+    @State private var titleX = DraftColumn.initial
 
     var body: some View {
         let id = item.id
@@ -651,6 +655,7 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                         fields.field = f
                         fields.focusTitle()
                     })
+                    .draftTitleX($titleX)
             }
             .frame(height: 22)
             DraftNote(text: draft.note, font: .systemFont(ofSize: 13), actions: DraftNoteActions(
@@ -663,13 +668,14 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                     if !focused { CardFields.closeIfLeft(id, model) }
                 }),
                 made: { fields.note = $0 })
-                .padding(.leading, 28)
+                .padding(.leading, titleX)
             DraftChips(draft: draft, removeDate: { model.removeDraftDate() }, removeLink: { model.removeDraftLink() })
                 .frame(height: 22)
-                .padding(.leading, 28)
+                .padding(.leading, titleX)
             DraftHints(draft: draft, dismissAdded: { model.dismissAdded() })
-                .padding(.leading, 28)
+                .padding(.leading, titleX)
         }
+        .draftColumn()
         .padding(.vertical, 8)
         .background { CardBackground() }
         .padding(.horizontal, 10)

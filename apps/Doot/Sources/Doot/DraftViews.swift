@@ -238,6 +238,28 @@ final class DraftFieldCell: NSTextFieldCell {
     }
 }
 
+/// Where the title's text starts in a draft (the capture panel, the ⌘N card,
+/// an open card), so the note, chips and hints start at the same x and the
+/// note's first character sits under the title's (user report 2026-12-10).
+/// Measured from the field, not summed from glyph widths and spacings: the
+/// sum was 4 pt off in both cards (the glyph's negative padding).
+enum DraftColumn {
+    /// The coordinate space of the draft's stack.
+    static let space = "draftColumn"
+    /// Before the first layout pass.
+    static let initial: CGFloat = 24
+}
+
+extension View {
+    /// On the title field: its x in the draft's stack (`DraftColumn`).
+    func draftTitleX(_ x: Binding<CGFloat>) -> some View {
+        onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(DraftColumn.space)).minX } action: { x.wrappedValue = $0 }
+    }
+
+    /// On the draft's stack, before its outer padding.
+    func draftColumn() -> some View { coordinateSpace(.named(DraftColumn.space)) }
+}
+
 /// What the note reports. The owner applies each to its draft.
 struct DraftNoteActions {
     var text: (String) -> Void

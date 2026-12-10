@@ -339,6 +339,7 @@ final class CapturePanel: NSPanel {
 /// so the panel never changes size), then the key hints under a hairline.
 struct CaptureView: View {
     @Bindable var capture: CaptureController
+    @State private var titleX: CGFloat = 30
 
     var body: some View {
         VStack(spacing: 0) {
@@ -352,17 +353,19 @@ struct CaptureView: View {
                     DraftField(draft: capture.draft, font: .preferredFont(forTextStyle: .title1), actions: capture.fieldActions,
                                made: { capture.field = $0 })
                         .frame(height: 28)
+                        .draftTitleX($titleX)
                 }
                 // Canvas "Capture, note open": under the title, hidden until Tab.
                 if capture.draft.noteOpen {
                     DraftNote(text: capture.draft.note, font: .systemFont(ofSize: 15), color: .labelColor.withAlphaComponent(0.8),
                               actions: capture.noteActions,
                               made: { capture.noteView = $0 })
-                        .padding(.leading, 30)
+                        .padding(.leading, titleX)
                 }
                 DraftChips(draft: capture.draft, removeDate: capture.removeDate, removeLink: capture.removeLink)
                     .frame(height: 24)
             }
+            .draftColumn()
             .padding(.horizontal, 24)
             .padding(.top, 22)
             .padding(.bottom, 18)

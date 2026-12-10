@@ -4,6 +4,11 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (user requests: note alignment, Recently Deleted, ⌘⌫ in a card)
+
+**Decided by Claude overnight, user may revisit:**
+- **The note, chips and hints start where the title field is, measured** (`DraftColumn`, `draftTitleX` in DraftViews): the title field reports its x in the draft's stack and the others pad by it, in the capture panel, the ⌘N card and an open card. The old hand sums (28 pt) ignored the card glyph's −2 pt padding, so the note's first character sat 4 pt right of the title's. Measured at 2x after the fix: the ⌘N card "New task"/"Notes" both at x = 566 px, the open card 565/566 (C and N bearings), the panel 351/350 (title 22 pt and note 15 pt bearings).
+
 ## 2026-12-10 (user report: title to note, the card title's box, a narrow window)
 
 **Decided by Claude overnight, user may revisit:**
