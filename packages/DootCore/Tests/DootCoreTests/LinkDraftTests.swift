@@ -34,7 +34,7 @@ import Testing
         #expect(request?.url.absoluteString == linear)
         #expect(request?.provisional == "ENG-482 Fix webhook retry")
         #expect(d.linkStatus == "Fetching title…")
-        #expect(d.link?.label == "linear.app/…/ENG-482/fix-webhook-retry")
+        #expect(d.link?.label == "linear.app/…/ENG-482")
     }
 
     @Test func clipboardTitleWinsAndNothingIsFetched() {
@@ -277,6 +277,16 @@ import Testing
         #expect(d.chipText == nil)
         d.dismissAdded()
         #expect(d.added == nil)
+    }
+
+    @Test func addedIsAnnouncedOnce() {
+        var d = draft("A")
+        _ = d.save(keepOpen: true)
+        #expect(d.announcement == "Added: A")
+        d.announced()
+        d.clipboardHasLink = true
+        d.dismissAdded()
+        #expect(d.announcement == nil)
     }
 
     @Test func escDiscardsTheKeptDateToo() {
@@ -550,4 +560,31 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
     }
 
     override func stopLoading() {}
+}
+
+/// A new task kept in place in each view shows, with its date (user decision, M5).
+@MainActor @Suite struct KeptNewTaskTests {
+    @Test func keptInTodayShowsUnderTodayWithItsDate() {
+        var h = Harness()
+        h.newTask()
+        h.type("call bank fri")
+        h.returnKey()
+        #expect(h.rows.contains("call bank"))
+        #expect(h.section(of: "call bank") == .today)
+        let due = h.record("call bank")!.due!.start(in: h.cal)
+        #expect(DateRules.rowDueText(due, status: .todo, section: .today, view: .today, now: h.state.today,
+                                     calendar: h.cal, kept: h.state.isKeptInPlace(h.id("call bank")))?.text == "Fri")
+    }
+
+    @Test func keptInUpcomingWithTodaysDateShowsInTheFirstSection() {
+        var h = Harness()
+        h.show(.upcoming)
+        h.newTask()
+        h.type("send report today")
+        h.returnKey()
+        #expect(h.due("send report") == "2026-12-10")
+        #expect(h.rows.contains("send report"))
+        #expect(h.section(of: "send report") != nil)
+        #expect(h.counts[2] == 11)
+    }
 }

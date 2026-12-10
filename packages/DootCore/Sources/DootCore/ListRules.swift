@@ -57,6 +57,8 @@ public enum ListRules {
         guard let host = LinkRules.hostLabel(url) else { return url.absoluteString }
         if ["message", "slack"].contains(url.scheme?.lowercased()) { return host }
         let parts = url.path().split(separator: "/").map(String.init)
+        // A Linear issue by its ID, as the canvas draws it: "linear.app/…/ENG-482".
+        if host == "linear.app", parts.count >= 3, parts[1] == "issue" { return "\(host)/…/\(parts[2])" }
         if parts.count <= 2 { return ([host] + parts).joined(separator: "/") }
         return "\(host)/…/\(parts.suffix(2).joined(separator: "/"))"
     }

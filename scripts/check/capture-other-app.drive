@@ -17,6 +17,9 @@ expect panel open
 expect capture "Kept on resign"
 expect active no
 expect focus panel
+# The cursor is at the end, so typing adds to the kept text.
+type !
+expect capture "Kept on resign!"
 key esc
 expect panel closed
 hotkey

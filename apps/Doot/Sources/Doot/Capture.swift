@@ -89,7 +89,13 @@ final class CaptureController: NSObject, NSWindowDelegate {
         // (didUnhide), where those windows are put away again.
         rehideOnClose = NSApp.isHidden
         panel.makeKeyAndOrderFront(nil)
-        if let field { panel.makeFirstResponder(field) }
+        if let field {
+            panel.makeFirstResponder(field)
+            // Text kept from last time: cursor at its end, not all selected,
+            // so the next key adds to it rather than replacing it.
+            let end = (field.stringValue as NSString).length
+            (field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: end, length: 0))
+        }
     }
 
     /// Esc, the hotkey again: what was typed is discarded.
@@ -172,6 +178,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
         if let announcement = draft.announcement {
             NSAccessibility.post(element: panel as Any, notification: .announcementRequested,
                                  userInfo: [.announcement: announcement, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+            draft.announced()
         }
     }
 

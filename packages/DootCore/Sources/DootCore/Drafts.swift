@@ -134,6 +134,12 @@ public struct CaptureDraft: Equatable {
         return title == request.provisional ? nil : title
     }
 
+    /// The owner said `announcement`: it is not said again on a later change
+    /// that makes none (the clipboard flag, "Added" timing out, a fetch).
+    public mutating func announced() {
+        announcement = nil
+    }
+
     /// Stops waiting for a fetch (an undo snapshot: no spinner forever).
     public mutating func cancelFetch() {
         link?.fetch = nil

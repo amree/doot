@@ -105,14 +105,17 @@ public enum DateRules {
     }
 
     /// The due text a row shows in a view (nil in Done, which has none):
-    /// under a Done day or Today header the header already says the date.
+    /// under a Done day or Today header the header already says the date,
+    /// except for a row `kept` in place there whose date is elsewhere.
     public static func rowDueText(_ due: Date?, status: Status, section: ListSection.Kind, view: ViewKind, now: Date,
-                                  calendar cal: Calendar) -> (text: String, overdue: Bool)? {
+                                  calendar cal: Calendar, kept: Bool = false) -> (text: String, overdue: Bool)? {
         guard view != .done else { return nil }
-        let headerSaysDate = switch section {
-        case .day, .today: true
-        default: false
-        }
+        let headerSaysDate = !kept && {
+            switch section {
+            case .day, .today: true
+            default: false
+            }
+        }()
         return dueText(due, status: status, headerSaysDate: headerSaysDate, inToday: view == .today, now: now, calendar: cal)
     }
 }

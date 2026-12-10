@@ -12,7 +12,7 @@ expect requests 0
 # one fetch replaces it.
 hotkey
 paste https://linear.app/acme/issue/ENG-482/fix-webhook-retry
-expect link "linear.app/…/ENG-482/fix-webhook-retry"
+expect link "linear.app/…/ENG-482"
 expect capture "ENG-482 Fix webhook retry"
 expect hints "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard"
 expect fetches 1
@@ -24,17 +24,27 @@ key cmd+return
 expect panel closed
 key cmd+1
 expect todo "Fetched linear.app/acme/issue/ENG-482/fix-webhook-retry"
+# Paste then Return at once (the panel's main use): the late fetch renames
+# the saved task, since its title is still the host title.
+hotkey
+paste https://linear.app/acme/issue/ENG-5/quick
+key return
+expect panel closed
+wait 1.5
+expect fetches 2
+expect requests 2
+expect todo "Fetched linear.app/acme/issue/ENG-5/quick"
 # A clipboard title: no fetch. A mixed paste: the rest is the title, no fetch.
 hotkey
 paste https://example.com/a | Example page
 expect capture "Example page"
-expect fetches 1
+expect fetches 2
 key esc
 hotkey
 paste fix this https://example.com/b please
 expect capture "fix this please"
 expect link "example.com/b"
-expect fetches 1
+expect fetches 2
 # ⌫ at the start takes the link chip off, the words stay.
 key cmd+left
 key delete
@@ -44,10 +54,10 @@ key esc
 # A redirect to a login page: one chain, two requests, the host title stays.
 hotkey
 paste https://example.com/redirect
-expect fetches 2
+expect fetches 3
 wait 1.5
 wait 1
-expect requests 3
+expect requests 4
 expect capture "example.com · redirect"
 key esc
 # A typed link becomes the chip at the space.
@@ -57,7 +67,7 @@ expect link none
 key space
 expect link "github.com/…/issues/42"
 expect capture "acme/api#42"
-expect fetches 3
+expect fetches 4
 key esc
 wait 1.2
 # Setting off: no fetch at all.
@@ -66,9 +76,9 @@ expect setting fetch off
 hotkey
 paste https://linear.app/acme/issue/ENG-9/off
 expect capture "ENG-9 Off"
-expect fetches 3
+expect fetches 4
 wait 1.2
-expect requests 4
+expect requests 5
 key esc
 # Mail links are never fetched.
 menuitem Fetch Link Titles
@@ -77,16 +87,16 @@ hotkey
 paste message://%3C0A1B2C@mail.example.com%3E
 expect link "Mail"
 expect capture "Email"
-expect fetches 3
+expect fetches 4
 key esc
 # The ⌘N card: the same draft, the same paste and chip.
 key cmd+1
 key cmd+n
 expect focus text
 paste https://linear.app/acme/issue/ENG-7/card
-expect link "linear.app/…/ENG-7/card"
+expect link "linear.app/…/ENG-7"
 expect editing "ENG-7 Card"
-expect fetches 4
+expect fetches 5
 wait 1.5
 expect editing "Fetched linear.app/acme/issue/ENG-7/card"
 key cmd+left
@@ -110,5 +120,5 @@ expect opened "https://github.com/acme/api/issues/42"
 key down
 key o
 expect opened "https://acme.slack.com/archives/C024BE91L/p1765350000"
-expect requests 5
+expect requests 6
 settings reset

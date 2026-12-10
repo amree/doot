@@ -205,10 +205,15 @@ public enum ViewRules {
             ])
         case .upcoming:
             let rows = byDue(mine)
+            let first = UpcomingRange.allCases[0]
+            let tomorrow = range(first, now: now, calendar: cal).0
             return nonEmpty(UpcomingRange.allCases.map { r in
                 let (start, end) = range(r, now: now, calendar: cal)
                 return (.upcoming(r), rows.filter { t in
                     guard let due = t.due else { return r == .later }
+                    // Only a new task kept in place ("today" typed in
+                    // Upcoming) is due before tomorrow here: the first section.
+                    if due < tomorrow { return r == first }
                     return start <= due && end.map { due < $0 } ?? true
                 })
             })

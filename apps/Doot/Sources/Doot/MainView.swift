@@ -325,7 +325,7 @@ struct TaskRow: View {
 
     private var dueText: (text: String, overdue: Bool)? {
         DateRules.rowDueText(model.due(item), status: item.status, section: section, view: model.view, now: model.today,
-                             calendar: model.calendar)
+                             calendar: model.calendar, kept: model.state.isKeptInPlace(item.id))
     }
 
     private var glyph: some View {
