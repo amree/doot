@@ -93,6 +93,33 @@ xcbuild: xcodeproj ## unsigned Debug build through Xcode: checks that project.ym
 	xcodebuild -project Doot.xcodeproj -scheme Doot -configuration Debug \
 	  -destination 'platform=macOS' -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO build
 
+# Signing uses the Apple ID signed in to Xcode (Settings → Apple Accounts).
+# Upload uses an App Manager API key: the .p8 in ~/.appstoreconnect/private_keys,
+# its IDs in 1Password. `?=` keeps op lazy: only upload reads them.
+# Not run by agents: both reach Apple (docs/RELEASE.md, Playbook).
+ASC_KEY_ID ?= $(shell op read "op://<vault>/<item>/Key ID")
+ASC_ISSUER ?= $(shell op read "op://<vault>/<item>/Issuer ID")
+ARCHIVE := .build/Doot.xcarchive
+
+archive: xcodeproj ## build a signed Mac App Store .pkg into .build/export, then preflight the app inside it
+	# Downloaded files carry com.apple.quarantine, which App Store Connect rejects (ITMS-91109).
+	xattr -dr com.apple.quarantine $(APP_DIR)
+	xcodebuild -project Doot.xcodeproj -scheme Doot \
+	  -configuration Release -destination 'platform=macOS' \
+	  -archivePath $(ARCHIVE) -allowProvisioningUpdates \
+	  CURRENT_PROJECT_VERSION=$(BUILD_NUMBER) archive
+	rm -rf .build/export
+	xcodebuild -exportArchive -archivePath $(ARCHIVE) \
+	  -exportOptionsPlist ExportOptions.plist -exportPath .build/export -allowProvisioningUpdates
+	# Preflight the app inside the exported .pkg: the archive's own copy carries
+	# the development signature (get-task-allow); export re-signs it for the store.
+	pkgutil --expand-full .build/export/*.pkg .build/export/pkg
+	scripts/preflight.sh "$$(find .build/export/pkg -name Doot.app -type d -prune | head -1)"
+
+upload: archive ## send the .pkg to App Store Connect (TestFlight)
+	xcrun altool --upload-app -t macos -f .build/export/*.pkg \
+	  --apiKey $(ASC_KEY_ID) --apiIssuer $(ASC_ISSUER)
+
 # Not run by agents: the first deploy creates the doot.amree.dev DNS record (RELEASE).
 site: ## deploy web/ to Cloudflare (wrangler.jsonc)
 	npx -y wrangler@4 deploy

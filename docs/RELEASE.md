@@ -310,7 +310,45 @@ No feature changed. The main window's commands and undo (`ListState`), the captu
 
 ## Playbook
 
-Arrives in M8, copied from WorkedEnough's `docs/RELEASE.md` (PLAN section 12.1). `make archive` and `make upload` do not exist yet.
+Copied from WorkedEnough's `docs/RELEASE.md` (PLAN section 12.1). Bundle
+`dev.amree.doot.mac`, team `X39HY3TPLT`, App Apple ID: fill in once the app
+record exists. Agents never run `make archive`, `make upload` or `make site`.
+
+### Credentials
+
+- **Signing** uses the Apple ID signed in to Xcode → Settings → Apple Accounts
+  (Admin on the team). Xcode makes the certificates and profiles itself via
+  `-allowProvisioningUpdates`; nothing is in the repo.
+- **Upload** uses the App Store Connect **team** key, role App Manager (the one
+  WorkedEnough uses): `.p8` in `~/.appstoreconnect/private_keys/AuthKey_<id>.p8`,
+  Key ID and Issuer ID in 1Password.
+  `make upload` reads them with `op`, so 1Password must be unlocked. Pass
+  `ASC_KEY_ID=… ASC_ISSUER=…` to skip `op`.
+
+### Steps
+
+1. Set `CFBundleShortVersionString` in `apps/Doot/Sources/Doot/Resources/Info.plist`
+   and `MARKETING_VERSION` in `project.yml` (keep them equal), add the version to
+   `CHANGELOG.md` and its What's New to [appstore/LISTING.md](appstore/LISTING.md).
+   **Commit first**: the build number is `git rev-list --count HEAD`, and App Store
+   Connect rejects a build number it has already seen.
+2. Optional, local: `make app APP=/tmp/doot-rc/Doot.app && make preflight APP=/tmp/doot-rc/Doot.app`.
+3. `make upload`: strips `com.apple.quarantine` from the sources (ITMS-91109
+   otherwise, by email only), archives a team-signed Release build into
+   `.build/Doot.xcarchive`, exports a signed `.pkg` to `.build/export` with
+   `ExportOptions.plist` (app-store-connect, team X39HY3TPLT), expands it and
+   runs `scripts/preflight.sh` on the app inside (stops on any ✗), then uploads.
+   Preflight looks at the exported app, not the archive's copy: the archive is
+   signed for development and carries `get-task-allow`, which export removes.
+   `make archive` alone stops before the upload.
+4. Wait for processing (~5–15 min), then smoke-test on TestFlight for macOS.
+5. In App Store Connect: the version, its text from LISTING.md (What's New on
+   every update), the build, screenshots if the UI changed (`make store-shots`).
+6. **Submit for Review**: a human click. Agents stop before it.
+
+If preflight fails on a team-signed archive because of an entitlement Xcode
+added that is not in its allow list (see DECISIONS 2026-12-11), check the key
+is expected before adding it to `scripts/preflight.sh`.
 
 ## App Store release checklist (prepared 2026-12-10)
 
@@ -340,7 +378,7 @@ The local, non-code parts of the first submission (PLAN 12, 12.1). Nothing here 
 ### Needs the user
 
 - [ ] **Name reservation and app record**: see Milestone 0 above. Put the App Apple ID here.
-- [ ] **Real signing**: see Milestone 0 above; then `make upload` once it exists, and a TestFlight smoke test.
+- [ ] **Real signing**: see Milestone 0 above; then `make upload` (Playbook) and a TestFlight smoke test.
 - [ ] **Deploy the site first**, before the recording and the submission (the notes paste https://doot.amree.dev, and Apple checks the privacy and support URLs): `npx wrangler deploy` from the repo root. The first deploy creates the doot.amree.dev DNS record, so a person runs it. Then check `/`, `/privacy` and `/support` return 200 and register the extensionless URLs with Apple. `support@amree.dev` already routes (WorkedEnough).
 - [ ] **App Store Connect**: price Free, all territories; Productivity; age rating 4+; listing text, screenshots, review contact (add a phone number) and notes from LISTING.md and REVIEW_NOTES.md; **App Privacy → Data Not Collected** (web form only).
 - [ ] **Screen recording** from REVIEW_NOTES.md, on the signed build; attach it.

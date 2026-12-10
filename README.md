@@ -111,6 +111,8 @@ make snapshots # render each screen, light and dark, to .build/snapshots/
 make drive     # run scripts/screenshots.drive inside the app; prints state, saves screenshots
 make store-shots # render docs/appstore/shots.html to the 2880x1800 App Store screenshots
 make site      # deploy web/ to doot.amree.dev (a person runs it; agents never do)
+make archive   # team-signed Release archive, preflight on it, export the .pkg to .build/export (a person runs it)
+make upload    # make archive, then send the .pkg to App Store Connect; reads the API key with op (a person runs it)
 make clean
 ```
 
