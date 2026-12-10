@@ -245,7 +245,7 @@ final class DraftFieldCell: NSTextFieldCell {
 /// sum was 4 pt off in both cards (the glyph's negative padding).
 enum DraftColumn {
     /// The coordinate space of the draft's stack.
-    static let space = "draftColumn"
+    nonisolated static let space = "draftColumn"
     /// Before the first layout pass.
     static let initial: CGFloat = 24
 }
