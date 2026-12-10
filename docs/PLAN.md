@@ -749,13 +749,14 @@ packages/DootCore/          pure logic and its tests
 Makefile
 project.yml                 XcodeGen spec, the source of truth; Doot.xcodeproj is git-ignored
 ExportOptions.plist         method app-store-connect, teamID X39HY3TPLT, uploadSymbols
-CLAUDE.md                   agent notes: read README first, working agreements, where things stand
-README.md                   what it does, repo map, commands, invariants
+CLAUDE.md                   agent notes: read docs/DEVELOPMENT.md first, agent rules, working agreements, where things stand
+README.md                   for visitors: what it does, features, build and run, links to the docs
 docs/
   PLAN.md                   this file, moved from the repo root
   RESEARCH.md               moved from the repo root
   DECISIONS.md              dated, newest first; later entries win
   RELEASE.md                status, what a person still has to check, the Playbook
+  DEVELOPMENT.md            repo map, commands, test tools, where data goes, invariants
 design/                     stays where it is
 ```
 
