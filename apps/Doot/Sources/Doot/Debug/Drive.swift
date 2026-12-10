@@ -63,6 +63,9 @@ enum Drive {
         model.calendar = SampleData.calendar
         model.now = { SampleData.today.addingTimeInterval(Date().timeIntervalSince(start)) }
         model.dayChanged()
+        // The last purge's day in memory: a pinned clock never leaves one in the defaults.
+        model.purgeDayDefaults = nil
+        model.purgeIfNewDay()
         let steps: [DriveStep]
         do {
             steps = try DriveStep.parse(String(contentsOfFile: path, encoding: .utf8))

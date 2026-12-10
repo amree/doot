@@ -117,9 +117,11 @@ struct Harness {
     }
     mutating func delete() { run { [clock] in $0.deleteSelection(now: clock, $1) } }
     mutating func recover() { run { $0.recover($1) } }
-    mutating func deleteImmediately() { run { $0.deleteImmediately($1) } }
-    mutating func emptyRecentlyDeleted() { run { $0.emptyRecentlyDeleted($1) } }
-    mutating func purge() { run { [clock] in $0.purge(now: clock, $1) } }
+    /// Asks, then confirms at once (the sheet's delete button).
+    mutating func deleteImmediately() { _ = state.askDeleteImmediately(tasks); confirm() }
+    mutating func emptyRecentlyDeleted() { _ = state.askEmpty(tasks); confirm() }
+    mutating func confirm() { run { $0.confirm($1) } }
+    mutating func purge(keeping: Set<UUID> = []) { run { [clock] in $0.purge(now: clock, keeping: keeping, $1) } }
     mutating func dueToday() { run { $0.setDue(CalendarDay($0.today, calendar: $0.calendar), nil, $1) } }
     mutating func dueTomorrow() {
         run { $0.setDue(CalendarDay(ViewRules.tomorrow(now: $0.today, calendar: $0.calendar), calendar: $0.calendar), nil, $1) }

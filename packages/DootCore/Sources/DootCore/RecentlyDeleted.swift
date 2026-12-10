@@ -13,7 +13,17 @@ public enum RecentlyDeleted {
     /// so it ticks over at midnight as the purge does.
     public static func daysLeft(deletedAt: Date, now: Date, calendar cal: Calendar) -> Int {
         let gone = cal.dateComponents([.day], from: cal.startOfDay(for: deletedAt), to: cal.startOfDay(for: now)).day ?? 0
-        return max(0, days - gone)
+        // A deletion "after" now (the clock moved back) still shows 30.
+        return min(days, max(0, days - gone))
+    }
+
+    /// At launch and on the system's day change: purge only on a calendar
+    /// day later than the last purge, so a clock or time zone change, coming
+    /// back to the app, or a clock moved back never purges twice in a day
+    /// (review trash.md should-fix 1). A clock set ahead still changes the
+    /// day and purges: the remaining risk (DECISIONS).
+    public static func purgeDue(lastPurge: CalendarDay?, today: CalendarDay) -> Bool {
+        lastPurge.map { today.rawValue > $0.rawValue } ?? true
     }
 
     /// "30 days", "1 day": the right side of a row in Recently Deleted.

@@ -15,42 +15,50 @@ public struct MenuState: Equatable, Sendable {
     public var searching: Bool
     /// Tasks in Recently Deleted.
     public var deletedCount: Int
+    /// A confirmation sheet is up (`ListState.pending`): every list, task and
+    /// view item is off until it is answered (review trash.md must-fix 1).
+    public var confirming: Bool
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
-                popover: Bool = false, hasLink: Bool = false, searching: Bool = false, deletedCount: Int = 0) {
-        (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching, self.deletedCount) =
-            (selected, editing, hasOverdue, view, popover, hasLink, searching, deletedCount)
+                popover: Bool = false, hasLink: Bool = false, searching: Bool = false, deletedCount: Int = 0,
+                confirming: Bool = false) {
+        (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching, self.deletedCount,
+         self.confirming) = (selected, editing, hasOverdue, view, popover, hasLink, searching, deletedCount, confirming)
     }
+
+    /// File > New Task, the View menu's views and Next/Previous View.
+    public var newTaskEnabled: Bool { !confirming }
+    public var viewsEnabled: Bool { !confirming }
 
     /// Recently Deleted is shown: its rows are read only.
     public var inRecentlyDeleted: Bool { view == .deleted }
 
     /// The View menu's check: the view shown, none during a search.
-    public func isChecked(_ kind: ViewKind) -> Bool { view == kind && !searching }
+    public func isChecked(_ kind: ViewKind) -> Bool { view == kind && (!searching || Search.keepsViewSelected(view)) }
     /// Edit > Find > Search (⌘F): off under the date popover, like Delete.
-    public var searchEnabled: Bool { !popover }
+    public var searchEnabled: Bool { !popover && !confirming }
 
     /// The Task menu (Mark as…, Set Date, Due Today, Due Tomorrow, Clear
     /// Date): on for a selection or an open card. Off while the date popover
     /// is open, so its field keeps its keys (review M2, should-fix 7).
     /// Off in Recently Deleted: a deleted task is read only until recovered.
-    public var taskItemsEnabled: Bool { (selected > 0 || editing) && !popover && !inRecentlyDeleted }
+    public var taskItemsEnabled: Bool { (selected > 0 || editing) && !popover && !inRecentlyDeleted && !confirming }
     /// Edit > Delete (⌘⌫), which is Recover in Recently Deleted (Finder's
     /// Put Back has ⌘⌫ in the Trash). Off under the popover: ⌘⌫ there deletes
     /// to the start of the field's line, not the task. A card's fields take
     /// ⌘⌫ before the menu (`CaptureKeys.fieldOwns`).
-    public var deleteEnabled: Bool { selected > 0 && !popover }
+    public var deleteEnabled: Bool { selected > 0 && !popover && !confirming }
     public var deleteTitle: String { inRecentlyDeleted ? "Recover" : "Delete" }
     /// Edit > Delete Immediately… (⌥⌘⌫, Finder's): Recently Deleted only.
-    public var deleteImmediatelyEnabled: Bool { inRecentlyDeleted && selected > 0 && !popover }
+    public var deleteImmediatelyEnabled: Bool { inRecentlyDeleted && selected > 0 && !popover && !confirming }
     /// Edit > Empty Recently Deleted… (⇧⌘⌫, Finder's Empty Trash): from any
     /// view, when there is something to empty.
-    public var emptyEnabled: Bool { deletedCount > 0 && !popover }
-    public var rescheduleEnabled: Bool { hasOverdue && !popover }
+    public var emptyEnabled: Bool { deletedCount > 0 && !popover && !confirming }
+    public var rescheduleEnabled: Bool { hasOverdue && !popover && !confirming }
     /// File > Open Task: one row selected and no card open.
-    public var openEnabled: Bool { selected == 1 && !editing && !inRecentlyDeleted }
+    public var openEnabled: Bool { selected == 1 && !editing && !inRecentlyDeleted && !confirming }
     /// File > Open Link (⌘O): the target has a link (PLAN 8.6).
-    public var openLinkEnabled: Bool { hasLink && !popover }
+    public var openLinkEnabled: Bool { hasLink && !popover && !confirming }
     /// File > Close Task (⌘↩).
-    public var closeEnabled: Bool { editing }
+    public var closeEnabled: Bool { editing && !confirming }
 }

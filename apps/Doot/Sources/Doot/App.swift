@@ -48,15 +48,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
-        // Purges what has been in Recently Deleted for 30 days (and on each day change).
-        ListModel.main.dayChanged()
+        // Purges what has been in Recently Deleted for 30 days (and on each new day).
+        ListModel.main.purgeIfNewDay()
     }
 
     /// A text field with the keys (a card's title or note, the search
     /// field, the date popover's field, the panel) owns ⌘⌫ and its ⇧ and ⌥
     /// forms (`CaptureKeys.fieldOwns`): handled here, before the menus can
     /// turn it into Delete Task. Delete Task by keyboard is the list's only
-    /// (user report 2026-12-10).
+    /// (user report 2026-12-10). Every editable text view, the shortcut
+    /// recorder in Settings too (there ⌘⌫ is not a shortcut anyone records
+    /// over a text edit).
     static func textFieldTookDelete(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags
         guard CaptureKeys.fieldOwns(command: flags.contains(.command), characters: event.charactersIgnoringModifiers,
@@ -152,6 +154,7 @@ struct TaskCommands: Commands {
                 model.newTask()
             }
                 .keyboardShortcut("n")
+                .disabled(!state.newTaskEnabled)
             Divider()
             // Return opens a task; the list handles it, so no key equivalent here.
             Button("Open Task") { model.openTask() }
@@ -218,12 +221,15 @@ struct TaskCommands: Commands {
             ForEach(Array(ViewKind.allCases.enumerated()), id: \.element) { i, kind in
                 Toggle(kind.title, isOn: Binding(get: { state.isChecked(kind) }, set: { _ in model.showFromMenu(kind) }))
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+                    .disabled(!state.viewsEnabled)
             }
             Divider()
             Button("Next View") { model.showFromMenu(model.view.next(by: 1)) }
                 .keyboardShortcut("}")
+                .disabled(!state.viewsEnabled)
             Button("Previous View") { model.showFromMenu(model.view.next(by: -1)) }
                 .keyboardShortcut("{")
+                .disabled(!state.viewsEnabled)
             Divider()
         }
         CommandMenu("Task") {

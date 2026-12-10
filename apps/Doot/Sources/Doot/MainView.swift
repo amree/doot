@@ -40,7 +40,7 @@ struct MainView: View {
                 .frame(minWidth: Self.minListWidth)
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
                 // While searching the results belong to no view (RESEARCH Part 4, 2).
-                .navigationTitle(model.isSearching ? "Search" : model.view.title)
+                .navigationTitle(model.isSearching ? Search.title(in: model.view) : model.view.title)
                 .navigationSubtitle(model.isSearching ? Search.countText(rows.count) : model.state.subtitle(items.map(\.record)))
                 // The count, once typing pauses (RESEARCH Part 4, 5).
                 .task(id: model.query) {
@@ -92,7 +92,7 @@ struct MainView: View {
                                        maxWidth: SearchToolbar.fieldWidth(listWidth: listWidth))
                         } else {
                             Button("Search", systemImage: "magnifyingglass") { model.beginSearch() }
-                                .help("Search all tasks (⌘F)")
+                                .help("\(Search.placeholder(in: model.view)) (⌘F)")
                         }
                     }
                 }
@@ -164,7 +164,7 @@ struct Sidebar: View {
 
     var body: some View {
         // No row is selected during a search; picking one leaves it.
-        let selection = Binding<ViewKind?>(get: { model.isSearching ? nil : model.view }, set: { if let v = $0 { model.show(v) } })
+        let selection = Binding<ViewKind?>(get: { model.isSearching && !Search.keepsViewSelected(model.view) ? nil : model.view }, set: { if let v = $0 { model.show(v) } })
         List(selection: selection) {
             Section { row(.inbox) }
             Section { row(.today); row(.upcoming) }
@@ -488,7 +488,9 @@ struct TaskRow: View {
                 .buttonStyle(.plain)
                 .font(.subheadline)
                 .foregroundStyle(grey)
-                .help("Open link (⌘O)")
+                // Read only in Recently Deleted: drawn the same, does nothing.
+                .disabled(daysLeft != nil)
+                .help(daysLeft != nil ? "Recover to open the link (⌘⌫)" : "Open link (⌘O)")
             }
             if let left = daysLeft {
                 // Recently Deleted: how long it is kept, not a button (read only).
@@ -899,17 +901,21 @@ struct SearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "Search all tasks"
         field.sendsSearchStringImmediately = true
         field.sendsWholeSearchString = false
         field.delegate = context.coordinator
-        field.setAccessibilityLabel("Search all tasks")
         context.coordinator.field = field
         return field
     }
 
     func updateNSView(_ field: NSSearchField, context: Context) {
         context.coordinator.owner = self
+        // "Search Recently Deleted" there (review trash.md should-fix 2).
+        let placeholder = Search.placeholder(in: model.view)
+        if field.placeholderString != placeholder {
+            field.placeholderString = placeholder
+            field.setAccessibilityLabel(placeholder)
+        }
         // ⌘1–⌘4, the sidebar and ⌘N clear the query in the model.
         if field.stringValue != model.query { field.stringValue = model.query }
         // ⌘F: focus the field with its text selected.

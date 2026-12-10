@@ -97,7 +97,8 @@ expect alert none
 expect deleted 0
 expect undo none
 expect counts 0 4 10
-# The purge: on the 30th day after deletion, when the day changes.
+# The purge: on the 30th day after deletion, when the day changes, but
+# never a task an undo step still names (the undo history stays).
 key cmd+3
 key cmd+a
 key cmd+delete
@@ -105,4 +106,12 @@ expect deleted 10
 now 2027-01-08
 expect deleted 10
 now 2027-01-09
+expect deleted 10
+expect undo "Undo Delete 10 Tasks"
+# A permanent delete clears the undo history; the next day's purge takes the rest.
+key cmd+5
+key delete
+key return
+expect deleted 9
+now 2027-01-10
 expect deleted 0

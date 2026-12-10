@@ -47,6 +47,10 @@ public struct ListState: Equatable, Sendable {
     /// A row kept where it is though its home is elsewhere: drawn grey.
     public func isKeptInPlace(_ id: UUID) -> Bool { keptInPlace.contains(id) || keptNew[id] != nil }
 
+    /// The tasks a confirmation sheet names while it is up (Delete
+    /// Immediately, Empty). Every command waits until it is answered.
+    public private(set) var pending: Set<UUID>?
+
     /// Settings > Fetch Link Titles, handed to the new task's draft.
     public var fetchLinkTitles = false
 
@@ -168,7 +172,7 @@ public struct ListState: Equatable, Sendable {
     public func menuState(_ tasks: [TaskRecord]) -> MenuState {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
                   popover: datePopoverID != nil, hasLink: !links(tasks).isEmpty, searching: isSearching,
-                  deletedCount: tasks.count(where: \.isDeleted))
+                  deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil)
     }
 
     // MARK: Navigation and clock
@@ -488,31 +492,55 @@ public struct ListState: Equatable, Sendable {
         view == .deleted ? recover(tasks) : deleteSelection(now: now, tasks)
     }
 
-    /// Delete Immediately, after its confirmation: gone for good, no undo.
-    public mutating func deleteImmediately(_ tasks: [TaskRecord]) -> ListEffect {
-        erase(Set(selectedDeleted(tasks).map(\.id)), tasks)
+    /// Delete Immediately… (⌫, ⌥⌘⌫): asks about the selected deleted rows
+    /// and holds exactly those until `confirm` or `cancelConfirmation`
+    /// (review trash.md must-fix 1). nil: nothing to ask about.
+    public mutating func askDeleteImmediately(_ tasks: [TaskRecord]) -> RecentlyDeleted.Confirmation? {
+        guard pending == nil else { return nil }
+        let items = selectedDeleted(tasks)
+        guard !items.isEmpty else { return nil }
+        pending = Set(items.map(\.id))
+        return RecentlyDeleted.deleteImmediately(count: items.count, title: items.first?.title)
     }
 
-    /// Empty Recently Deleted, after its confirmation: every deleted task,
-    /// gone for good, no undo.
-    public mutating func emptyRecentlyDeleted(_ tasks: [TaskRecord]) -> ListEffect {
-        erase(Set(tasks.filter(\.isDeleted).map(\.id)), tasks)
+    /// Empty Recently Deleted… (⇧⌘⌫): asks about every deleted task there is now.
+    public mutating func askEmpty(_ tasks: [TaskRecord]) -> RecentlyDeleted.Confirmation? {
+        guard pending == nil else { return nil }
+        let ids = Set(tasks.filter(\.isDeleted).map(\.id))
+        guard !ids.isEmpty else { return nil }
+        pending = ids
+        return RecentlyDeleted.empty(count: ids.count)
     }
 
-    /// On launch and when the day changes: the tasks whose 30 days are up
-    /// (`RecentlyDeleted.expired`), gone for good.
-    public mutating func purge(now: Date, _ tasks: [TaskRecord]) -> ListEffect {
-        erase(RecentlyDeleted.expired(tasks, now: now, calendar: calendar), tasks)
+    /// The sheet's delete button: exactly the tasks it named, if they are
+    /// still in Recently Deleted, gone for good, no undo. Never re-reads the
+    /// selection.
+    public mutating func confirm(_ tasks: [TaskRecord]) -> ListEffect {
+        guard let ids = pending else { return ListEffect() }
+        pending = nil
+        let still = Set(tasks.filter { ids.contains($0.id) && $0.isDeleted }.map(\.id))
+        return erase(still, tasks, clearsUndo: true)
     }
 
-    private mutating func erase(_ ids: Set<UUID>, _ tasks: [TaskRecord]) -> ListEffect {
+    /// The sheet's Cancel (or Esc).
+    public mutating func cancelConfirmation() { pending = nil }
+
+    /// On launch and on a new calendar day (`RecentlyDeleted.purgeDue`): the
+    /// tasks whose 30 days are up, gone for good, except those an undo or
+    /// redo step still names (`keeping`), which wait for a later purge. The
+    /// undo history is left alone (review trash.md should-fix 4).
+    public mutating func purge(now: Date, keeping: Set<UUID> = [], _ tasks: [TaskRecord]) -> ListEffect {
+        erase(RecentlyDeleted.expired(tasks, now: now, calendar: calendar).subtracting(keeping), tasks, clearsUndo: false)
+    }
+
+    private mutating func erase(_ ids: Set<UUID>, _ tasks: [TaskRecord], clearsUndo: Bool) -> ListEffect {
         guard !ids.isEmpty else { return ListEffect() }
         let order = rows(tasks)
         if !selection.isDisjoint(with: ids) {
             let left = selection.subtracting(ids)
             selection = left.isEmpty ? ListRules.selection(afterRemoving: ids, from: order).map { [$0] } ?? [] : left
         }
-        return ListEffect(changes: ids.sorted { $0.uuidString < $1.uuidString }.map { .delete($0) }, clearsUndo: true)
+        return ListEffect(changes: ids.sorted { $0.uuidString < $1.uuidString }.map { .delete($0) }, clearsUndo: clearsUndo)
     }
 
     // MARK: Status and dates (ids nil = the open card, else the selected rows in this view)
@@ -622,6 +650,8 @@ public struct ListState: Equatable, Sendable {
     }
 
     private mutating func run(_ tasks: [TaskRecord], _ body: (inout ListState, inout Work) -> Void) -> ListEffect {
+        // Under a confirmation sheet nothing else may change (review trash.md must-fix 1).
+        guard pending == nil else { return ListEffect() }
         var w = Work(tasks: tasks)
         body(&self, &w)
         return ListEffect(changes: w.changes, undo: w.parts.isEmpty ? nil : UndoStep(name: w.name, parts: w.parts),

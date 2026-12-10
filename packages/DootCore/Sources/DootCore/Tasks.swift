@@ -67,6 +67,18 @@ public struct UndoStep: Equatable, Sendable {
     public init(name: String, parts: [Part]) {
         (self.name, self.parts) = (name, parts)
     }
+
+    /// Every task this step names: the purge leaves these alone, so no undo
+    /// step ever points at a task that is gone for good.
+    public var ids: Set<UUID> {
+        parts.reduce(into: []) { all, part in
+            switch part {
+            case .restore(let records, _, _), .reinsert(let records): all.formUnion(records.map(\.id))
+            case .remove(let ids): all.formUnion(ids)
+            case .reopenNew(let r, _), .discardNew(let r, _): all.insert(r.id)
+            }
+        }
+    }
 }
 
 /// What an action asks of the app: the store writes, at most one undo step

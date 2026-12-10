@@ -44,6 +44,21 @@ public enum Search {
 
     /// The toolbar subtitle and the VoiceOver announcement: "4 results",
     /// "1 result", "No results".
+    /// The field's placeholder and the title over the results. In Recently
+    /// Deleted search finds only deleted tasks, and says so (review trash.md
+    /// should-fix 2).
+    public static func placeholder(in view: ViewKind) -> String {
+        view == .deleted ? "Search Recently Deleted" : "Search all tasks"
+    }
+
+    public static func title(in view: ViewKind) -> String {
+        view == .deleted ? "Search Recently Deleted" : "Search"
+    }
+
+    /// A search in Recently Deleted keeps its sidebar row selected; any other
+    /// search belongs to no view (Part 4, 2).
+    public static func keepsViewSelected(_ view: ViewKind) -> Bool { view == .deleted }
+
     public static func countText(_ n: Int) -> String {
         n == 0 ? "No results" : n == 1 ? "1 result" : "\(n) results"
     }

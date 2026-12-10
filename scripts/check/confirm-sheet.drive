@@ -1,0 +1,35 @@
+# Review trash.md must-fix 1: a confirmation sheet acts only on what it
+# named, and nothing else runs while it is up. The two sequences of the
+# review. The rule is ListState.pending (RecentlyDeletedListTests).
+seed
+key cmd+1
+key cmd+delete
+key cmd+delete
+expect deleted 2
+key cmd+5
+expect selected "Slack message (acme)"
+key delete
+expect alert "Delete “Slack message (acme)” immediately?"
+# ⌘⌫ (Recover) and ⌘1 under the sheet do nothing.
+key cmd+delete
+key cmd+1
+expect view "Recently Deleted"
+expect deleted 2
+key return
+expect alert none
+expect deleted 1
+expect todo "acme/api#42 Crash on launch"
+expect missing "Slack message (acme)"
+# Empty from the Inbox: ⌘⌫ under the sheet moves nothing into it.
+key cmd+1
+expect selected "Call the bank"
+key cmd+shift+delete
+expect alert "Permanently delete 1 task in Recently Deleted?"
+key cmd+delete
+key cmd+n
+expect deleted 1
+key return
+expect alert none
+expect deleted 0
+expect todo "Call the bank"
+expect count 1

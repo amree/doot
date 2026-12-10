@@ -102,18 +102,46 @@ final class ListModel {
         for name in [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange,
                      NSApplication.didBecomeActiveNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.dayChanged() }
+                MainActor.assumeIsolated {
+                    self?.dayChanged()
+                    if name == .NSCalendarDayChanged { self?.purgeIfNewDay() }
+                }
             })
         }
     }
 
     /// Re-reads the clock. Also called after `now` is replaced (snapshots, drive).
-    /// Then purges what has been in Recently Deleted for 30 days; called at
-    /// launch too.
     func dayChanged() {
         state.dayChanged(now: now(), records())
-        apply(state.purge(now: now(), records()))
     }
+
+    /// At launch and on the system's day change only (never a clock or time
+    /// zone change or coming back to the app): purges what has been in
+    /// Recently Deleted for 30 days, once per calendar day later than the
+    /// last purge (`RecentlyDeleted.purgeDue`), skipping tasks an undo step
+    /// still names, so the undo history is never cleared by it.
+    func purgeIfNewDay() {
+        let today = CalendarDay(now(), calendar: calendar)
+        guard RecentlyDeleted.purgeDue(lastPurge: lastPurgeDay, today: today) else { return }
+        lastPurgeDay = today
+        apply(state.purge(now: now(), keeping: undoIDs, records()))
+    }
+
+    /// Where the last purge's day is kept: the app's defaults; nil keeps it
+    /// in memory (drive, so a pinned clock never leaves a day behind).
+    @ObservationIgnored var purgeDayDefaults: UserDefaults? = .standard
+    @ObservationIgnored private var memoryPurgeDay: CalendarDay?
+    private static let purgeDayKey = "lastPurgeDay"
+    private var lastPurgeDay: CalendarDay? {
+        get { purgeDayDefaults.map { CalendarDay(rawValue: $0.integer(forKey: Self.purgeDayKey)) } ?? memoryPurgeDay }
+        set {
+            if let d = purgeDayDefaults { d.set(newValue?.rawValue, forKey: Self.purgeDayKey) } else { memoryPurgeDay = newValue }
+        }
+    }
+
+    /// Every task a registered undo or redo step names (since launch or the
+    /// last clear): the purge leaves them for a later day.
+    @ObservationIgnored private var undoIDs: Set<UUID> = []
 
     // MARK: Reading
 
@@ -236,19 +264,18 @@ final class ListModel {
     func recover() { apply(state.recover(records())) }
 
     /// Delete Immediately… (⌥⌘⌫, ⌫ and the context menu in Recently Deleted).
-    func confirmDeleteImmediately() {
-        let items = state.selectedDeleted(records())
-        guard !items.isEmpty else { return }
-        Confirm.ask(RecentlyDeleted.deleteImmediately(count: items.count, title: items.first?.title)) { [self] in
-            apply(state.deleteImmediately(records()))
-        }
-    }
+    func confirmDeleteImmediately() { ask(state.askDeleteImmediately(records())) }
 
     /// Empty Recently Deleted… (⇧⌘⌫, the view's toolbar button).
-    func confirmEmpty() {
-        let count = state.count(.deleted, records()) ?? 0
-        guard count > 0 else { return }
-        Confirm.ask(RecentlyDeleted.empty(count: count)) { [self] in apply(state.emptyRecentlyDeleted(records())) }
+    func confirmEmpty() { ask(state.askEmpty(records())) }
+
+    /// The sheet for what `ListState` now holds; its answer deletes exactly
+    /// those tasks or lets them go (review trash.md must-fix 1).
+    private func ask(_ confirmation: RecentlyDeleted.Confirmation?) {
+        guard let confirmation else { return }
+        Confirm.ask(confirmation) { [self] ok in
+            if ok { apply(state.confirm(records())) } else { state.cancelConfirmation() }
+        }
     }
     func moveSelection(by delta: Int) { state.moveSelection(by: delta, records()) }
     func ensureSelection(in order: [UUID]) { state.ensureSelection(in: order) }
@@ -278,7 +305,10 @@ final class ListModel {
             save()
         }
         // Gone for good: no step may still name these tasks.
-        if effect.clearsUndo { undoManager?.removeAllActions() }
+        if effect.clearsUndo {
+            undoManager?.removeAllActions()
+            undoIDs = []
+        }
         if let step = effect.undo { register(step) }
         if let editor = effect.reopen {
             DispatchQueue.main.async { self.state.reopen(editor) }
@@ -289,6 +319,7 @@ final class ListModel {
     /// Undoing it performs the step, which registers the inverse (redo).
     private func register(_ step: UndoStep) {
         guard let undoManager else { return }
+        undoIDs.formUnion(step.ids)
         undoManager.registerUndo(withTarget: self) { model in
             MainActor.assumeIsolated { model.apply(model.state.perform(step, model.records())) }
         }
@@ -307,8 +338,8 @@ enum Confirm {
     /// The alert on screen, if any (drive's `alert` steps read it).
     private(set) static var current: NSAlert?
 
-    static func ask(_ c: RecentlyDeleted.Confirmation, then action: @escaping () -> Void) {
-        guard current == nil else { return }
+    /// `answer(true)`: the delete button; `answer(false)`: Cancel or Esc.
+    static func ask(_ c: RecentlyDeleted.Confirmation, answer: @escaping (Bool) -> Void) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = c.message
@@ -320,7 +351,7 @@ enum Confirm {
         current = alert
         let done = { (response: NSApplication.ModalResponse) in
             current = nil
-            if response == .alertFirstButtonReturn { action() }
+            answer(response == .alertFirstButtonReturn)
         }
         if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible })
             ?? NSApp.mainWindow {

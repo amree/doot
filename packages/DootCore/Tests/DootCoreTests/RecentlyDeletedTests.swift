@@ -19,6 +19,33 @@ import Testing
         #expect(left(2027, 1, 8, 9) == 1)
         #expect(left(2027, 1, 9, 0) == 0)
         #expect(left(2027, 3, 1, 9) == 0)
+        // The clock moved back past the deletion: still 30, never more.
+        #expect(left(2026, 11, 1, 9) == 30)
+    }
+
+    @Test func purgeOnlyOnALaterCalendarDay() {
+        let day = { (d: Int) in CalendarDay(year: 2026, month: 12, day: d) }
+        #expect(RecentlyDeleted.purgeDue(lastPurge: nil, today: day(10)))
+        #expect(!RecentlyDeleted.purgeDue(lastPurge: day(10), today: day(10)))
+        #expect(RecentlyDeleted.purgeDue(lastPurge: day(10), today: day(11)))
+        // The clock moved back a day: no purge.
+        #expect(!RecentlyDeleted.purgeDue(lastPurge: day(10), today: day(9)))
+        #expect(RecentlyDeleted.purgeDue(lastPurge: day(31), today: CalendarDay(year: 2027, month: 1, day: 1)))
+    }
+
+    @Test func anUndoStepNamesItsTasks() {
+        let a = TaskRecord(title: "a", createdAt: .now), b = TaskRecord(title: "b", createdAt: .now), c = UUID()
+        let step = UndoStep(name: "x", parts: [.restore([a]), .reinsert([b]), .remove([c])])
+        #expect(step.ids == [a.id, b.id, c])
+    }
+
+    @Test func searchSaysRecentlyDeletedThere() {
+        #expect(Search.placeholder(in: .deleted) == "Search Recently Deleted")
+        #expect(Search.title(in: .deleted) == "Search Recently Deleted")
+        #expect(Search.placeholder(in: .inbox) == "Search all tasks")
+        #expect(Search.title(in: .today) == "Search")
+        #expect(MenuState(view: .deleted, searching: true).isChecked(.deleted))
+        #expect(!MenuState(view: .inbox, searching: true).isChecked(.inbox))
     }
 
     @Test func daysLeftText() {
@@ -226,7 +253,75 @@ import Testing
         h.dayChanged(2027, 1, 9)
         h.purge()
         #expect(h.record("Call the bank") == nil)
-        #expect(h.last.clearsUndo)
+        // The undo history stays (review trash.md should-fix 4).
+        #expect(!h.last.clearsUndo)
+    }
+
+    @Test func purgeSkipsWhatAnUndoStepStillNames() {
+        var h = Harness()
+        h.show(.inbox)
+        h.select("Call the bank")
+        h.delete()
+        let named = h.undos.last!.ids
+        h.dayChanged(2027, 1, 9)
+        h.purge(keeping: named)
+        #expect(h.isDeleted("Call the bank"))
+        #expect(h.last == ListEffect())
+        h.purge()
+        #expect(h.record("Call the bank") == nil)
+    }
+
+    // Review trash.md must-fix 1: the sheet acts only on what it named.
+    @Test func deleteImmediatelyConfirmsOnlyWhatItAskedAbout() {
+        var h = Harness()
+        h.show(.inbox)
+        h.select("Slack message (acme)", "acme/api#42 Crash on launch")
+        h.delete()
+        h.show(.deleted)
+        h.select("Slack message (acme)")
+        let ask = h.state.askDeleteImmediately(h.tasks)
+        #expect(ask?.message == "Delete “Slack message (acme)” immediately?")
+        #expect(h.state.menuState(h.tasks).confirming)
+        // ⌘⌫ (Recover) and ⌘1 under the sheet do nothing.
+        h.recover()
+        h.show(.inbox)
+        #expect(h.isDeleted("Slack message (acme)"))
+        #expect(h.state.view == .deleted)
+        // Even if the selection moves, the confirm erases only what it named.
+        h.select("acme/api#42 Crash on launch")
+        h.confirm()
+        #expect(h.record("Slack message (acme)") == nil)
+        #expect(h.isDeleted("acme/api#42 Crash on launch"))
+        #expect(!h.state.menuState(h.tasks).confirming)
+    }
+
+    @Test func emptyConfirmsOnlyWhatWasThereWhenAsked() {
+        var h = Harness()
+        h.show(.inbox)
+        h.select("Call the bank")
+        h.delete()
+        #expect(h.state.askEmpty(h.tasks)?.message == "Permanently delete 1 task in Recently Deleted?")
+        // ⌘⌫ under the sheet: Delete is off, and the command does nothing.
+        #expect(!h.state.menuState(h.tasks).deleteEnabled)
+        h.select("Slack message (acme)")
+        h.delete()
+        #expect(!h.isDeleted("Slack message (acme)"))
+        h.confirm()
+        #expect(h.record("Call the bank") == nil)
+        #expect(h.record("Slack message (acme)") != nil)
+    }
+
+    @Test func cancelLetsCommandsRunAgain() {
+        var h = Harness()
+        h.show(.inbox)
+        h.delete()
+        _ = h.state.askEmpty(h.tasks)
+        #expect(h.state.askEmpty(h.tasks) == nil)
+        h.state.cancelConfirmation()
+        h.confirm()
+        #expect(h.state.count(.deleted, h.tasks) == 1)
+        h.delete()
+        #expect(h.state.count(.deleted, h.tasks) == 2)
     }
 
     @Test func deletedTasksAreReadOnly() {
@@ -306,6 +401,15 @@ import Testing
 }
 
 @Suite struct RecentlyDeletedMenuTests {
+    @Test func everythingIsOffUnderASheet() {
+        let m = MenuState(selected: 1, editing: true, hasOverdue: true, view: .deleted, hasLink: true, deletedCount: 2,
+                          confirming: true)
+        #expect(!m.taskItemsEnabled && !m.deleteEnabled && !m.deleteImmediatelyEnabled && !m.emptyEnabled)
+        #expect(!m.rescheduleEnabled && !m.openLinkEnabled && !m.closeEnabled && !m.searchEnabled)
+        #expect(!m.newTaskEnabled && !m.viewsEnabled)
+        #expect(MenuState().newTaskEnabled && MenuState().viewsEnabled)
+    }
+
     @Test func emptyNeedsSomethingToEmpty() {
         #expect(!MenuState().emptyEnabled)
         #expect(MenuState(view: .inbox, deletedCount: 2).emptyEnabled)
