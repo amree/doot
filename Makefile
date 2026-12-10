@@ -5,7 +5,7 @@ APP      := $(APP_DIR)/.build/Doot.app
 # Debug runs never touch the real store: DOOT_STORE is honoured in debug builds only.
 DEV_STORE ?= $(CURDIR)/.build/dev/Doot.store
 
-.PHONY: build test run app open install xcodeproj xcbuild snapshots drive check store-shots site clean
+.PHONY: build test run app preflight open install xcodeproj xcbuild archive upload snapshots drive check store-shots site clean
 
 build: ## debug build of the app
 	cd $(APP_DIR) && swift build
@@ -70,6 +70,9 @@ app: ## assemble sandboxed, ad-hoc signed Doot.app
 	codesign --force --sign - --options runtime --entitlements $(RES)/Doot.entitlements $(APP)
 	codesign --verify --deep --strict $(APP)
 	@echo "Built $(APP)"
+
+preflight: ## release checks on a built .app (APP=..., default make app's output); run make app first
+	scripts/preflight.sh $(APP)
 
 open: app ## build the .app, quit a running copy, and launch the new build
 	# `open` only brings an already-running Doot to the front, so the new build

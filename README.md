@@ -102,6 +102,7 @@ make test      # core tests, then the app's mapping tests
 make build     # debug build of the app
 make run       # debug build, unbundled and unsandboxed, on a throwaway store; Ctrl-C quits
 make app       # sandboxed, ad-hoc signed apps/Doot/.build/Doot.app
+make preflight # release checks on a built .app (APP=path, default make app's output)
 make open      # make app, then launch it
 make install   # make app, copy to /Applications, relaunch
 make xcbuild   # regenerate Doot.xcodeproj and build it unsigned: checks project.yml

@@ -4,6 +4,11 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-11 (release prep: preflight)
+
+**Decided by Claude, user may revisit:**
+- **`make preflight` (`scripts/preflight.sh`) checks a built .app before upload**: entitlements, hardened runtime, the privacy manifest, the Info.plist keys App Store Connect reads, the icon in `Assets.car`, no debug switches (`--drive`, `--snapshots`, `DOOT_STORE`) anywhere in `Contents/MacOS`, no quarantine, and the bundle ID against `project.yml`. Entitlements must be exactly app-sandbox and network.client, both true, except that `com.apple.application-identifier` and `com.apple.developer.team-identifier` are tolerated: Xcode adds them to a team-signed archive, which could not be tried here. Anything else (`get-task-allow` included) fails. Checked against `make app` (passes) and the unsigned Xcode Debug build (fails on entitlements, runtime and the three debug strings, as it should).
+
 ## 2026-12-10 (user feedback: the shortcuts window's headers)
 
 **Decided by Claude, user may revisit:**
