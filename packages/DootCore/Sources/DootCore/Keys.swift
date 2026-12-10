@@ -83,8 +83,8 @@ public enum CaptureKeys {
     /// ⌫ by name: the key binding is for U+007F, and some events carry U+0008.
     static func isDelete(_ key: String) -> Bool { key == "\u{7f}" || key == "\u{8}" }
 
-    /// A draft's text field (a card's title or note) that has the keys owns
-    /// ⌘⌫ and its ⇧ and ⌥ forms, as the panel's field does (`action`): the
+    /// A text field that has the keys (a card's title or note, the search
+    /// field) owns ⌘⌫ and its ⇧ and ⌥ forms, as the panel's field does (`action`): the
     /// text system's line delete, never the menu's Delete Task (user report
     /// 2026-12-10: ⌘⌫ in a card deleted the task). Delete Task by keyboard
     /// is for the list only.

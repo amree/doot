@@ -239,6 +239,15 @@ enum Drive {
             window.setContentSize(NSSize(width: w, height: h))
             window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
             try? await Task.sleep(for: .seconds(0.4))
+        case .alert(let confirm):
+            // A click on the button, as a person would; `key return` and
+            // `key esc` reach the sheet as keys (it is the key window).
+            guard let alert = Confirm.current else {
+                print("  EXPECT FAILED: alert \(confirm ? "confirm" : "cancel") with no alert on screen")
+                finish(1)
+            }
+            alert.buttons[confirm ? 0 : 1].performClick(nil)
+            try? await Task.sleep(for: .seconds(0.4))
         case .menu:
             // What a person sees on opening each menu.
             MenuState.refreshMainMenu()
@@ -380,6 +389,7 @@ enum Drive {
             print("  hints=\(hintsText)\(chip)\(link)\(d.added.map { " added=\"\($0)\"" } ?? "") fetches=\(Links.fetches) requests=\(DriveStub.count)")
         }
         print("  panel=\(capture.isOpen ? "open \"\(capture.text)\"" : "closed") keyWindow=\(NSApp.keyWindow.map { "\"\($0.title)\" \(type(of: $0))" } ?? "none") shortcut=\(shortcut) fetch=\(fetchLinkTitles) login=\(LoginItem.shared.isOn)")
+        if let alert = Confirm.current { print("  alert=\"\(alert.messageText)\" buttons=\(alert.buttons.map(\.title).joined(separator: " | "))") }
         print("  view=\(model.isSearching ? "Search \"\(model.query)\"" : model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
         let sections = model.sections(from: all)
         if sections.isEmpty { print("  (empty)") }
@@ -389,7 +399,8 @@ enum Drive {
                 let mark = model.selection.contains(item.id) ? ">" : " "
                 let box = item.status == .done ? "[x]" : item.status == .inProgress ? "[~]" : "[ ]"
                 let title = model.editingID == item.id ? "\(item.title.isEmpty ? "" : item.title) ✎ \"\(model.draft)\"" : item.title
-                print("  \(mark) \(box) \(title)\(item.due.map { "  (due \($0))" } ?? "")")
+                let left = item.deletedAt.map { "  (\(RecentlyDeleted.daysLeftText(RecentlyDeleted.daysLeft(deletedAt: $0, now: model.today, calendar: model.calendar))) left)" } ?? ""
+                print("  \(mark) \(box) \(title)\(item.due.map { "  (due \($0))" } ?? "")\(left)")
             }
         }
     }
@@ -469,7 +480,7 @@ enum Drive {
             let actual = model.sections(from: all).map { header($0.section.kind, model) }.joined(separator: " | ")
             return actual == text ? nil : "sections \"\(text)\", " + found(actual)
         case .counts(let n):
-            let actual = ViewKind.allCases.compactMap { model.count($0, from: all) }
+            let actual = [ViewKind.inbox, .today, .upcoming].compactMap { model.count($0, from: all) }
             return actual == n ? nil : "counts \(n), found \(actual)"
         case .popover(let open):
             return (model.datePopoverID != nil) == open && (popoverWindow() != nil) == open
@@ -537,6 +548,12 @@ enum Drive {
         case .width(let w):
             let actual = Int(window.contentLayoutRect.width.rounded())
             return actual == w ? nil : "width \(w), found \(actual)"
+        case .alert(let message):
+            let actual = Confirm.current?.messageText
+            return actual == message ? nil : "alert \(message ?? "none"), " + found(actual)
+        case .deleted(let n):
+            let actual = model.count(.deleted, from: model.allItems()) ?? 0
+            return actual == n ? nil : "deleted \(n), found \(actual)"
         case .opened(let url):
             let actual = Links.opened?.absoluteString
             return actual == url ? nil : "opened \(url ?? "none"), " + found(actual)
@@ -585,6 +602,7 @@ enum Drive {
         case .paste(let t, let title): "paste \"\(t)\"" + (title.map { " title \"\($0)\"" } ?? "")
         case .clipboard(let link): "clipboard \(link ? "link" : "none")"
         case .size(let w, let h): "size \(w) \(h)"
+        case .alert(let confirm): "alert \(confirm ? "confirm" : "cancel")"
         }
     }
 }

@@ -141,14 +141,15 @@ public extension DateRules {
 /// has link"; "2d late" is said as "2 days late".
 public enum RowLabel {
     /// `completed`: `due` is the completion day (a Done search result).
+    /// `daysLeft`: a row in Recently Deleted, which says that instead of a date.
     public static func text(title: String, status: Status, due: String?, hasLink: Bool, hasNote: Bool = false,
-                            completed: Bool = false) -> String {
+                            completed: Bool = false, daysLeft: Int? = nil) -> String {
         let word = switch status {
         case .done: "done"
         case .inProgress: "in progress"
         case .todo: "to do"
         }
-        let dueLabel = due.map { d in
+        let dueLabel = daysLeft.map { ", deleted, \(RecentlyDeleted.daysLeftText($0)) left" } ?? due.map { d in
             completed ? ", completed \(d)" : d == "Inbox" ? ", in Inbox" : d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
                 : d == "No date" ? ", no date" : ", due \(d.lowercased())"
         } ?? ""

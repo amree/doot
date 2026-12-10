@@ -124,15 +124,22 @@ public struct ListState: Equatable, Sendable {
 
     func info(_ t: TaskRecord) -> TaskInfo {
         TaskInfo(id: t.id, status: t.status, due: t.due?.start(in: calendar), createdAt: t.createdAt,
-                 completedAt: t.completedAt, keptIn: keptNew[t.id])
+                 completedAt: t.completedAt, keptIn: keptNew[t.id], deletedAt: t.deletedAt)
     }
 
     /// The sections of a view (this one by default, or the search results
-    /// while searching), top to bottom.
+    /// while searching), top to bottom. Search leaves deleted tasks out,
+    /// except in Recently Deleted, where it finds only them (DECISIONS,
+    /// Recently Deleted).
     public func sections(_ tasks: [TaskRecord], view kind: ViewKind? = nil) -> [ListSection] {
         if kind == nil, isSearching {
             let words = Search.words(query)
-            let found = tasks.filter { Search.matches(words, title: $0.title, link: $0.url, note: $0.note) }
+            let found = tasks.filter {
+                $0.isDeleted == (view == .deleted) && Search.matches(words, title: $0.title, link: $0.url, note: $0.note)
+            }
+            if view == .deleted {
+                return ViewRules.sections(.deleted, tasks: found.map(info), now: today, calendar: calendar)
+            }
             return ViewRules.searchSections(tasks: found.map(info), now: today, calendar: calendar)
         }
         return ViewRules.sections(kind ?? view, tasks: tasks.map(info), markedDoneFromInProgress: keptInProgress,
@@ -148,13 +155,20 @@ public struct ListState: Equatable, Sendable {
         ViewRules.count(kind, tasks: tasks.map(info), keptInPlace: keptInPlace, now: today, calendar: calendar)
     }
 
+    /// The toolbar subtitle of this view ("3 completed" counts the Done
+    /// view's rows, so never a deleted task).
+    public func subtitle(_ tasks: [TaskRecord]) -> String {
+        ViewRules.subtitle(view, doneCount: sections(tasks, view: .done).flatMap(\.ids).count, now: today, calendar: calendar)
+    }
+
     public func hasOverdue(_ tasks: [TaskRecord]) -> Bool {
         tasks.contains { ViewRules.isOverdue(info($0), now: today, calendar: calendar) }
     }
 
     public func menuState(_ tasks: [TaskRecord]) -> MenuState {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
-                  popover: datePopoverID != nil, hasLink: !links(tasks).isEmpty, searching: isSearching)
+                  popover: datePopoverID != nil, hasLink: !links(tasks).isEmpty, searching: isSearching,
+                  deletedCount: tasks.count(where: \.isDeleted))
     }
 
     // MARK: Navigation and clock
@@ -283,7 +297,7 @@ public struct ListState: Equatable, Sendable {
     private mutating func openNew(id: UUID, now: Date, draft: CaptureDraft, _ w: inout Work) {
         datePopoverID = nil
         leaveSearch(&w)
-        if view == .done { show(.inbox, &w) }
+        if view == .done || view == .deleted { show(.inbox, &w) }
         let due = ViewRules.newTaskDue(view, now: today, calendar: calendar).map { CalendarDay($0, calendar: calendar) }
         w.write(.insert(TaskRecord(id: id, title: "", due: due, createdAt: now)))
         selection = [id]
@@ -296,7 +310,9 @@ public struct ListState: Equatable, Sendable {
     /// when `id` is nil).
     public mutating func openTask(_ id: UUID? = nil, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { s, w in
-            guard let id = id ?? s.rows(w.tasks).first(where: s.selection.contains), w.record(id) != nil else { return }
+            // A deleted task is read only until it is recovered, as in Notes.
+            guard let id = id ?? s.rows(w.tasks).first(where: s.selection.contains), w.record(id)?.isDeleted == false
+            else { return }
             s.closeEditor(&w)
             guard let record = w.record(id) else { return }
             s.selection = [id]
@@ -418,10 +434,12 @@ public struct ListState: Equatable, Sendable {
         }
     }
 
-    /// ⌫ on the list, ⌘⌫, Edit > Delete, the context menu. No confirmation;
-    /// undo instead. The new task being written is discarded with no undo
-    /// step, but only when it is what is selected (review M1, should-fix 7).
-    public mutating func deleteSelection(_ tasks: [TaskRecord]) -> ListEffect {
+    /// ⌫ on the list, ⌘⌫, Edit > Delete, the context menu: to Recently
+    /// Deleted, every field kept. No confirmation; undo instead. The new task
+    /// being written is discarded with no undo step, but only when it is what
+    /// is selected (review M1, should-fix 7). Tasks already deleted are left
+    /// alone (in Recently Deleted ⌫ asks to Delete Immediately: `deleteKeyConfirms`).
+    public mutating func deleteSelection(now: Date, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { s, w in
             if case .newTask(let id, _) = s.editor, s.selection == [id] {
                 s.emptyNewDraft()
@@ -430,10 +448,65 @@ public struct ListState: Equatable, Sendable {
             let requested = s.selection
             s.closeEditor(&w)
             s.selection = requested
-            let ids = s.selection.intersection(s.rows(w.tasks))
-            guard !ids.isEmpty else { return }
-            s.delete(ids, name: ids.count == 1 ? "Delete Task" : "Delete \(ids.count) Tasks", &w)
+            var items = s.targets(nil, w.tasks)
+            guard !items.isEmpty else { return }
+            for i in items.indices { items[i].deletedAt = now }
+            s.change(items, name: items.count == 1 ? "Delete Task" : "Delete \(items.count) Tasks", &w)
         }
+    }
+
+    // MARK: Recently Deleted
+
+    /// The selected rows that are in Recently Deleted: what Recover and
+    /// Delete Immediately act on.
+    public func selectedDeleted(_ tasks: [TaskRecord]) -> [TaskRecord] {
+        let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return rows(tasks).filter(selection.contains).compactMap { byID[$0] }.filter(\.isDeleted)
+    }
+
+    /// ⌫ on the list in Recently Deleted asks to Delete Immediately, as Notes
+    /// does; elsewhere it moves the selection to Recently Deleted.
+    public func deleteKeyConfirms(_ tasks: [TaskRecord]) -> Bool {
+        view == .deleted && !selectedDeleted(tasks).isEmpty
+    }
+
+    /// Recover (⌘⌫ in Recently Deleted, as Finder's Put Back; the menus):
+    /// back to its home view with every field (`ViewRules.home`); the window
+    /// stays in Recently Deleted. Undoable.
+    public mutating func recover(_ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            var items = s.selectedDeleted(w.tasks)
+            guard !items.isEmpty else { return }
+            for i in items.indices { items[i].deletedAt = nil }
+            s.change(items, name: items.count == 1 ? "Recover Task" : "Recover \(items.count) Tasks", &w)
+        }
+    }
+
+    /// Delete Immediately, after its confirmation: gone for good, no undo.
+    public mutating func deleteImmediately(_ tasks: [TaskRecord]) -> ListEffect {
+        erase(Set(selectedDeleted(tasks).map(\.id)), tasks)
+    }
+
+    /// Empty Recently Deleted, after its confirmation: every deleted task,
+    /// gone for good, no undo.
+    public mutating func emptyRecentlyDeleted(_ tasks: [TaskRecord]) -> ListEffect {
+        erase(Set(tasks.filter(\.isDeleted).map(\.id)), tasks)
+    }
+
+    /// On launch and when the day changes: the tasks whose 30 days are up
+    /// (`RecentlyDeleted.expired`), gone for good.
+    public mutating func purge(now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        erase(RecentlyDeleted.expired(tasks, now: now, calendar: calendar), tasks)
+    }
+
+    private mutating func erase(_ ids: Set<UUID>, _ tasks: [TaskRecord]) -> ListEffect {
+        guard !ids.isEmpty else { return ListEffect() }
+        let order = rows(tasks)
+        if !selection.isDisjoint(with: ids) {
+            let left = selection.subtracting(ids)
+            selection = left.isEmpty ? ListRules.selection(afterRemoving: ids, from: order).map { [$0] } ?? [] : left
+        }
+        return ListEffect(changes: ids.sorted { $0.uuidString < $1.uuidString }.map { .delete($0) }, clearsUndo: true)
     }
 
     // MARK: Status and dates (ids nil = the open card, else the selected rows in this view)
@@ -478,7 +551,8 @@ public struct ListState: Equatable, Sendable {
     /// else the open card, else the first selected row.
     public mutating func openDatePopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) {
         if let id, editingID != id { selection = [id] }
-        datePopoverID = id ?? editingID ?? rows(tasks).first { selection.contains($0) }
+        let target = id ?? editingID ?? rows(tasks).first { selection.contains($0) }
+        datePopoverID = tasks.first { $0.id == target }?.isDeleted == false ? target : nil
     }
 
     /// A preset, a picked day or Return in the popover: set the date of the
@@ -604,13 +678,14 @@ public struct ListState: Equatable, Sendable {
     }
 
     /// The tasks a command acts on: `ids`, else the open card, else the
-    /// selected rows that are in this view (never a task off screen).
+    /// selected rows that are in this view (never a task off screen). Never
+    /// a deleted task: it is read only until recovered.
     private func targets(_ ids: Set<UUID>?, _ tasks: [TaskRecord]) -> [TaskRecord] {
         if let wanted = ids ?? editingID.map({ [$0] }) {
-            return tasks.filter { wanted.contains($0.id) }
+            return tasks.filter { wanted.contains($0.id) && !$0.isDeleted }
         }
         let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return rows(tasks).filter(selection.contains).compactMap { byID[$0] }
+        return rows(tasks).filter(selection.contains).compactMap { byID[$0] }.filter { !$0.isDeleted }
     }
 
     private mutating func setStatus(_ new: Status, _ ids: Set<UUID>?, now: Date, restoreInProgress: Bool = false,

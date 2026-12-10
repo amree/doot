@@ -148,6 +148,15 @@ enum Snapshots {
             ("14-inbox-empty", false, { m, _ in m.show(.inbox) }),
             ("15-upcoming-empty", false, { m, _ in m.show(.upcoming) }),
             ("16-done-empty", false, { m, _ in m.show(.done) }),
+            // Recently Deleted: days left from 30 down, last deleted first.
+            ("17-recently-deleted", true, { m, items in
+                for (title, daysAgo) in [("Call the bank", 0), ("Order new keyboard", 1), ("Renew passport", 12),
+                                         ("Slack message (acme)", 28)] {
+                    find(items, title).deletedAt = SampleData.calendar.date(byAdding: .day, value: -daysAgo, to: SampleData.today)
+                }
+                m.show(.deleted)
+            }),
+            ("18-recently-deleted-empty", false, { m, _ in m.show(.deleted) }),
         ]
         for (appearance, name) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             for (shot, seed, configure) in shots {

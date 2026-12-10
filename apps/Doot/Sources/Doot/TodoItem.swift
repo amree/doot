@@ -20,9 +20,12 @@ final class TodoItem {
     /// Plain text under the title (M6); "" = none. The default makes it a
     /// lightweight migration for stores from before M6.
     var note: String = ""
+    /// When it went to Recently Deleted; nil = not deleted. Optional, so a
+    /// lightweight migration for stores from before Recently Deleted.
+    var deletedAt: Date?
 
     init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
-         createdAt: Date = .now, completedAt: Date? = nil, note: String = "") {
+         createdAt: Date = .now, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil) {
         self.id = id
         self.title = title
         self.statusRaw = status.rawValue
@@ -31,6 +34,7 @@ final class TodoItem {
         self.createdAt = createdAt
         self.completedAt = completedAt
         self.note = note
+        self.deletedAt = deletedAt
     }
 
     var status: Status {
@@ -46,17 +50,17 @@ final class TodoItem {
 extension TodoItem {
     convenience init(_ r: TaskRecord) {
         self.init(id: r.id, title: r.title, status: r.status, due: r.due, url: r.url, createdAt: r.createdAt,
-                  completedAt: r.completedAt, note: r.note)
+                  completedAt: r.completedAt, note: r.note, deletedAt: r.deletedAt)
     }
 
     /// Every field, as `ListState` reads it and undo puts it back.
     var record: TaskRecord {
         TaskRecord(id: id, title: title, status: status, due: due, url: url, createdAt: createdAt, completedAt: completedAt,
-                   note: note)
+                   note: note, deletedAt: deletedAt)
     }
 
     func apply(_ r: TaskRecord) {
-        (title, statusRaw, due, url, createdAt, completedAt, note) =
-            (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt, r.note)
+        (title, statusRaw, due, url, createdAt, completedAt, note, deletedAt) =
+            (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt, r.note, r.deletedAt)
     }
 }

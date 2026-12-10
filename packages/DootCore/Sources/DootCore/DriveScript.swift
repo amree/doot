@@ -51,6 +51,9 @@ public enum DriveStep: Equatable, Sendable {
     case paste(String, title: String?)
     case clipboard(Bool)
     case size(width: Int, height: Int)
+    /// `alert confirm` / `alert cancel`: press the confirmation's destructive
+    /// button or Cancel (`expect alert` reads it first).
+    case alert(confirm: Bool)
 
     /// `expect` lines. Titles may be quoted; `none` means nothing.
     public enum Expectation: Equatable, Sendable {
@@ -120,6 +123,10 @@ public enum DriveStep: Equatable, Sendable {
         case searchField(Bool)
         /// `expect width 660`: the main window's content width, in points.
         case width(Int)
+        /// The confirmation alert on screen, by its message (nil: none).
+        case alert(String?)
+        /// Tasks in Recently Deleted.
+        case deleted(Int)
     }
 
     public struct KeyPress: Equatable, Sendable {
@@ -190,6 +197,9 @@ public enum DriveStep: Equatable, Sendable {
                 let n = rest.split(separator: " ").compactMap { Int($0) }
                 guard n.count == 2, rest.split(separator: " ").count == 2 else { throw fail }
                 steps.append(.size(width: n[0], height: n[1]))
+            case ("alert", false):
+                guard ["confirm", "cancel"].contains(rest) else { throw fail }
+                steps.append(.alert(confirm: rest == "confirm"))
             case ("wait", false):
                 guard let s = Double(rest), s >= 0 else { throw fail }
                 steps.append(.wait(s))
@@ -248,6 +258,8 @@ public enum DriveStep: Equatable, Sendable {
         case "opened": return .opened(optional)
         case "searchfield": return ["shown", "button"].contains(arg) ? .searchField(arg == "shown") : nil
         case "width": return Int(arg).map(Expectation.width)
+        case "alert": return .alert(optional)
+        case "deleted": return Int(arg).map(Expectation.deleted)
         case "note": return .note(optional)
         case "appearance": return ["system", "light", "dark"].contains(arg) ? .appearance(arg) : nil
         case "setting":

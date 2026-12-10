@@ -115,7 +115,11 @@ struct Harness {
         let ids = titles.map { Set($0.map(id)) }
         run { [clock] in $0.setStatus(s, ids, now: clock, $1) }
     }
-    mutating func delete() { run { $0.deleteSelection($1) } }
+    mutating func delete() { run { [clock] in $0.deleteSelection(now: clock, $1) } }
+    mutating func recover() { run { $0.recover($1) } }
+    mutating func deleteImmediately() { run { $0.deleteImmediately($1) } }
+    mutating func emptyRecentlyDeleted() { run { $0.emptyRecentlyDeleted($1) } }
+    mutating func purge() { run { [clock] in $0.purge(now: clock, $1) } }
     mutating func dueToday() { run { $0.setDue(CalendarDay($0.today, calendar: $0.calendar), nil, $1) } }
     mutating func dueTomorrow() {
         run { $0.setDue(CalendarDay(ViewRules.tomorrow(now: $0.today, calendar: $0.calendar), calendar: $0.calendar), nil, $1) }
@@ -137,6 +141,8 @@ struct Harness {
 
     func id(_ title: String) -> UUID { tasks.first { $0.title == title }!.id }
     func record(_ title: String) -> TaskRecord? { tasks.first { $0.title == title } }
+    /// In Recently Deleted.
+    func isDeleted(_ title: String) -> Bool { record(title)?.isDeleted == true }
     func title(_ id: UUID) -> String { tasks.first { $0.id == id }!.title }
     /// The current view's rows, top to bottom.
     var rows: [String] { state.rows(tasks).map(title) }

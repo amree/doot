@@ -45,3 +45,14 @@ expect undo none
 key cmd+delete
 expect missing "Call the bank"
 expect undo "Undo Delete Task"
+# The search field too: ⌘⌫ clears the query, no result is deleted.
+key cmd+z
+key cmd+f
+type renew
+expect focus search
+expect count 4
+key cmd+delete
+expect focus search
+expect view "Inbox"
+expect counts 3 4 10
+expect deleted 0

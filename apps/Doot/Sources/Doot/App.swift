@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // no Dock icon or menu bar. A no-op inside the real .app.
         NSApp.setActivationPolicy(.regular)
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if Self.textFieldTookDelete(event) { return nil }
             if event.modifierFlags.contains(.command) { MenuState.refreshMainMenu() }
             return event
         }
@@ -42,9 +43,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(0)
         }
         if let i = args.firstIndex(of: "--drive"), i + 1 < args.count {
+            // Drive pins the clock first, then re-reads it (and purges) itself.
             Drive.start(script: args[i + 1], model: .main, capture: capture)
+            return
         }
         #endif
+        // Purges what has been in Recently Deleted for 30 days (and on each day change).
+        ListModel.main.dayChanged()
+    }
+
+    /// A text field with the keys (a card's title or note, the search
+    /// field, the date popover's field, the panel) owns ⌘⌫ and its ⇧ and ⌥
+    /// forms (`CaptureKeys.fieldOwns`): handled here, before the menus can
+    /// turn it into Delete Task. Delete Task by keyboard is the list's only
+    /// (user report 2026-12-10).
+    static func textFieldTookDelete(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags
+        guard CaptureKeys.fieldOwns(command: flags.contains(.command), characters: event.charactersIgnoringModifiers,
+                                    keyCode: event.keyCode),
+              let text = NSApp.keyWindow?.firstResponder as? NSTextView, text.isEditable
+        else { return false }
+        // Plain ⌘⌫ by name, as the panel sends it (some events carry U+0008,
+        // which no key binding has); the ⇧ and ⌥ forms through the bindings.
+        if case .send(let name) = CaptureKeys.action(command: true, shift: flags.contains(.shift), option: flags.contains(.option),
+                                                     control: flags.contains(.control),
+                                                     characters: event.charactersIgnoringModifiers, keyCode: event.keyCode) {
+            text.doCommand(by: NSSelectorFromString(name))
+        } else {
+            text.keyDown(with: event)
+        }
+        return true
     }
 
     // Quitting with a title open keeps what was typed and drops a blank new task.
@@ -145,9 +173,20 @@ struct TaskCommands: Commands {
             Button("Paste") { send(#selector(NSText.paste(_:))) }.keyboardShortcut("v")
             // Off while the date popover is open: ⌘⌫ there belongs to its
             // field (delete to the start of the line), not to the task.
-            Button("Delete") { model.deleteSelection() }
+            // Recover in Recently Deleted, as Finder's Put Back has ⌘⌫ in the Trash.
+            Button(state.deleteTitle) { model.deleteOrRecover() }
                 .keyboardShortcut(.delete)
                 .disabled(!state.deleteEnabled)
+            // Finder's keys for Delete Immediately and Empty Trash; both ask first.
+            Button("Delete Immediately…") { model.confirmDeleteImmediately() }
+                .keyboardShortcut(.delete, modifiers: [.command, .option])
+                .disabled(!state.deleteImmediatelyEnabled)
+            Button("Empty Recently Deleted…") {
+                openWindow(id: "main")
+                model.confirmEmpty()
+            }
+                .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                .disabled(!state.emptyEnabled)
             Button("Select All") { send(#selector(NSResponder.selectAll(_:))) }.keyboardShortcut("a")
             Divider()
             // Edit > Find > Search (RESEARCH Part 4): one global search.
@@ -174,7 +213,7 @@ struct TaskCommands: Commands {
             Button("Keyboard Shortcuts") { openWindow(id: "shortcuts") }
                 .keyboardShortcut("/")
         }
-        // The four views in sidebar order, then next and previous (PLAN 8.6).
+        // The five views in sidebar order, then next and previous (PLAN 8.6).
         CommandGroup(before: .sidebar) {
             ForEach(Array(ViewKind.allCases.enumerated()), id: \.element) { i, kind in
                 Toggle(kind.title, isOn: Binding(get: { state.isChecked(kind) }, set: { _ in model.showFromMenu(kind) }))

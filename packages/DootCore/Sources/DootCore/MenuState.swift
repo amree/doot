@@ -13,12 +13,17 @@ public struct MenuState: Equatable, Sendable {
     public var hasLink: Bool
     /// Search results are showing: no view is checked in the View menu.
     public var searching: Bool
+    /// Tasks in Recently Deleted.
+    public var deletedCount: Int
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
-                popover: Bool = false, hasLink: Bool = false, searching: Bool = false) {
-        (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching) =
-            (selected, editing, hasOverdue, view, popover, hasLink, searching)
+                popover: Bool = false, hasLink: Bool = false, searching: Bool = false, deletedCount: Int = 0) {
+        (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching, self.deletedCount) =
+            (selected, editing, hasOverdue, view, popover, hasLink, searching, deletedCount)
     }
+
+    /// Recently Deleted is shown: its rows are read only.
+    public var inRecentlyDeleted: Bool { view == .deleted }
 
     /// The View menu's check: the view shown, none during a search.
     public func isChecked(_ kind: ViewKind) -> Bool { view == kind && !searching }
@@ -28,13 +33,22 @@ public struct MenuState: Equatable, Sendable {
     /// The Task menu (Mark as…, Set Date, Due Today, Due Tomorrow, Clear
     /// Date): on for a selection or an open card. Off while the date popover
     /// is open, so its field keeps its keys (review M2, should-fix 7).
-    public var taskItemsEnabled: Bool { (selected > 0 || editing) && !popover }
-    /// Edit > Delete (⌘⌫). Off under the popover: ⌘⌫ there deletes to the
-    /// start of the field's line, not the task.
+    /// Off in Recently Deleted: a deleted task is read only until recovered.
+    public var taskItemsEnabled: Bool { (selected > 0 || editing) && !popover && !inRecentlyDeleted }
+    /// Edit > Delete (⌘⌫), which is Recover in Recently Deleted (Finder's
+    /// Put Back has ⌘⌫ in the Trash). Off under the popover: ⌘⌫ there deletes
+    /// to the start of the field's line, not the task. A card's fields take
+    /// ⌘⌫ before the menu (`CaptureKeys.fieldOwns`).
     public var deleteEnabled: Bool { selected > 0 && !popover }
+    public var deleteTitle: String { inRecentlyDeleted ? "Recover" : "Delete" }
+    /// Edit > Delete Immediately… (⌥⌘⌫, Finder's): Recently Deleted only.
+    public var deleteImmediatelyEnabled: Bool { inRecentlyDeleted && selected > 0 && !popover }
+    /// Edit > Empty Recently Deleted… (⇧⌘⌫, Finder's Empty Trash): from any
+    /// view, when there is something to empty.
+    public var emptyEnabled: Bool { deletedCount > 0 && !popover }
     public var rescheduleEnabled: Bool { hasOverdue && !popover }
     /// File > Open Task: one row selected and no card open.
-    public var openEnabled: Bool { selected == 1 && !editing }
+    public var openEnabled: Bool { selected == 1 && !editing && !inRecentlyDeleted }
     /// File > Open Link (⌘O): the target has a link (PLAN 8.6).
     public var openLinkEnabled: Bool { hasLink && !popover }
     /// File > Close Task (⌘↩).

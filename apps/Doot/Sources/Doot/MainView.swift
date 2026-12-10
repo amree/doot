@@ -41,9 +41,7 @@ struct MainView: View {
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
                 // While searching the results belong to no view (RESEARCH Part 4, 2).
                 .navigationTitle(model.isSearching ? "Search" : model.view.title)
-                .navigationSubtitle(model.isSearching ? Search.countText(rows.count) : ViewRules.subtitle(
-                    model.view, doneCount: items.filter { $0.status == .done }.count,
-                    now: model.today, calendar: model.calendar))
+                .navigationSubtitle(model.isSearching ? Search.countText(rows.count) : model.state.subtitle(items.map(\.record)))
                 // The count, once typing pauses (RESEARCH Part 4, 5).
                 .task(id: model.query) {
                     guard model.isSearching else { return }
@@ -51,6 +49,16 @@ struct MainView: View {
                     if !Task.isCancelled { ListModel.announce(Search.countText(rows.count)) }
                 }
                 .toolbar {
+                    // Recently Deleted's own action, as Notes and Photos put it in the view.
+                    if model.view == .deleted, !model.isSearching {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Empty") { model.confirmEmpty() }
+                                .disabled(model.count(.deleted, from: items) == 0)
+                                .help("Empty Recently Deleted (⇧⌘⌫)")
+                                .accessibilityLabel("Empty Recently Deleted")
+                        }
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
+                    }
                     // Both trailing at every width: the field never goes to
                     // an overflow menu, which left + alone mid-toolbar.
                     ToolbarItem(placement: .primaryAction) {
@@ -146,8 +154,9 @@ enum Layout {
     static let listTop: CGFloat = 6
 }
 
-/// Inbox | Today, Upcoming | Done: three groups separated by space, with
-/// counts (canvas, "Proposal (Q19)" frames). Done has no count.
+/// Inbox | Today, Upcoming | Done, Recently Deleted: three groups separated by space, with
+/// counts (canvas, "Proposal (Q19)" frames). Done has no count; Recently
+/// Deleted counts everything in it (none shown at 0).
 struct Sidebar: View {
     let model: ListModel
     let items: [TodoItem]
@@ -159,7 +168,7 @@ struct Sidebar: View {
         List(selection: selection) {
             Section { row(.inbox) }
             Section { row(.today); row(.upcoming) }
-            Section { row(.done) }
+            Section { row(.done); row(.deleted) }
         }
         .focused(focus, equals: .sidebar)
         .onKeyPress(keys: [.rightArrow, .return]) { _ in
@@ -184,6 +193,7 @@ extension ViewKind {
         case .today: "sun.max"
         case .upcoming: "calendar"
         case .done: "checkmark.circle"
+        case .deleted: "trash"
         }
     }
 }
@@ -220,7 +230,7 @@ struct TaskList: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(rowInsets)
                 }
-                if !rows.isEmpty, model.view != .done, !model.isSearching {
+                if !rows.isEmpty, model.view != .done, model.view != .deleted, !model.isSearching {
                     Button { model.newTask() } label: {
                         // Not tertiary: tertiary is under 4.5:1 (review M1).
                         Label("New task", systemImage: "plus").foregroundStyle(Color.metadata)
@@ -240,6 +250,17 @@ struct TaskList: View {
             .contentMargins(.top, Layout.listTop, for: .scrollContent)
             .focused(focus, equals: .list)
             .contextMenu(forSelectionType: UUID.self) { ids in
+                if model.view == .deleted {
+                    // A deleted task is read only: Recover or delete it for good.
+                    Button("Recover") {
+                        model.selection = ids
+                        model.recover()
+                    }
+                    Button("Delete Immediately…") {
+                        model.selection = ids
+                        model.confirmDeleteImmediately()
+                    }
+                } else {
                 let statuses = Set(model.allItems().filter { ids.contains($0.id) }.map(\.status))
                 // Todo, In progress, Done with a check on the current one (PLAN 8.2).
                 ForEach(Status.allCases, id: \.self) { status in
@@ -258,6 +279,7 @@ struct TaskList: View {
                 Button("Delete") {
                     model.selection = ids
                     model.deleteSelection()
+                }
                 }
             } primaryAction: { ids in
                 // Return and double-click open the row as a card.
@@ -288,7 +310,8 @@ struct TaskList: View {
                 return .handled
             }
             // ⌫ reaches the list as deleteBackward, not as a key press.
-            .onDeleteCommand { model.deleteSelection() }
+            // In Recently Deleted it asks to Delete Immediately (`deleteKey`).
+            .onDeleteCommand { model.deleteKey() }
             // Esc in the results: back to the view and its row (a card's
             // fields take Esc themselves while one is open).
             .onExitCommand { if model.isSearching, model.editingID == nil { model.endSearch() } }
@@ -378,18 +401,25 @@ struct TaskRow: View {
                 NewTaskCard(item: item, draft: draft, model: model, glyph: glyph, popoverAnchor: popoverAnchor)
             } else if isOpen { card } else { row }
         }
-        .modifier(RowAccessibility(item: item, model: model, isOpen: isOpen, due: dueText?.text, completed: section == .done))
+        .modifier(RowAccessibility(item: item, model: model, isOpen: isOpen, due: dueText?.text, completed: section == .done,
+                                   daysLeft: daysLeft))
     }
 
     /// Search results say where each task lives; a view's rows say less
     /// where the header says it (RESEARCH Part 4, 2).
     private var dueText: (text: String, overdue: Bool)? {
+        // Recently Deleted (and a search in it) says how long the task is kept.
+        if let left = daysLeft { return (RecentlyDeleted.daysLeftText(left), false) }
         if model.isSearching {
             return DateRules.searchRowText(model.due(item), status: item.status, completedAt: item.completedAt, section: section,
                                            now: model.today, calendar: model.calendar)
         }
         return DateRules.rowDueText(model.due(item), status: item.status, section: section, view: model.view, now: model.today,
                                     calendar: model.calendar, kept: model.state.isKeptInPlace(item.id))
+    }
+
+    private var daysLeft: Int? {
+        item.deletedAt.map { RecentlyDeleted.daysLeft(deletedAt: $0, now: model.today, calendar: model.calendar) }
     }
 
     /// Completing: the check draws in, the title fades to grey and is struck
@@ -406,7 +436,9 @@ struct TaskRow: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, -2)
-        .help(item.status == .done ? "Mark as todo (Space)" : "Mark as done (Space)")
+        // A deleted task is read only until recovered.
+        .disabled(item.deletedAt != nil)
+        .help(item.deletedAt != nil ? "Recover to change (⌘⌫)" : item.status == .done ? "Mark as todo (Space)" : "Mark as done (Space)")
         .accessibilityHidden(true)
     }
 
@@ -458,7 +490,13 @@ struct TaskRow: View {
                 .foregroundStyle(grey)
                 .help("Open link (⌘O)")
             }
-            if let due = dueText {
+            if let left = daysLeft {
+                // Recently Deleted: how long it is kept, not a button (read only).
+                Text(RecentlyDeleted.daysLeftText(left)).monospacedDigit()
+                    .font(.subheadline)
+                    .foregroundStyle(grey)
+                    .help("Deleted for good in \(RecentlyDeleted.daysLeftText(left))")
+            } else if let due = dueText {
                 // Only overdue has a glyph, the flag (canvas, "Proposal (Q19)").
                 Button { model.openDatePopover(item.id) } label: {
                     if due.overdue {
@@ -718,13 +756,15 @@ struct EmptyState: View {
         case .today: ("Nothing due today", "sun.max", add)
         case .done: ("Nothing done yet", "checkmark.circle", "Completed tasks are listed here until you delete them.")
         case .upcoming: ("Nothing upcoming", "calendar", "Tasks due from tomorrow on show here. Press ⌘N to add one for tomorrow.")
+        case .deleted: ("No recently deleted tasks", "trash",
+                        "Deleted tasks wait here for \(RecentlyDeleted.days) days before they are deleted for good.")
         }
         ContentUnavailableView {
             Label(title, systemImage: symbol)
         } description: {
             Text(line)
         } actions: {
-            if model.view != .done {
+            if model.view != .done, model.view != .deleted {
                 Button("New Task") { model.newTask() }
                     .buttonStyle(.borderedProminent)
             }
@@ -742,6 +782,8 @@ private struct RowAccessibility: ViewModifier {
     let due: String?
     /// `due` is the completion day (a Done search result).
     var completed = false
+    /// In Recently Deleted.
+    var daysLeft: Int?
 
     func body(content: Content) -> some View {
         if isOpen {
@@ -751,13 +793,26 @@ private struct RowAccessibility: ViewModifier {
             content
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(RowLabel.text(title: item.title, status: item.status, due: due, hasLink: item.url != nil,
-                                                  hasNote: !item.note.isEmpty, completed: completed))
-                .accessibilityAction(named: done ? "Mark as todo" : "Mark as done") { model.toggleDone([item.id]) }
-                .accessibilityAction(named: "Mark in progress") { model.toggleInProgress([item.id]) }
-                .accessibilityAction(named: "Set date") { model.openDatePopover(item.id) }
-                .accessibilityAction(named: "Delete") {
-                    model.selection = [item.id]
-                    model.deleteSelection()
+                                                  hasNote: !item.note.isEmpty, completed: completed, daysLeft: daysLeft))
+                .accessibilityActions {
+                    if daysLeft != nil {
+                        Button("Recover") {
+                            model.selection = [item.id]
+                            model.recover()
+                        }
+                        Button("Delete immediately") {
+                            model.selection = [item.id]
+                            model.confirmDeleteImmediately()
+                        }
+                    } else {
+                        Button(done ? "Mark as todo" : "Mark as done") { model.toggleDone([item.id]) }
+                        Button("Mark in progress") { model.toggleInProgress([item.id]) }
+                        Button("Set date") { model.openDatePopover(item.id) }
+                        Button("Delete") {
+                            model.selection = [item.id]
+                            model.deleteSelection()
+                        }
+                    }
                 }
         }
     }

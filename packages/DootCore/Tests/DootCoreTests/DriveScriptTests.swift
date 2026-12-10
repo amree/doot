@@ -166,4 +166,12 @@ import Testing
                 == [.expect(.searchField(true)), .expect(.searchField(false)), .expect(.width(660))])
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect searchfield maybe") }
     }
+
+    @Test func parsesAlerts() throws {
+        #expect(try DriveStep.parse("alert confirm\nalert cancel") == [.alert(confirm: true), .alert(confirm: false)])
+        #expect(try DriveStep.parse("expect alert \"Delete “X” immediately?\"\nexpect alert none\nexpect deleted 3")
+                == [.expect(.alert("Delete “X” immediately?")), .expect(.alert(nil)), .expect(.deleted(3))])
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("alert maybe") }
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect deleted x") }
+    }
 }

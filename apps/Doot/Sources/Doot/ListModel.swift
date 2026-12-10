@@ -108,8 +108,11 @@ final class ListModel {
     }
 
     /// Re-reads the clock. Also called after `now` is replaced (snapshots, drive).
+    /// Then purges what has been in Recently Deleted for 30 days; called at
+    /// launch too.
     func dayChanged() {
         state.dayChanged(now: now(), records())
+        apply(state.purge(now: now(), records()))
     }
 
     // MARK: Reading
@@ -216,7 +219,38 @@ final class ListModel {
     func rescheduleOverdue() { apply(state.rescheduleOverdue(records())) }
     func openDatePopover(_ id: UUID? = nil) { state.openDatePopover(id, records()) }
     func pickDate(_ date: Date?) { apply(state.pickDate(day(date), records())) }
-    func deleteSelection() { apply(state.deleteSelection(records())) }
+    func deleteSelection() { apply(state.deleteSelection(now: now(), records())) }
+
+    // MARK: Recently Deleted
+
+    /// ⌫ on the list, a row's VoiceOver Delete: to Recently Deleted; in it,
+    /// Delete Immediately after asking (`ListState.deleteKeyConfirms`).
+    func deleteKey() {
+        if state.deleteKeyConfirms(records()) { confirmDeleteImmediately() } else { deleteSelection() }
+    }
+
+    /// Edit's ⌘⌫ item: Delete, which is Recover in Recently Deleted (`MenuState.deleteTitle`).
+    func deleteOrRecover() {
+        if view == .deleted { recover() } else { deleteSelection() }
+    }
+
+    func recover() { apply(state.recover(records())) }
+
+    /// Delete Immediately… (⌥⌘⌫, ⌫ and the context menu in Recently Deleted).
+    func confirmDeleteImmediately() {
+        let items = state.selectedDeleted(records())
+        guard !items.isEmpty else { return }
+        Confirm.ask(RecentlyDeleted.deleteImmediately(count: items.count, title: items.first?.title)) { [self] in
+            apply(state.deleteImmediately(records()))
+        }
+    }
+
+    /// Empty Recently Deleted… (⇧⌘⌫, the view's toolbar button).
+    func confirmEmpty() {
+        let count = state.count(.deleted, records()) ?? 0
+        guard count > 0 else { return }
+        Confirm.ask(RecentlyDeleted.empty(count: count)) { [self] in apply(state.emptyRecentlyDeleted(records())) }
+    }
     func moveSelection(by delta: Int) { state.moveSelection(by: delta, records()) }
     func ensureSelection(in order: [UUID]) { state.ensureSelection(in: order) }
 
@@ -244,6 +278,8 @@ final class ListModel {
             }
             save()
         }
+        // Gone for good: no step may still name these tasks.
+        if effect.clearsUndo { undoManager?.removeAllActions() }
         if let step = effect.undo { register(step) }
         if let editor = effect.reopen {
             DispatchQueue.main.async { self.state.reopen(editor) }
@@ -262,5 +298,36 @@ final class ListModel {
 
     private func save() {
         do { try context.save() } catch { print("Doot: save failed: \(error)") }
+    }
+}
+
+/// The confirmation before a permanent delete (HIG: confirm what cannot be
+/// undone): a sheet on the main window. The delete button is the default
+/// (Return), as in Finder's Delete Immediately and Empty Trash; Cancel takes Esc.
+enum Confirm {
+    /// The alert on screen, if any (drive's `alert` steps read it).
+    private(set) static var current: NSAlert?
+
+    static func ask(_ c: RecentlyDeleted.Confirmation, then action: @escaping () -> Void) {
+        guard current == nil else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = c.message
+        alert.informativeText = c.info
+        // Not `hasDestructiveAction`: AppKit then takes Return off the button,
+        // and Finder's Delete Immediately and Empty Trash keep it.
+        alert.addButton(withTitle: c.button)
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+        current = alert
+        let done = { (response: NSApplication.ModalResponse) in
+            current = nil
+            if response == .alertFirstButtonReturn { action() }
+        }
+        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible })
+            ?? NSApp.mainWindow {
+            alert.beginSheetModal(for: window) { response in MainActor.assumeIsolated { done(response) } }
+        } else {
+            done(alert.runModal())
+        }
     }
 }

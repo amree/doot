@@ -1,0 +1,108 @@
+# Recently Deleted (user request 2026-12-10): key routing, the menus, and
+# confirming or cancelling the two alerts. The rules (purge, days left,
+# Recover's target, what is left out) are RecentlyDeletedTests.
+seed
+key cmd+1
+expect selected "acme/api#42 Crash on launch"
+expect deleted 0
+# Empty is off with nothing to empty.
+key cmd+shift+delete
+expect alert none
+# ⌫ moves a task to Recently Deleted; ⌘Z puts it back.
+key delete
+expect missing "acme/api#42 Crash on launch"
+expect deleted 1
+expect undo "Undo Delete Task"
+key cmd+z
+expect selected "acme/api#42 Crash on launch"
+expect deleted 0
+key cmd+delete
+expect selected "Slack message (acme)"
+key cmd+delete
+expect deleted 2
+expect counts 1 4 10
+# The sidebar reaches it by arrows, below Done.
+key shift+tab
+expect focus sidebar
+key down
+key down
+key down
+expect view "Done"
+key down
+expect view "Recently Deleted"
+key right
+expect focus list
+expect count 2
+expect selected "Slack message (acme)"
+# Read only: the bare keys and the Task menu do nothing, Return opens nothing.
+key space
+key p
+key t
+key cmd+k
+key return
+expect todo "Slack message (acme)"
+expect editing none
+expect undo "Undo Delete Task"
+# ⌘⌫ is Recover (Finder's Put Back); the window stays here; ⌘Z undoes it.
+key cmd+delete
+expect missing "Slack message (acme)"
+expect view "Recently Deleted"
+expect deleted 1
+expect undo "Undo Recover Task"
+expect selected "acme/api#42 Crash on launch"
+key cmd+z
+expect deleted 2
+key cmd+delete
+expect deleted 1
+expect counts 2 4 10
+# ⌫ asks to Delete Immediately: Esc cancels, the button by name cancels.
+key delete
+expect alert "Delete “acme/api#42 Crash on launch” immediately?"
+key esc
+expect alert none
+expect deleted 1
+key cmd+opt+delete
+expect alert "Delete “acme/api#42 Crash on launch” immediately?"
+alert cancel
+expect alert none
+expect deleted 1
+# Return confirms: gone for good, nothing to undo.
+key delete
+key return
+expect alert none
+expect deleted 0
+expect count 0
+expect undo none
+# A card's fields keep ⇧⌘⌫ and ⌥⌘⌫ (a text key), even with tasks to empty.
+key cmd+1
+key cmd+a
+key cmd+delete
+expect deleted 2
+expect undo "Undo Delete 2 Tasks"
+key cmd+n
+type x
+key cmd+shift+delete
+key cmd+opt+delete
+expect alert none
+expect focus text
+key esc
+# Empty from another view, naming the count: cancel, then confirm.
+key cmd+shift+delete
+expect alert "Permanently delete all 2 tasks in Recently Deleted?"
+alert cancel
+expect deleted 2
+key cmd+shift+delete
+alert confirm
+expect alert none
+expect deleted 0
+expect undo none
+expect counts 0 4 10
+# The purge: on the 30th day after deletion, when the day changes.
+key cmd+3
+key cmd+a
+key cmd+delete
+expect deleted 10
+now 2027-01-08
+expect deleted 10
+now 2027-01-09
+expect deleted 0

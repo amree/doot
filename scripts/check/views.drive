@@ -25,12 +25,20 @@ expect view "Done"
 expect sections "10 Today · Thursday | 9 Wednesday | 7 Monday"
 expect selected "Book dentist"
 expect focus list
-# ⌘5–⌘7 are gone.
+# ⌘5 is Recently Deleted (empty); ⌘6 and ⌘7 are gone.
 key cmd+5
-expect view "Done"
-# Next and previous view wrap around.
+expect view "Recently Deleted"
+expect count 0
+key cmd+6
+expect view "Recently Deleted"
+key cmd+4
+# Next and previous view wrap around, through Recently Deleted.
+key cmd+shift+}
+expect view "Recently Deleted"
 key cmd+shift+}
 expect view "Inbox"
+key cmd+shift+{
+expect view "Recently Deleted"
 key cmd+shift+{
 expect view "Done"
 key cmd+shift+{

@@ -174,27 +174,6 @@ class OwnUndoTextView: NSTextView {
         if selector == #selector(redo(_:)) { return MainActor.assumeIsolated { typingUndo.canRedo } }
         return super.responds(to: selector)
     }
-
-    /// ⌘⌫ (and ⇧⌘⌫, ⌥⌘⌫) while this field has the keys is the field's
-    /// (`CaptureKeys.fieldOwns`): it reaches the text system before the
-    /// menus can turn it into Delete Task.
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard window?.firstResponder === self,
-              CaptureKeys.fieldOwns(command: event.modifierFlags.contains(.command), characters: event.charactersIgnoringModifiers,
-                                    keyCode: event.keyCode)
-        else { return super.performKeyEquivalent(with: event) }
-        // Plain ⌘⌫ by name, as the panel sends it (some events carry U+0008,
-        // which no key binding has); its ⇧ and ⌥ forms through the bindings.
-        let flags = event.modifierFlags
-        if case .send(let name) = CaptureKeys.action(command: true, shift: flags.contains(.shift), option: flags.contains(.option),
-                                                     control: flags.contains(.control),
-                                                     characters: event.charactersIgnoringModifiers, keyCode: event.keyCode) {
-            doCommand(by: NSSelectorFromString(name))
-        } else {
-            keyDown(with: event)
-        }
-        return true
-    }
 }
 
 final class DraftFieldEditor: OwnUndoTextView {

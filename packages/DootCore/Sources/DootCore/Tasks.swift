@@ -14,12 +14,17 @@ public struct TaskRecord: Identifiable, Equatable, Sendable {
     public var completedAt: Date?
     /// Plain text under the title (RESEARCH Part 5, option B); "" = none.
     public var note: String
+    /// Set when the task is moved to Recently Deleted, nil otherwise
+    /// (`RecentlyDeleted`). Every other field is kept, so Recover puts it back.
+    public var deletedAt: Date?
 
     public init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
-                createdAt: Date, completedAt: Date? = nil, note: String = "") {
-        (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt, self.note) =
-            (id, title, status, due, url, createdAt, completedAt, note)
+                createdAt: Date, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil) {
+        (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt, self.note, self.deletedAt) =
+            (id, title, status, due, url, createdAt, completedAt, note, deletedAt)
     }
+
+    public var isDeleted: Bool { deletedAt != nil }
 
     public mutating func setStatus(_ new: Status, now: Date) {
         guard new != status else { return }
@@ -71,9 +76,13 @@ public struct ListEffect: Equatable, Sendable {
     public var changes: [StoreChange] = []
     public var undo: UndoStep?
     public var reopen: ListState.Editor?
+    /// A permanent delete (Delete Immediately, Empty, the 30-day purge):
+    /// the app clears the window's undo stack, whose steps may name tasks
+    /// that are gone for good.
+    public var clearsUndo = false
 
-    public init(changes: [StoreChange] = [], undo: UndoStep? = nil, reopen: ListState.Editor? = nil) {
-        (self.changes, self.undo, self.reopen) = (changes, undo, reopen)
+    public init(changes: [StoreChange] = [], undo: UndoStep? = nil, reopen: ListState.Editor? = nil, clearsUndo: Bool = false) {
+        (self.changes, self.undo, self.reopen, self.clearsUndo) = (changes, undo, reopen, clearsUndo)
     }
 }
 

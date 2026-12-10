@@ -15,7 +15,7 @@ import Testing
     let all = ShortcutMap.groups(capture: "⌥Space").flatMap(\.items)
 
     @Test func listsTheMenuShortcutsAndTheNewOnes() {
-        for keys in ["⌘N", "⌘F", "⌘0", "⌘/", "⌥⌘K", "⇧⌘D", "⇧⌘R", "⌘⌫", "⇧⌘↩", "⌥Space"] {
+        for keys in ["⌘N", "⌘F", "⌘0", "⌘/", "⌥⌘K", "⇧⌘D", "⇧⌘R", "⌘⌫", "⇧⌘↩", "⌥Space", "⌘5", "⌥⌘⌫", "⇧⌘⌫"] {
             #expect(all.contains { $0.keys.contains(keys) }, "\(keys)")
         }
     }

@@ -127,8 +127,8 @@ import Testing
     }
 
     @Test func viewOrderWraps() {
-        #expect(ViewKind.done.next(by: 1) == .inbox)
-        #expect(ViewKind.inbox.next(by: -1) == .done)
+        #expect(ViewKind.deleted.next(by: 1) == .inbox)
+        #expect(ViewKind.inbox.next(by: -1) == .deleted)
         #expect(ViewKind.done.next(by: -1) == .upcoming)
     }
 }
@@ -615,7 +615,7 @@ import Testing
         var h = Harness()
         h.show(.inbox)
         h.delete()
-        #expect(h.record("acme/api#42 Crash on launch") == nil)
+        #expect(h.isDeleted("acme/api#42 Crash on launch"))
         #expect(h.selected == ["Slack message (acme)"])
         #expect(h.undoName == "Undo Delete Task")
         h.select("Call the bank")
@@ -655,7 +655,7 @@ import Testing
         h.type("Keep me")
         h.select("Slack message (acme)")
         h.delete()
-        #expect(h.record("Slack message (acme)") == nil)
+        #expect(h.isDeleted("Slack message (acme)"))
         #expect(h.record("Keep me") != nil)
         #expect(h.undoName == "Undo Delete Task")
         h.undo()
@@ -668,13 +668,13 @@ import Testing
         h.down()
         let before = h.record("Reply to landlord about renewal")!
         h.delete()
-        #expect(h.record("Reply to landlord about renewal") == nil)
+        #expect(h.isDeleted("Reply to landlord about renewal"))
         h.undo()
         #expect(h.record("Reply to landlord about renewal") == before)
         #expect(h.selected == ["Reply to landlord about renewal"])
         #expect(h.redoName == "Redo Delete Task")
         h.redo()
-        #expect(h.record("Reply to landlord about renewal") == nil)
+        #expect(h.isDeleted("Reply to landlord about renewal"))
     }
 
     @Test func undoDeleteFromTodaySwitchesToInboxAndSelects() {

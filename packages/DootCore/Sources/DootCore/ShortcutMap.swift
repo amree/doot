@@ -29,7 +29,7 @@ public enum ShortcutMap {
         g("Main window", [
             ("⌘N", "New task"),
             ("⌘F", "Search all tasks"),
-            ("⌘1 – ⌘4", "Inbox, Today, Upcoming, Done"),
+            ("⌘1 – ⌘5", "Inbox, Today, Upcoming, Done, Recently Deleted"),
             ("⌘}  ⌘{", "Next and previous view"),
             ("⌘0", "Show the main window"),
             ("⌃⌘S", "Hide or show the sidebar"),
@@ -51,7 +51,12 @@ public enum ShortcutMap {
             ("⇧⌘I", "Clear date (to the Inbox)"),
             ("⇧⌘R", "Reschedule overdue to today"),
             ("O  ⌘O", "Open the link"),
-            ("⌫  ⌘⌫", "Delete"),
+            ("⌫  ⌘⌫", "Delete (to Recently Deleted)"),
+        ]),
+        g("Recently Deleted", [
+            ("⌘⌫", "Recover"),
+            ("⌫  ⌥⌘⌫", "Delete immediately…"),
+            ("⇧⌘⌫", "Empty Recently Deleted… (from any view)"),
         ]),
         g("Search", [
             ("↓  Return", "From the field into the results"),
@@ -61,6 +66,7 @@ public enum ShortcutMap {
             ("Tab ↓  ⇧Tab ↑", "Between the title and the note (↑ from the note's first line)"),
             ("Return", "Close (in the title); a new line in the note"),
             ("⌘↩", "Close and keep the changes"),
+            ("⌘⌫", "Delete to the start of the line"),
             ("Esc", "Close and revert"),
         ]),
         g("Capture panel and new task", [

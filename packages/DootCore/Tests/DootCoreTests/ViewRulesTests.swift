@@ -235,11 +235,11 @@ extension Calendar {
     /// Canvas frames "Proposal (Q19)": 2 + 6 + 9 = 17, with Prepare demo and
     /// Call the bank started.
     @Test func sidebarCountsAddUpToTheOpenTasks() {
-        #expect(canvas.counts() == [2, 4, 10, nil])
+        #expect(canvas.counts() == [2, 4, 10, nil, 0])
         var c = canvas
         c.tasks[c.index("Prepare demo")].status = .inProgress
         c.tasks[c.index("Call the bank")].status = .inProgress
-        #expect(c.counts() == [1, 6, 9, nil])
+        #expect(c.counts() == [1, 6, 9, nil, 0])
         #expect(c.tasks.filter { $0.status != .done }.count == 16)
     }
 
@@ -267,7 +267,7 @@ extension Calendar {
         #expect(c.view(.today)[1] == (.overdue, ["Reply to landlord"]))
         #expect(c.view(.inbox).flatMap(\.1) == ["Crash on launch", "Call the bank"])
         #expect(c.view(.upcoming)[1].1 == ["Follow up", "Prepare demo", "Expenses"])
-        #expect(c.counts() == [1, 3, 9, nil])
+        #expect(c.counts() == [1, 3, 9, nil, 0])
         // The next day they are only in Done.
         let tomorrow = cal.at(2026, 12, 11, 0)
         let shown = [ViewKind.inbox, .today, .upcoming].flatMap { c.view($0, at: tomorrow).flatMap(\.1) }
@@ -290,7 +290,7 @@ extension Calendar {
         #expect(v[0].1 == ["ENG-482", "Follow up", "Call the bank"])
         #expect(!c.view(.upcoming, kept: ids).flatMap(\.1).contains("Follow up"))
         #expect(!c.view(.inbox, kept: ids).flatMap(\.1).contains("Call the bank"))
-        #expect(c.counts() == [1, 4, 9, nil])
+        #expect(c.counts() == [1, 4, 9, nil, 0])
         // Without the mark they would be in their dated or undated home.
         #expect(c.view(.upcoming).flatMap(\.1).contains("Follow up"))
         // The next day they are gone.
@@ -325,19 +325,20 @@ extension Calendar {
 
     @Test func newTaskDateKeepsItInTheView() {
         let due = { ViewRules.newTaskDue($0, now: now, calendar: cal) }
-        #expect(ViewKind.allCases.map(due) == [nil, cal.at(2026, 12, 10), cal.at(2026, 12, 11), nil])
+        #expect(ViewKind.allCases.map(due) == [nil, cal.at(2026, 12, 10), cal.at(2026, 12, 11), nil, nil])
     }
 
     @Test func subtitles() {
         let s = { ViewRules.subtitle($0, doneCount: 3, now: now, calendar: cal) }
-        #expect(ViewKind.allCases.map(s) == ["No date yet", "Thu 10 Dec", "From tomorrow", "3 completed"])
+        #expect(ViewKind.allCases.map(s) == ["No date yet", "Thu 10 Dec", "From tomorrow", "3 completed", "Deleted after 30 days"])
     }
 
     @Test func nextAndPreviousViewWrap() {
         #expect(ViewKind.inbox.next(by: 1) == .today)
-        #expect(ViewKind.done.next(by: 1) == .inbox)
-        #expect(ViewKind.inbox.next(by: -1) == .done)
-        #expect(ViewKind.allCases.map(\.title) == ["Inbox", "Today", "Upcoming", "Done"])
+        #expect(ViewKind.done.next(by: 1) == .deleted)
+        #expect(ViewKind.deleted.next(by: 1) == .inbox)
+        #expect(ViewKind.inbox.next(by: -1) == .deleted)
+        #expect(ViewKind.allCases.map(\.title) == ["Inbox", "Today", "Upcoming", "Done", "Recently Deleted"])
     }
 
     // MARK: One home per task, over many generated tasks and days
