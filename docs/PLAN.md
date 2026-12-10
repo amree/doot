@@ -281,10 +281,10 @@ The sketch above shows structure only. The look follows the Things 3 inspiration
 
 ### 8.2.1 Search
 
-One global search, in the system search field at the trailing end of the toolbar (`.searchable`). Research, the full key and focus tables and the implementation notes are in RESEARCH.md, Part 4; this is the summary.
+One global search, in the system search field at the trailing end of the toolbar (`NSSearchField` in a toolbar item: `.searchable` never passed ↓ or Esc to the app, DECISIONS M6). Research, the full key and focus tables and the implementation notes are in RESEARCH.md, Part 4; this is the summary.
 
 - **Scope.** Every task, Done included, whatever view was showing. It is not a filter of the current view: the question is "where is that task?", and a filter makes you pick the view first. Since M4.5 every task has one home, so a result row can say exactly where it lives.
-- **Matching.** The title and the link (the whole URL, so the host too). Every word typed must be found; case and accents are ignored; a word matches anywhere ("new" finds "renewal"). Dates are not matched ("fri" finds only titles containing "fri"). No operators, scopes, saved searches, recents or suggestions.
+- **Matching.** The title, the link (the whole URL, so the host too) and the note. Every word typed must be found; case and accents are ignored; a word matches anywhere ("new" finds "renewal"). Dates are not matched ("fri" finds only titles containing "fri"). No operators, scopes, saved searches, recents or suggestions.
 - **Results** replace the list as you type; the toolbar title reads "Search" with "4 results" under it, and no sidebar row is selected. Each task appears once: live tasks first with no header (by due date, undated last; a task completed today stays here, struck through), then a "Done" header and earlier completions, newest first. Every row says where it lives at the right: its due text ("2d late", "Today", "Sat", "Mon 4 Jan"), "Inbox" for no date, the completion day under Done. The matched letters of the title or host are semibold.
 - **Results are the ordinary list.** Return opens the card in place; Space, P, T, D, O and every Task command work on the selection.
 - **Keys.** Cmd-F focuses the field and selects its text. Down-arrow or Return moves to the first result. Esc, in the field or in the results, clears the search and returns to the view and row from before it. Cmd-1 to Cmd-4, the sidebar and Cmd-N also leave the search.
@@ -317,7 +317,11 @@ Empty, with a link on the clipboard:
 
 ### 8.4 Settings
 
-One pane: hotkey recorder, launch at login, fetch link titles.
+One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, fetch link titles.
+
+### 8.3.1 Notes (M6)
+
+One plain-text note per task (RESEARCH Part 5, option B). In the card it sits under the title; in the capture panel it is hidden until Tab. Tab and ⇧Tab move between the title and the note, Return in the note is a new line, ⌘↩ saves and ⇧⌘↩ saves and adds another. A row with a note shows a small grey glyph; search matches notes; undo covers note edits.
 
 ### 8.5 Human Interface Guidelines
 
@@ -339,10 +343,10 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 | Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles · Services · Hide Doot, Hide Others, Show All · Quit Doot |
 | File | New Task `⌘N` · Open Task (Return, handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete, Select All · Find > Search `⌘F` |
-| View | Inbox, Today, Upcoming, Done `⌘1`–`⌘4` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Enter Full Screen `⌃⌘F` |
+| View | Inbox, Today, Upcoming, Done `⌘1`–`⌘4` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Appearance > System, Light, Dark · Enter Full Screen `⌃⌘F` |
 | Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Reschedule Overdue `⇧⌘R` |
-| Window | Minimize, Zoom · Bring All to Front · Today (the main window) `⌘0` |
-| Help | Doot Help · Keyboard Shortcuts `⌘/` |
+| Window | Minimize, Zoom · Main Window `⌘0` · Bring All to Front |
+| Help | Keyboard Shortcuts `⌘/` (no help book) |
 
 No Format menu: Doot has no formatted text. Undo and Redo name the action ("Undo Delete Task"). Window tabbing is off so `⌘T` is not "New Tab".
 

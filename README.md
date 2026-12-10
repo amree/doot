@@ -2,7 +2,7 @@
 
 A minimal macOS todo app: press a hotkey in any app, type or paste a task, and it lands in a list sorted by when it is due. Local only. No accounts, no server, no sync.
 
-**Status: milestone 5.** The full main window: Inbox, Today, Upcoming and Done in the sidebar with counts (`⌘1`–`⌘4`), every open task in exactly one of the first three; Upcoming is one list from tomorrow, in sections This Week, Next Week, This Month, Next Month and Later; three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Type a date in the panel ("fri", "next fri", "in 3 days", "dec 24", "fri 3pm") and a date chip shows it; the task is saved due that day, without the date words. `⌘←` then `⌫` removes the chip and keeps the words. The date popover's field reads the same phrases. Paste a link into the panel or a `⌘N` card and it becomes a link chip, with a title from the clipboard, the link's host at once, then the page's own title fetched over the network (HTML only, no cookies; off with Fetch Link Titles); a mixed paste puts the rest in the title. `⌘O` (or `O`, or a click on the host) opens a task's link. `⌘↩` saves in the panel too, `⇧Return` keeps the date chip for the next task and says what was added, and a panel that loses focus keeps its text for the next open (Esc discards). Settings (`⌘,`) has the shortcut recorder, Launch at Login and Fetch Link Titles. M6 (polish, search, notes) comes next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
+**Status: milestone 6, v1 (daily-driver).** The full main window: Inbox, Today, Upcoming and Done in the sidebar with counts (`⌘1`–`⌘4`), every open task in exactly one of the first three; Upcoming is one list from tomorrow, in sections This Week, Next Week, This Month, Next Month and Later; three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Type a date in the panel ("fri", "next fri", "in 3 days", "dec 24", "fri 3pm") and a date chip shows it; the task is saved due that day, without the date words. `⌘←` then `⌫` removes the chip and keeps the words. The date popover's field reads the same phrases. Paste a link into the panel or a `⌘N` card and it becomes a link chip, with a title from the clipboard, the link's host at once, then the page's own title fetched over the network (HTML only, no cookies; off with Fetch Link Titles); a mixed paste puts the rest in the title. `⌘O` (or `O`, or a click on the host) opens a task's link. `⌘↩` saves in the panel too, `⇧Return` keeps the date chip for the next task and says what was added, and a panel that loses focus keeps its text for the next open (Esc discards). Settings (`⌘,`) has Appearance (System, Light, Dark; also View > Appearance), the shortcut recorder, Launch at Login and Fetch Link Titles. `⌘F` searches every task (title, link and note; every word, case and accents ignored): results replace the list, live tasks by due date then Done, `↓` or Return goes into them, Return opens a result as a card, Esc goes back to the view and row. Every task can have a plain-text note: Tab from the title in a card or the panel, Return is a new line there, `⌘↩` saves, `⇧⌘↩` saves and adds another; rows with a note show a small glyph. Help > Keyboard Shortcuts (`⌘/`) lists the whole map; Window > Main Window (`⌘0`) brings the window back. M7 (the real icon) comes next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
 
 ## Start here
 
@@ -24,16 +24,19 @@ apps/Doot/                  the app (SwiftPM executable)
                             builds the capture panel, registers the hotkey), the menu bar commands
     Capture.swift           the capture panel: NSPanel, its SwiftUI content, the date chip
                             (what it says is CaptureDraft's, the keys CaptureKeys')
-    DraftViews.swift        the new-task draft's title field (any paste is a paste), date and
+    DraftViews.swift        the title field (a paste is the paste action: its own field
+                            editor), the note (DraftNote), date and
                             link chips, clipboard hint, "Added: …" and key hints, shared
                             by the capture panel and the ⌘N card (one implementation)
     Links.swift             starting a link title fetch, opening a link (both with drive seams)
-    Settings.swift          the hotkey's name and default, Settings, Launch at Login, the
-                            Doot menu's two switches
+    Settings.swift          the hotkey's name and default, Settings, Appearance, Launch at
+                            Login, the Doot menu's two switches and View > Appearance
+    Shortcuts.swift         Help > Keyboard Shortcuts (⌘/): ShortcutMap, drawn
     TodoItem.swift          the one @Model, with every field PLAN 3.1 lists
     ListModel.swift         ListState adapted to SwiftData and the window's UndoManager; the
                             day-change observers
-    MainView.swift          sidebar, section headers, rows, the open card, empty states
+    MainView.swift          sidebar, section headers, rows, the open card, empty states, the
+                            toolbar search field (NSSearchField: ↓, Return and Esc)
     DatePopover.swift       the date popover: field, presets, calendar (DatePopoverState decides)
     Store.swift             the SwiftData container and the DOOT_STORE override
     Debug/                  debug builds only: Snapshots (make snapshots), Drive (make drive)
@@ -50,6 +53,10 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
     DateParser.swift        "tomorrow", "next fri", "dec 24": the pre-pass plus the system's
                             date detectors (through NSSpellChecker, which takes a reference date)
     ListRules.swift         Done visibility, order, where selection goes, the link chip label
+    Search.swift            search: words, matching (title, link, note), highlight ranges, the
+                            results' sections, the count text
+    Appearance.swift        System, Light, Dark, and what a stored value means
+    ShortcutMap.swift       the shortcuts window's map
     LinkRules.swift         links in pasted text, host labels and titles, page titles, the
                             login-page check, which title wins
     LinkFetch.swift         the title fetch: the gate, the URLSession fetcher (HTML only,
@@ -130,7 +137,7 @@ menu               print every menu item with its shortcut and enabled state
 appearance light   force the app's appearance (light, dark, system); the system's is untouched
 now 2026-12-11     move the clock to 9:00 that day and post the day-change notification
 expect count 3                    rows in the current view
-expect view "Upcoming"            the view shown
+expect view "Upcoming"            the view shown ("Search" while searching)
 expect sections "In progress | Overdue | Today"   the section headers, top to bottom
 expect counts 3 4 10              sidebar counts: Inbox, Today, Upcoming
 expect due "X" 2026-12-11         a task's due date (or: none); any view
@@ -141,11 +148,11 @@ expect done "X" / expect todo "X" a row with this title and status
 expect missing "X"                no row has this title
 expect editing "draft"            the open row's draft (or: none)
 expect undo "Undo Delete Task"    the undo title (or: none)
-expect focus text / list / sidebar / popover / panel / recorder   what has keyboard focus
+expect focus text / list / sidebar / popover / panel / recorder / search / note   what has keyboard focus
 hotkey             call what the capture hotkey calls (toggle the panel)
 activate com.apple.finder   bring another app forward (put back when the script ends)
 menuitem Fetch Link Titles  choose a main-menu item by its title
-settings reset     capture shortcut, Fetch Link Titles, Launch at Login to their defaults
+settings reset     capture shortcut, Fetch Link Titles, Launch at Login, Appearance to their defaults
 shot panel p.png   the screen around the capture panel, so the app behind it shows
 shot window p.png  the key window (Settings)
 expect panel open / closed        the capture panel
@@ -155,6 +162,8 @@ expect hints "Esc Close"          the panel's footer hints, joined by " | "
 expect active yes / no            whether Doot is the frontmost app (owns the menu bar)
 expect shortcut "⌥Space"          the stored capture hotkey (or: none)
 expect setting fetch on / login off   the Settings switches
+expect appearance dark            Settings > Appearance as stored and as applied
+expect note "Ask for Dev"         the panel's or the open card's note (or: none)
 expect window "Doot Settings"     the key window's title
 expect mainwindow shown / hidden  the main window is on screen (and Doot not hidden)
 expect hotkey registered          the hotkey's handler is registered and its shortcut held

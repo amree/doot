@@ -13,7 +13,30 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 4. Date parser and date chip | Done. Every row of PLAN 6's table tested; the chip and the popover's field checked by `make check` drive scripts. |
 | 4.5. Views rework: Inbox, Today, Upcoming, Done; one home per task | Done. The one-home rule is a property test over generated tasks and days; the views by keyboard in `make check`. |
 | 5. Links | Done. Paste, chips, title resolution, the fetch and the Linear touches are in DootCore with unit tests; key routing, the panel and the network gate in `make check`. The clipboard hint, clipboard titles and a real fetch are on the human list. |
-| 6 to 8 | Not started |
+| 6. Polish, search, notes, appearance (v1) | Done. Search, notes, appearance and the shortcut map are in DootCore with unit tests; key routing, the search field, the note's Tab keys, Appearance, ⌘/ and ⌘0 in `make check`. Glass, the completion animation's look and VoiceOver are on the human list. |
+| 7 to 8 | Not started |
+
+## Milestone 6 (search, notes, appearance, polish, the M5 review, 2026-12-10)
+
+### Verified
+
+- [x] `make test`: 412 core tests and 2 app tests, none disabled. New: `SearchTests` (anywhere in a word, case and accents, every word across title, link and note, host-only and note-only matches, blank query off, no dates, highlight ranges, live then Done newest first with no task twice, the row's place text, VoiceOver labels, 10,000 tasks matched, grouped and sorted in about 35 ms in a debug build against a 50 ms bound), `ListStateSearchTests` (first result selected, Esc and emptying restore the view's row, commands on results from any view, view keys and ⌘N leave the search, ⌘F closes the card keeping it, undo inside and outside the results, a rename that stops matching), `NoteTests` (card and new-task notes saved trimmed, undo and redo, "Edit Note"/"Revert Note", a note without a title beeps or is discarded with undo, ⇧Return empties it, hints in the note), `TypedNotPastedTests` and the M5 fetch and late-title tests, Appearance, the shortcut map, ⇧⌘↩ in `CaptureKeys`. The app test round-trips the note.
+- [x] Migration: a store written before M6 opened with the new binary; every task was there (`note` defaults to "").
+- [x] `make check`: 23 drive scripts plus relaunch 1 to 5. New `search` (⌘F, typing, ↓ and Return into the results, Space and ⌘Z on a result, Esc from the results and the field back to the row from before, no results keeps ↓ in the field, ⌘2 and ⌘3 leave a search, Return opens a result as a card) and `notes` (Tab and ⇧Tab in an existing card, Return is a new line, ⌘↩ and Esc, the ⌘N card's ⇧⌘↩, the panel's note opening on Tab and closing on ⌫, its hints, ⌘↩ saving). `settings` gained View > Appearance (stored and applied), ⌘/ and Esc, ⌘W then ⌘0. `capture-date` gained ⌘Z restoring text (read for dates) against a paste (not read).
+- [x] Menus (drive `menu`): Edit > Find > Search ⌘F, View > Appearance, Window > Main Window ⌘0, Help > Keyboard Shortcuts ⌘/ and nothing else in Help (Toggle Sidebar is gone from it). SwiftUI also lists the two windows in the Window menu, with no shortcuts.
+- [x] Screenshots on the Xcode Debug bundle, light and dark, compared with the canvas frames: search results (`{light,dark}-search.png`, "Search: results"), no results (`-search-none`, "Search: no results"), a card with a note (`-card-note`, "Task open, with a note"), the panel with a note (`-capture-note`, "Capture, note open"), Settings with Appearance (`-settings-appearance`) and the shortcuts window (`-shortcuts`), in `.build/drive/` (`SCRIPT=scripts/m6-screenshots.drive`). Snapshots `11-search`, `12-search-none`, `13-card-note`. The dark card has no title box any more.
+- [x] `make build`, `make xcbuild`, `make app` (to a scratch path; `strings` finds no `--drive`, `--snapshots` or `DOOT_STORE`).
+
+### Still needs a human
+
+- [ ] **Liquid Glass look** of the panel with its note open, the toolbar search field and the sidebar, light and dark, with Reduce Transparency on and off.
+- [ ] **The completion animation**: the check changing in and the title fading over about 0.2 s; none with Reduce Motion on.
+- [ ] **VoiceOver**: the result count after typing pauses ("4 results"); a result reads its place ("in Inbox", "completed Wed 9 Dec") and "has note"; the ⌘N card says "Deadline set to Friday 11 December" and "Added: …"; the note reads as "Notes"; the shortcuts window reads group headers.
+- [ ] **Real keys** in the sandboxed build: ⌘F, ↓, Esc in the search field; Tab and ⇧Tab between title and note (a real ⇧Tab is `insertBacktab:`; drive sends Tab with Shift); ⇧⌘↩ in the ⌘N card and the panel.
+- [ ] **Paste versus typing** (review M5 must-fix 1) with real input: ⌘Z after deleting "Call bob fri" shows the chip again; an autocorrect or a text replacement to "tomorrow" shows it; dictation; a Japanese input method; while ⌘V, Edit > Paste, right-click Paste and a drop of "Call bob fri" show none.
+- [ ] **A real fetch** sends Safari's User-Agent (watch with a proxy), and a link to `nas.local` or `192.168.1.1` makes no request and shows no local network alert.
+- [ ] **Appearance** in the sandboxed build: Dark in Settings turns the main window, the panel, the date popover and Settings dark at once, and survives a relaunch.
+- [ ] **Launch at Login**: unchanged since M3 and still on its list there (the switch, Login Items, a restart).
 
 ## Milestone 5 (links, the Linear touches, the features review, 2026-12-10)
 
