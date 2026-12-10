@@ -124,6 +124,8 @@ enum Drive {
         switch step {
         case .seed(let count):
             SampleData.seed(model.context, now: model.now(), count: count)
+        case .seedDemo:
+            SampleData.seedDemo(model.context, now: model.now())
         case .appearance(let name):
             NSApp.appearance = name == "light" ? NSAppearance(named: .aqua) : name == "dark" ? NSAppearance(named: .darkAqua) : nil
         case .expect(let expectation):
@@ -150,20 +152,32 @@ enum Drive {
         case .wait(let seconds):
             try? await Task.sleep(for: .seconds(seconds))
         case .shot(let path):
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            // A popover is a window of its own, so with one open take the
-            // screen area of the main window instead (it must be in front).
-            if let popover = popoverWindow() {
-                let r = window.frame.union(popover.frame)
+            // A popover or the capture panel is a window of its own, so with
+            // one open take the screen area of the main window instead (it
+            // must be in front), over a plain backdrop in the store pages'
+            // colour: the corners and edges show that, never the desktop.
+            let panelOpen = capture.panel.isVisible
+            if let popover = popoverWindow() ?? (panelOpen ? capture.panel : nil) {
+                // Top left, away from the top-right corner, where notification
+                // banners sit above any window (one got into a store shot).
+                if !panelOpen, let v = (window.screen ?? NSScreen.screens[0]).visibleFrame as NSRect? {
+                    window.setFrameTopLeftPoint(NSPoint(x: v.minX + 70, y: v.maxY - 70))
+                }
+                if panelOpen {
+                    // The panel over the middle of the window's upper part.
+                    let f = capture.panel.frame
+                    window.setFrameOrigin(NSPoint(x: f.midX - window.frame.width / 2, y: f.maxY + 70 - window.frame.height))
+                }
+                let backdrop = Self.backdrop(below: window)
+                try? await Task.sleep(for: .seconds(0.4))
+                // With the popover, a margin keeps the window's own shadow whole.
+                let r = panelOpen ? window.frame : window.frame.union(popover.frame).insetBy(dx: -60, dy: -60)
                 let h = NSScreen.screens[0].frame.height
-                p.arguments = ["-x", "-R", "\(Int(r.minX)),\(Int(h - r.maxY)),\(Int(r.width)),\(Int(r.height))", path]
+                screencapture(["-x", "-R", "\(Int(r.minX)),\(Int(h - r.maxY)),\(Int(r.width)),\(Int(r.height))", path])
+                backdrop.orderOut(nil)
             } else {
-                p.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+                screencapture(["-x", "-o", "-l", String(window.windowNumber), path])
             }
-            try? p.run()
-            p.waitUntilExit()
-            print("  screenshot: \(path) (exit \(p.terminationStatus))")
         case .shotPanel(let path):
             // The screen around the panel, so whatever is behind it shows.
             let r = capture.panel.frame.insetBy(dx: -120, dy: -90)
@@ -232,6 +246,18 @@ enum Drive {
     private static var pasteTitle: String?
     /// The panel's draft, else the ⌘N card's (one implementation, two places).
     private static var draft: CaptureDraft? { capture.isOpen ? capture.draft : model?.state.editor?.draft }
+
+    /// A screen-sized window just below `window`, in shots.html's page colour.
+    private static func backdrop(below window: NSWindow) -> NSWindow {
+        let screen = window.screen ?? NSScreen.screens[0]
+        let w = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        w.backgroundColor = dark ? NSColor(srgbRed: 0x15 / 255, green: 0x15 / 255, blue: 0x1C / 255, alpha: 1)
+                                 : NSColor(srgbRed: 0xFB / 255, green: 0xFB / 255, blue: 1, alpha: 1)
+        w.order(.below, relativeTo: window.windowNumber)
+        return w
+    }
 
     private static func screencapture(_ arguments: [String]) {
         let p = Process()
@@ -515,6 +541,7 @@ enum Drive {
     private static func describe(_ step: DriveStep) -> String {
         switch step {
         case .seed(let n): n.map { "seed \($0)" } ?? "seed"
+        case .seedDemo: "seed demo"
         case .appearance(let a): "appearance \(a)"
         case .now(let y, let m, let d): "now \(y)-\(m)-\(d)"
         case .expect(let e): "expect \(e)"

@@ -1,0 +1,106 @@
+# App Store screenshot sources: real window captures of the demo store
+# (`seed demo`: neutral tasks, only doot.amree.dev and example.com links),
+# light and dark, into docs/appstore/src/. Then `make store-shots`.
+#   make xcbuild && caffeinate -dims make drive DRIVE_BIN=$(XCODE_DEBUG_BIN) SCRIPT=scripts/store-shots.drive
+# Start it from a frontmost terminal: Doot must come forward (expect active), and
+# screencapture needs the terminal's Screen Recording (launched with `open`, every shot fails).
+settings reset
+seed demo
+# A run that could not bring Doot forward fails here, before any shot.
+expect active yes
+expect counts 5 6 8
+key cmd+2
+expect sections "In progress | Overdue | Today"
+appearance light
+wait 0.4
+shot docs/appstore/src/light-today.png
+appearance dark
+wait 0.4
+shot docs/appstore/src/dark-today.png
+key cmd+3
+expect view "Upcoming"
+shot docs/appstore/src/dark-upcoming.png
+appearance light
+wait 0.4
+shot docs/appstore/src/light-upcoming.png
+key cmd+1
+shot docs/appstore/src/light-inbox.png
+appearance dark
+wait 0.4
+shot docs/appstore/src/dark-inbox.png
+key cmd+4
+shot docs/appstore/src/dark-done.png
+appearance light
+wait 0.4
+shot docs/appstore/src/light-done.png
+# Search
+key cmd+f
+type renew
+key down
+wait 0.5
+shot docs/appstore/src/light-search.png
+appearance dark
+wait 0.4
+shot docs/appstore/src/dark-search.png
+key esc
+key esc
+# The date popover on Today's "Send the November invoice"
+key cmd+2
+key down
+key down
+key down
+expect selected "Send the November invoice"
+key cmd+shift+d
+wait 0.6
+type next fri
+wait 0.4
+shot docs/appstore/src/dark-date-popover.png
+appearance light
+wait 0.4
+shot docs/appstore/src/light-date-popover.png
+key esc
+# The card with its note
+key up
+key up
+key up
+expect selected "Write the quarterly report"
+key return
+wait 0.4
+shot docs/appstore/src/light-card-note.png
+appearance dark
+wait 0.4
+shot docs/appstore/src/dark-card-note.png
+key cmd+return
+# A new task with a pasted link (the title came with it, so no fetch)
+key cmd+1
+key cmd+n
+paste https://doot.amree.dev | Doot: capture todos from anywhere
+wait 0.4
+shot docs/appstore/src/dark-card-link.png
+appearance light
+wait 0.4
+shot docs/appstore/src/light-card-link.png
+key esc
+# The capture panel with a date chip, over Doot's own window: `shot` with
+# the panel open moves the window under it and takes that screen area over a
+# plain backdrop, so the glass shows Doot and never the desktop.
+key cmd+2
+hotkey
+expect focus panel
+type Call the plumber about the boiler fri
+wait 0.5
+shot docs/appstore/src/light-capture.png
+appearance dark
+wait 0.5
+shot docs/appstore/src/dark-capture.png
+key esc
+# Settings
+key cmd+,
+wait 0.6
+shot window docs/appstore/src/dark-settings.png
+appearance light
+wait 0.4
+shot window docs/appstore/src/light-settings.png
+expect active yes
+key cmd+w
+settings reset

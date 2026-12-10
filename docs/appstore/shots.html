@@ -1,13 +1,12 @@
 <!doctype html>
-<!-- App Store screenshots, mirroring WorkedEnough's. Render shots.html?n=1..5
-     at 1440x900 @2x = 2880x1800 into docs/appstore/screenshots/ (a
-     `make store-shots` target does not exist yet; docs/RELEASE.md has the
-     Chrome command).
-     PLACEHOLDERS: images come from BASE, the drive screenshots in .build/drive/.
-     Real shots are taken after M6 from window captures of a demo store with
-     neutral link hosts (no other companies' names: PLAN 12), then copied to
-     docs/appstore/src/ and BASE switched to 'src/'. A missing image renders as
-     a dashed box naming the file it expects. -->
+<!-- App Store screenshots, mirroring WorkedEnough's. `make store-shots` renders
+     shots.html?n=1..7 at 1440x900 @2x = 2880x1800 into docs/appstore/screenshots/.
+     Sources in src/ are real window captures of the demo store (`seed demo`:
+     neutral tasks, only doot.amree.dev and example.com links, PLAN 12), light
+     and dark, from scripts/store-shots.drive (the command is in the Makefile
+     above store-shots). Window captures (`-l`) have transparent corners and get
+     a drop shadow here; the capture panel and the date popover are screen areas
+     over a backdrop in this page's colour, so they keep their own edges. -->
 <meta charset="utf-8">
 <style>
   :root { --indigo: #5B5BD6; --ink: #1D1D1F; --muted: #5C5C61; --paper: #FBFBFF; --soft: #A3A3F7; }
@@ -22,31 +21,42 @@
   p.body { font-size: 24px; line-height: 1.4; color: var(--muted); margin: 0; text-wrap: pretty; }
   .dark p.body { color: #C9C9D6; }
   .stage { display: flex; align-items: center; justify-content: center; }
-  .stage img { display: block; border-radius: 12px; box-shadow: 0 30px 80px rgba(30,30,80,.2), 0 0 0 .5px rgba(0,0,0,.12); }
-  .dark .stage img { box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.12); }
+  .stage img { display: block; filter: drop-shadow(0 24px 40px rgba(30,30,80,.22)); }
+  .dark .stage img { filter: drop-shadow(0 24px 40px rgba(0,0,0,.55)); }
+  /* A screen area of the window alone: round it as the window is. */
+  .stage img.area { border-radius: 24px; }
+  /* A screen area with the popover: the backdrop is this page's colour. */
+  .stage img.flat { filter: none; --f: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+    -webkit-mask: var(--f), linear-gradient(transparent, #000 5%, #000 95%, transparent); -webkit-mask-composite: source-in; }
   .missing { display: flex; align-items: center; justify-content: center; text-align: center; border: 3px dashed var(--indigo);
              border-radius: 12px; color: var(--indigo); font: 600 22px ui-monospace, Menlo, monospace; padding: 24px; }
 </style>
 <body>
 <script>
-const BASE = '../../.build/drive/';
-const shot = (file, w, h) => `<img src="${BASE}${file}" width="${w}" data-h="${h}" onerror="this.outerHTML='<div class=missing style=width:${w}px;height:${h}px>${file}<br>(placeholder)</div>'">`;
+const BASE = 'src/';
+const shot = (file, w, h, cls = '') => `<img class="${cls}" src="${BASE}${file}" width="${w}" data-h="${h}" onerror="this.outerHTML='<div class=missing style=width:${w}px;height:${h}px>${file}<br>(missing)</div>'">`;
 const shots = {
   1: { eyebrow: 'Capture from anywhere', h: 'Write it down without leaving your app.',
        p: 'Press ⌥Space over any app, type the task, press Return. You are back where you were.',
-       stage: shot('light-capture-filled.png', 820, 300) },
+       stage: shot('light-capture.png', 820, 547, 'area') },
   2: { eyebrow: 'Today', h: 'Due, late, and started. In one list.',
        p: 'What you are working on stays on top. Late tasks wait above today’s, with Reschedule a shortcut away.',
-       stage: shot('light-today-one-home.png', 820, 547) },
+       stage: shot('light-today.png', 820, 547) },
   3: { eyebrow: 'One home per task', h: 'Everything else, by week and month.', dark: true,
        p: 'Inbox for no date, Upcoming for later. Every task is in exactly one place, so nothing shows up twice.',
-       stage: shot('dark-upcoming-one-home.png', 820, 547) },
+       stage: shot('dark-upcoming.png', 820, 547) },
   4: { eyebrow: 'Dates in plain words', h: 'Type “fri”. Done.',
        p: '“tomorrow”, “next week”, “dec 20”. Set a date without leaving the keyboard.',
-       stage: shot('light-date-popover.png', 820, 547) },
-  5: { eyebrow: 'Yours alone', h: 'Local only. No account.', dark: true,
+       stage: shot('light-date-popover.png', 900, 663, 'flat') },
+  5: { eyebrow: 'Paste a link', h: 'Get a title, not an address.', dark: true,
+       p: 'Paste a link from your browser, chat or issue tracker. The task gets the page’s title and keeps the link.',
+       stage: shot('dark-card-link.png', 820, 547) },
+  6: { eyebrow: 'Notes and search', h: 'Find any task in a few letters.',
+       p: 'Search titles, notes and links, finished tasks included. Add a note to any task.',
+       stage: shot('light-search.png', 820, 547) },
+  7: { eyebrow: 'Yours alone', h: 'Local only. No account.', dark: true,
        p: 'Tasks stay on your Mac. Link titles are fetched from the link’s own site, and a switch turns that off.',
-       stage: shot('dark-settings.png', 520, 520) },
+       stage: shot('dark-settings.png', 520, 278) },
 };
 const n = new URLSearchParams(location.search).get('n') || '1', s = shots[n];
 if (s.dark) document.body.classList.add('dark');

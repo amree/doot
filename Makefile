@@ -5,7 +5,7 @@ APP      := $(APP_DIR)/.build/Doot.app
 # Debug runs never touch the real store: DOOT_STORE is honoured in debug builds only.
 DEV_STORE ?= $(CURDIR)/.build/dev/Doot.store
 
-.PHONY: build test run app open install xcodeproj xcbuild snapshots drive check clean
+.PHONY: build test run app open install xcodeproj xcbuild snapshots drive check store-shots site clean
 
 build: ## debug build of the app
 	cd $(APP_DIR) && swift build
@@ -65,6 +65,7 @@ app: ## assemble sandboxed, ad-hoc signed Doot.app
 	/usr/libexec/PlistBuddy -c "Merge $(APP_DIR)/.build/assets.plist" $(APP)/Contents/Info.plist
 	# SwiftPM resource bundles (KeyboardShortcuts' strings): Bundle.module looks in Contents/Resources.
 	cp -R $(APP_DIR)/.build/release/*.bundle $(APP)/Contents/Resources/
+	cp $(RES)/PrivacyInfo.xcprivacy $(APP)/Contents/Resources/
 	cp $(APP_DIR)/.build/release/Doot $(APP)/Contents/MacOS/Doot
 	codesign --force --sign - --options runtime --entitlements $(RES)/Doot.entitlements $(APP)
 	codesign --verify --deep --strict $(APP)
@@ -88,6 +89,19 @@ xcodeproj: ## regenerate Doot.xcodeproj from project.yml
 xcbuild: xcodeproj ## unsigned Debug build through Xcode: checks that project.yml still builds
 	xcodebuild -project Doot.xcodeproj -scheme Doot -configuration Debug \
 	  -destination 'platform=macOS' -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO build
+
+# Not run by agents: the first deploy creates the doot.amree.dev DNS record (RELEASE).
+site: ## deploy web/ to Cloudflare (wrangler.jsonc)
+	npx -y wrangler@4 deploy
+
+# Sources are real window captures of the demo store, light and dark:
+# make xcbuild && make drive DRIVE_BIN=$(XCODE_DEBUG_BIN) SCRIPT=scripts/store-shots.drive
+CHROME = /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+store-shots: ## render docs/appstore/shots.html into 2880x1800 App Store screenshots
+	mkdir -p docs/appstore/screenshots
+	for n in 1 2 3 4 5 6 7; do "$(CHROME)" --headless=new --disable-gpu --hide-scrollbars \
+	  --allow-file-access-from-files --window-size=1440,900 --force-device-scale-factor=2 \
+	  --screenshot=docs/appstore/screenshots/$$n.png "file://$(CURDIR)/docs/appstore/shots.html?n=$$n"; done
 
 clean:
 	rm -rf $(APP_DIR)/.build $(CORE_DIR)/.build .build Doot.xcodeproj

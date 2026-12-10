@@ -48,6 +48,51 @@ enum SampleData {
             TodoItem(title: "File quarterly taxes", due: day(15, 1)),
             TodoItem(title: "Renew passport", due: day(2, 3)),
         ]
+        return insert(items, context, now: now)
+    }
+
+    /// `seed demo`: the App Store screenshots' tasks, dated from `now` so the
+    /// views look the same any day. Neutral and made up: no other company's
+    /// name or host (PLAN 12), only doot.amree.dev and example.com links.
+    @discardableResult
+    static func seedDemo(_ context: ModelContext, now: Date) -> [TodoItem] {
+        let today = CalendarDay(now, calendar: calendar)
+        let on = { (n: Int) in CalendarDay(calendar.date(byAdding: .day, value: n, to: today.start(in: calendar))!, calendar: calendar) }
+        let done = { (n: Int) in calendar.date(byAdding: .hour, value: 8, to: on(n).start(in: calendar))! }
+        let items = [
+            // Inbox
+            TodoItem(title: "Read the Doot getting started guide", url: URL(string: "https://doot.amree.dev/support")),
+            TodoItem(title: "Look into a standing desk", url: URL(string: "https://shop.example.com/desks/standing")),
+            TodoItem(title: "Call the bank about the new card"),
+            TodoItem(title: "Pick a birthday present for Mum"),
+            TodoItem(title: "Clear out the spare room"),
+            // Today: late, started, due
+            TodoItem(title: "Reply to the landlord about renewal", due: on(-2)),
+            TodoItem(title: "Return the library books", due: on(-1)),
+            TodoItem(title: "Write the quarterly report", status: .inProgress, due: on(0),
+                     note: "Sections 1 to 3 are done. Waiting on the sales numbers from Priya."),
+            TodoItem(title: "Send the November invoice", due: on(0)),
+            TodoItem(title: "Review the launch checklist", due: on(0), url: URL(string: "https://intranet.example.com/launch/checklist")),
+            TodoItem(title: "Book a dentist appointment", due: on(0)),
+            // Upcoming
+            TodoItem(title: "Draft the team offsite agenda", due: on(1)),
+            TodoItem(title: "Renew car insurance", due: on(2)),
+            TodoItem(title: "Prepare slides for the Monday meeting", due: on(4)),
+            TodoItem(title: "Submit expense report", due: on(6)),
+            TodoItem(title: "Plan the year-end review", due: on(11)),
+            TodoItem(title: "Back up the laptop", due: on(21)),
+            TodoItem(title: "File quarterly taxes", due: on(36)),
+            TodoItem(title: "Renew passport", due: on(82)),
+            // Done
+            TodoItem(title: "Update résumé", status: .done, due: on(-3), completedAt: done(-3)),
+            TodoItem(title: "Order a new keyboard", status: .done, due: on(-1), completedAt: done(-1)),
+            TodoItem(title: "Pay the electricity bill", status: .done, due: on(0), completedAt: done(0)),
+            TodoItem(title: "Renew the gym membership", status: .done, due: on(-2), completedAt: done(-2)),
+        ]
+        return insert(items, context, now: now)
+    }
+
+    private static func insert(_ items: [TodoItem], _ context: ModelContext, now: Date) -> [TodoItem] {
         for (i, item) in items.enumerated() {
             item.createdAt = now.addingTimeInterval(Double(i - items.count) * 60)
             context.insert(item)
