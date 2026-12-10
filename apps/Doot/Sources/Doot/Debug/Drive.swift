@@ -83,6 +83,11 @@ enum Drive {
                 print("drive: no main window")
                 exit(4)
             }
+            // The window's saved frame (a `size` step, a person's resize)
+            // must not change what a script sees: start at the default size.
+            let top = first.frame.maxY
+            first.setContentSize(NSSize(width: 900, height: 600))
+            first.setFrameTopLeftPoint(NSPoint(x: first.frame.minX, y: top))
             NSApp.activate()
             first.makeKeyAndOrderFront(nil)
             try? await Task.sleep(for: .seconds(0.5))
