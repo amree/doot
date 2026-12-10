@@ -70,7 +70,10 @@ app: ## assemble sandboxed, ad-hoc signed Doot.app
 	codesign --verify --deep --strict $(APP)
 	@echo "Built $(APP)"
 
-open: app ## build the .app and launch it
+open: app ## build the .app, quit a running copy, and launch the new build
+	# `open` only brings an already-running Doot to the front, so the new build
+	# would never start. Quit the old copy first (waits up to 5 s), then launch.
+	-pkill -x Doot; for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -x Doot >/dev/null || break; sleep 0.5; done
 	open $(APP)
 
 install: app ## install to /Applications and relaunch
