@@ -32,6 +32,10 @@ import Testing
         #expect(Search.words("  \n ").isEmpty)
         #expect(!match("", "anything"))
     }
+    @Test func aWordNeverSpansTwoFields() {
+        #expect(!match("bankhttps", "Call the bank", link: "https://x.com"))
+        #expect(!match("comnote", "T", link: "https://x.com", note: "note"))
+    }
     @Test func datesAreNotMatched() { #expect(!match("fri", "Send invoice")) }
 
     @Test func rangesAreWhatMatched() {

@@ -16,6 +16,17 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 6. Polish, search, notes, appearance (v1) | Done. Search, notes, appearance and the shortcut map are in DootCore with unit tests; key routing, the search field, the note's Tab keys, Appearance, ⌘/ and ⌘0 in `make check`. Glass, the completion animation's look and VoiceOver are on the human list. |
 | 7 to 8 | Not started |
 
+## M6 review fixes (2026-12-10)
+
+### Verified
+
+- [x] `make test`: 421 core tests, 2 app tests. New: numeric and IPv6 hosts, private addresses (v4, v6, mapped), a name resolving private not fetched, a redirect to one refused, the User-Agent, the capture shortcut in the shortcuts window, the review's surviving mutants.
+- [x] `note-undo.drive`: the review's ⌘Z sequence crashed (exit 139) before the fix and passes after; no new Doot crash report.
+
+### Still needs a human
+
+- [ ] **⌘Z in the card and the panel by hand**: typing undo in the title and the note, then the list's undo once the typing is undone; no crash after closing a card with a note.
+
 ## Milestone 6 (search, notes, appearance, polish, the M5 review, 2026-12-10)
 
 ### Verified
@@ -34,7 +45,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] **VoiceOver**: the result count after typing pauses ("4 results"); a result reads its place ("in Inbox", "completed Wed 9 Dec") and "has note"; the ⌘N card says "Deadline set to Friday 11 December" and "Added: …"; the note reads as "Notes"; the shortcuts window reads group headers.
 - [ ] **Real keys** in the sandboxed build: ⌘F, ↓, Esc in the search field; Tab and ⇧Tab between title and note (a real ⇧Tab is `insertBacktab:`; drive sends Tab with Shift); ⇧⌘↩ in the ⌘N card and the panel.
 - [ ] **Paste versus typing** (review M5 must-fix 1) with real input: ⌘Z after deleting "Call bob fri" shows the chip again; an autocorrect or a text replacement to "tomorrow" shows it; dictation; a Japanese input method; while ⌘V, Edit > Paste, right-click Paste and a drop of "Call bob fri" show none.
-- [ ] **A real fetch** sends Safari's User-Agent (watch with a proxy), and a link to `nas.local` or `192.168.1.1` makes no request and shows no local network alert.
+- [ ] **A real fetch** sends Safari's User-Agent with "Doot/1.0" (watch with a proxy), and a link to `nas.local` or `192.168.1.1` makes no request and shows no local network alert.
 - [ ] **Appearance** in the sandboxed build: Dark in Settings turns the main window, the panel, the date popover and Settings dark at once, and survives a relaunch.
 - [ ] **Launch at Login**: unchanged since M3; drive only simulates the switch. Still on the M3 list (the switch, Login Items, a restart).
 - [ ] **An older build on the migrated store**: after running M6, opening a pre-M6 copy of Doot on the same store may drop the note column. Do not go back to an older build with notes in the store.

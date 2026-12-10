@@ -18,10 +18,14 @@ public enum ShortcutMap {
         Group(title: title, items: items.map { Item(keys: $0.0, action: $0.1) })
     }
 
-    public static let groups: [Group] = [
-        g("Anywhere", [
-            ("⌥Space", "Open or close the capture panel (Settings changes it)"),
-        ]),
+    /// The map, with the capture hotkey as it is set now (RESEARCH Part 2,
+    /// 5; review M6 should-fix 2), or a line saying it is off.
+    public static func groups(capture: String?) -> [Group] {
+        [g("Anywhere", [capture.map { ($0, "Open or close the capture panel (Settings changes it)") }
+            ?? ("None", "The capture shortcut is off: set one in Settings")])] + rest
+    }
+
+    private static let rest: [Group] = [
         g("Main window", [
             ("⌘N", "New task"),
             ("⌘F", "Search all tasks"),

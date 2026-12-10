@@ -46,7 +46,8 @@ enum Drive {
         // fetches go through the real URLSession code to a stub that serves
         // fixtures and counts requests; `paste` supplies the clipboard title;
         // Open Link records the URL instead of opening it.
-        Links.fetcher = SessionLinkFetcher(configuration: LinkFetch.configuration(protocolClasses: [DriveStub.self]))
+        Links.fetcher = SessionLinkFetcher(configuration: LinkFetch.configuration(protocolClasses: [DriveStub.self]),
+                                           resolve: { _ in [] })
         Links.simulateOpen = true
         DraftField.clipboardTitle = { pasteTitle }
         CaptureController.fakeClipboardLink = false
@@ -321,6 +322,10 @@ enum Drive {
         let undo = window.undoManager.map { $0.canUndo ? "\"\($0.undoMenuItemTitle)\"" : "none" } ?? "no manager"
         let redo = window.undoManager.map { $0.canRedo ? "\"\($0.redoMenuItemTitle)\"" : "none" } ?? "no manager"
         print("[\(title)]")
+        // A crash dialog from an earlier run takes the keys (review M6 nit).
+        if NSWorkspace.shared.frontmostApplication?.localizedName == "UserNotificationCenter" {
+            print("  drive: a system dialog is frontmost (a crash report?): dismiss it with `killall UserNotificationCenter`")
+        }
         print("  active=\(NSApp.isActive) frontmost=\(frontmostIsDoot ? "Doot" : NSWorkspace.shared.frontmostApplication?.localizedName ?? "none") key=\(window.isKeyWindow) responder=\(responder) undo=\(undo) redo=\(redo)")
         let all = model.allItems()
         let counts = ViewKind.allCases.compactMap { model.count($0, from: all) }.map(String.init).joined(separator: " ")

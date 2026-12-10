@@ -25,8 +25,29 @@ public enum LinkRules {
         let labels = host.split(separator: ".")
         if labels.count < 2 { return true }                         // localhost, nas
         if labels.allSatisfy({ $0.allSatisfy(\.isNumber) }) { return true } // IPv4
+        // Every other form inet_aton reads as an address: 0x7f.0.0.1, 017700000001.
+        var address = in_addr()
+        if inet_aton(host, &address) != 0 { return true }
         let suffixes = ["localhost", "local", "lan", "internal", "home.arpa"]
         return suffixes.contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
+
+    /// An address on this Mac or a private network, as resolved for a public
+    /// name (4 or 16 bytes): loopback, private, link-local, carrier-grade
+    /// NAT, unspecified, multicast and broadcast; IPv4-mapped IPv6 by its IPv4.
+    public static func isPrivateAddress(_ a: [UInt8]) -> Bool {
+        switch a.count {
+        case 4:
+            return a[0] == 10 || a[0] == 127 || a[0] == 0 || a[0] >= 224
+                || (a[0] == 169 && a[1] == 254) || (a[0] == 172 && (16...31).contains(a[1]))
+                || (a[0] == 192 && a[1] == 168) || (a[0] == 100 && a[1] & 0xC0 == 64)
+        case 16:
+            if a[0..<10].allSatisfy({ $0 == 0 }), a[10] == 0xFF, a[11] == 0xFF { return isPrivateAddress(Array(a[12...])) }
+            if a[0..<15].allSatisfy({ $0 == 0 }), a[15] <= 1 { return true }       // :: and ::1
+            return a[0] & 0xFE == 0xFC || (a[0] == 0xFE && a[1] & 0xC0 == 0x80) || a[0] == 0xFF
+        default:
+            return true
+        }
     }
 
     /// Open Link opens only the schemes Doot stores (never `file:` or an app's own).

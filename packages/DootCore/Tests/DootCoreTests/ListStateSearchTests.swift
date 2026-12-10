@@ -22,6 +22,26 @@ extension Harness {
         #expect(!h.state.menuState(h.tasks).isChecked(.today))
     }
 
+    @Test func typingSelectsTheFirstResultEvenIfTheRowWasAMatch() {
+        var h = Harness()
+        h.show(.upcoming)
+        h.select("Renew domain name")
+        h.search("renew")
+        #expect(h.selected == ["Reply to landlord about renewal"])
+        h.select("Renew passport")
+        h.search("renew ")
+        #expect(h.selected == ["Reply to landlord about renewal"])
+    }
+
+    @Test func theFirstCharacterClosesAnOpenCard() {
+        var h = Harness()
+        h.open("Call the bank")
+        h.setDraft("Call the bank now")
+        h.search("c")
+        #expect(h.state.editor == nil)
+        #expect(h.record("Call the bank now") != nil)
+    }
+
     @Test func doneTodayStaysLiveEarlierDoneUnderDone() {
         var h = Harness()
         h.search("e")

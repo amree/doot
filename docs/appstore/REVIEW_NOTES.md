@@ -8,11 +8,10 @@ Paste the block under "Notes" into App Store Connect → App Review Information 
 Notes (limit 4000 characters; this block is 3,138, recount after edits).
 Attach the recording made from the script further down.
 
-Steps marked **(confirm against the build)** describe features not built or
-not checked yet (link titles in M5; search, notes and the appearance setting
-in M6). In the Notes block, steps 3 (link title), 5 (note, search) and 6
-(Fetch Link Titles, appearance) depend on them; the block carries no markers
-because it is pasted as is. Fix the wording against the build before submitting.
+Link titles (M5), notes, search and the appearance setting (M6) are built
+and each step below was checked against the build by drive. One marker is
+left, on step 10: which pastes carry a clipboard title needs a person with
+real apps (RELEASE, M5 human list).
 
 **Order:** the site must be live first. Step 3 of the notes and steps 3 and 10
 of the recording paste https://doot.amree.dev, and the privacy and support
@@ -61,7 +60,6 @@ nothing from other companies' products on screen.
    ("Fri …"). Press Return. The panel closes and Safari is still in front.
 3. **Paste a link.** In Safari, copy the address bar (⌘L, ⌘C). Press ⌥Space,
    press ⌘V. Wait for the title to change to the page's title. Press Return.
-   **(confirm against the build)**
 4. **Add another, keep going.** Press ⌥Space, type `Send invoice tomorrow`,
    press ⇧Return (the panel stays open), type `Book dentist`, press Return.
 5. **The main window.** Click Doot in the Dock. ⌘1 Inbox (the link task and
@@ -71,13 +69,11 @@ nothing from other companies' products on screen.
    (it moves to Today, In progress); ⌘2 to show it. Select "Book dentist" in
    the Inbox, press ⇧⌘D, type `mon`, Return. Press ⌘K on another task to mark
    it done, then ⌘4 to show Done.
-7. **Notes.** Press Return on a task, add a line to its note, close it
-   **(confirm against the build)**.
+7. **Notes.** Press Return on a task, press Tab, type a line in its note,
+   press ⌘↩ to close it; the row shows a small note glyph.
 8. **Search.** ⌘F, type `bank`, ↓ to the result, Esc to leave the search.
-   **(confirm against the build)**
 9. **Settings.** ⌘, . Show the shortcut recorder, Launch at Login (off), and
-   the appearance setting: switch to Dark and back **(confirm against the
-   build)**. Turn **Fetch Link Titles** off. Close Settings.
+   the appearance setting: switch to Dark and back. Turn **Fetch Link Titles** off. Close Settings.
 10. **Offline title.** Press ⌥Space and paste a link Safari did not copy
     (type `https://doot.amree.dev/support` in TextEdit, select it, ⌘C): the
     title stays a host-and-path fallback, as nothing is fetched. A link

@@ -56,7 +56,7 @@ TODO, IN PROGRESS, DONE
 Three states and no more. Mark what you are working on, and it stays at the top of Today until it is done.
 
 NOTES AND SEARCH
-Add a note to any task. Search finds any task by its title, note or link, including finished ones, and tells you where it lives.
+Add a note to any task. Search finds any task by its title, note or link, including finished ones, and shows each one's date.
 
 MADE FOR THE KEYBOARD
 Every command is in the menu bar, and nearly all have a shortcut. Move with the arrow keys, change a status with one key, set a date without touching the mouse. Light, dark, or follows the system.

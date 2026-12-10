@@ -734,13 +734,9 @@ public struct ListState: Equatable, Sendable {
     /// 11), so the result is on screen. Every open task has one home, so it
     /// is always found (RESEARCH Part 6).
     private mutating func reveal(_ ids: Set<UUID>, _ w: inout Work) {
+        // Undo during a search: among the results it stays; otherwise `show`
+        // below ends the search, even into the same view (RESEARCH Part 4, 4).
         var visible = ids.intersection(rows(w.tasks))
-        // Undo during a search: among the results, or the search ends and
-        // the rule below applies (RESEARCH Part 4, 4).
-        if visible.isEmpty, isSearching {
-            leaveSearch(&w)
-            visible = ids.intersection(rows(w.tasks))
-        }
         if visible.isEmpty, let kind = ViewRules.view(showing: ids, tasks: w.tasks.map(info),
                                                       markedDoneFromInProgress: keptInProgress,
                                                       keptInPlace: keptInPlace, now: today, calendar: calendar) {

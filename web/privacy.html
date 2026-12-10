@@ -35,11 +35,12 @@
 <ul>
 <li>It downloads only that page’s HTML, from the link’s website, and stops once it has the title. It loads no images, icons, scripts or other files the page refers to.</li>
 <li>If the website redirects to another address, Doot follows the redirect, as a browser would.</li>
+<li>It identifies itself as Safari with “Doot/1.0” added, so sites that expect a browser answer it, and they can tell Doot asked. It does not send your version of macOS.</li>
 <li>It sends no cookies and stores none, so the website sees a visitor who isn’t logged in. Like any web request, it sees your IP address.</li>
 <li>Nothing else goes with it: not your tasks, not who you are. Nothing goes to the developer or to any other service.</li>
 </ul>
 <p>When your browser copies a link it often copies the page’s title too. Doot then uses that title, which needs no network at all.</p>
-<p>You can turn fetching off: <b>Settings → Fetch Link Titles</b>, or <b>Doot → Fetch Link Titles</b> in the menu bar. With it off, Doot fetches nothing; a link keeps a title made from its address. Links to your own Mac or local network (localhost, <code>.local</code> names, private addresses) are never fetched.</p>
+<p>You can turn fetching off: <b>Settings → Fetch Link Titles</b>, or <b>Doot → Fetch Link Titles</b> in the menu bar. With it off, Doot fetches nothing; a link keeps a title made from its address. Links to your own Mac or local network are not fetched: localhost, <code>.local</code> names, any address written as numbers, and names whose address is private when Doot looks them up.</p>
 
 <h2>The clipboard</h2>
 <p>When the capture panel opens, Doot asks macOS only whether the clipboard holds a link, so it can offer “press ⌘V”. It reads what is on the clipboard only when you paste.</p>

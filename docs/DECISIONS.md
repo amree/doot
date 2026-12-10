@@ -4,6 +4,17 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (the M6 review fixes)
+
+From `docs/reviews/M6.md`:
+- **Must-fix 1, a crash on ⌘Z.** The note and the draft field editor registered their typing with the window's undo manager; after the card closed those actions pointed at a freed view and ⌘Z crashed (SIGSEGV in `-[_NSUndoStack popAndInvoke]`). Both now have their own `UndoManager` (`OwnUndoTextView`): ⌘Z and ⇧⌘Z undo typing while there is typing to undo, and otherwise pass to the window (the list's undo, as before). The field editor, one per window, empties its stack when it resigns. `note-undo.drive` runs the review's sequence, an existing task's note and the panel; it exited 139 before the fix and passes after, with no new crash report.
+- **Should-fix 2:** the shortcuts window shows the capture shortcut as recorded, read each time it opens ("None … set one in Settings" when it is off).
+- **Should-fix 3, the local network.** Any host `inet_aton` reads as an address (`0x7f.0.0.1`, `2130706433`, `017700000001`, `127.1`) and every IPv6 literal is a local host. A public name is looked up first (`getaddrinfo`, off the main actor) and not fetched when any of its addresses is loopback, private, link-local, CGNAT, unspecified, multicast or broadcast (`LinkRules.isPrivateAddress`, IPv4-mapped IPv6 by its IPv4); a redirect is checked the same way. Known limit: the check is before the request, so a name that changes its answer in between (DNS rebinding) is not caught; a per-connection check would need a custom network stack. Tests and drive inject the lookup, so neither touches DNS.
+- **Should-fix 4:** the five surviving mutants now fail tests (a word across two fields, the first result selected, the card closed by the first character, IPv6 literals); the undo-outside-the-results one was equivalent, because `show` already leaves the search, so that branch of `reveal` is deleted.
+- **Should-fix 5:** the review notes' markers are gone for built steps; step 10 keeps one (which pastes carry a clipboard title needs a person).
+- **Should-fix 6, the User-Agent** (coordinator's choice, user may revisit): Safari's string with " Doot/1.0" added, so sites that expect a browser answer and can still tell Doot asked; no macOS build. The privacy page says so. This replaces the M6 entry's plain Safari string.
+- **Nits:** the listing and site say search "shows each one's date"; drive prints a hint when a crash dialog is frontmost. Not done: tinting the date phrase while the note has the keys (drawing it into the field's attributed value would let typed text take the accent colour); the shortcuts window's fixed size.
+
 ## 2026-12-10 (milestone 6: search, notes, appearance, polish; the M5 review)
 
 **Confirmed by the user (M6-EXTRAS):** Return on a search result opens the card in place (RESEARCH Part 4, 6). One plain-text note per task, option B of RESEARCH Part 5, in the card and the capture panel through the shared draft. An Appearance setting, System / Light / Dark.

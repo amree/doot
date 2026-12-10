@@ -12,7 +12,7 @@ import Testing
 }
 
 @Suite struct ShortcutMapTests {
-    let all = ShortcutMap.groups.flatMap(\.items)
+    let all = ShortcutMap.groups(capture: "⌥Space").flatMap(\.items)
 
     @Test func listsTheMenuShortcutsAndTheNewOnes() {
         for keys in ["⌘N", "⌘F", "⌘0", "⌘/", "⌥⌘K", "⇧⌘D", "⇧⌘R", "⌘⌫", "⇧⌘↩", "⌥Space"] {
@@ -20,8 +20,14 @@ import Testing
         }
     }
 
+    @Test func showsTheCaptureShortcutAsSet() {
+        #expect(ShortcutMap.groups(capture: "⌃⌥K")[0].items.map(\.keys) == ["⌃⌥K"])
+        #expect(!ShortcutMap.groups(capture: "⌃⌥K").flatMap(\.items).contains { $0.keys.contains("⌥Space") })
+        #expect(ShortcutMap.groups(capture: nil)[0].items[0].action.contains("off"))
+    }
+
     @Test func noKeyTwiceInOneGroup() {
-        for group in ShortcutMap.groups {
+        for group in ShortcutMap.groups(capture: "⌥Space") {
             let keys = group.items.map(\.keys)
             #expect(Set(keys).count == keys.count, "\(group.title)")
             #expect(!group.items.isEmpty)

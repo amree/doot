@@ -27,10 +27,11 @@ public struct LinkFetch: Equatable, Sendable {
         enabled && ["http", "https"].contains(url.scheme?.lowercased() ?? "") && !LinkRules.isLocalHost(url)
     }
 
-    /// Safari's frozen User-Agent: no app name and no macOS build (review M5
-    /// should-fix 4), so the site learns no more than from any Mac browser.
+    /// Safari's frozen User-Agent with "Doot/1.0" added: honest about what
+    /// asks, compatible with sites that expect a browser, and no macOS build
+    /// (review M5 should-fix 4; coordinator's choice on review M6 should-fix 6).
     public static let userAgent =
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15 Doot/1.0"
 
     /// A redirect is followed only to http or https, and never to this Mac
     /// or the local network (a public page could otherwise send the fetch there).
@@ -95,15 +96,56 @@ public protocol LinkFetching: Sendable {
 /// The real fetch, on its own ephemeral session.
 public final class SessionLinkFetcher: NSObject, LinkFetching, URLSessionTaskDelegate {
     private let session: URLSession
+    /// The host's addresses. A public name that resolves to this Mac or a
+    /// private network is not fetched (review M6 should-fix 3). Tests and
+    /// drive pass their own, so nothing is looked up.
+    public typealias Resolver = @Sendable (String) async -> [[UInt8]]
+    private let resolve: Resolver
 
-    public init(configuration: URLSessionConfiguration = LinkFetch.configuration()) {
+    public init(configuration: URLSessionConfiguration = LinkFetch.configuration(),
+                resolve: @escaping Resolver = SessionLinkFetcher.systemResolve) {
         session = URLSession(configuration: configuration)
+        self.resolve = resolve
+    }
+
+    /// Whether `url`'s host resolves to a private address. A name that does
+    /// not resolve is left to the request, which then fails on its own.
+    // ponytail: checked before the request, so a name that changes its
+    // answer between the two (DNS rebinding) is not caught; a per-connection
+    // address check would need a custom network stack.
+    private func resolvesPrivate(_ url: URL?) async -> Bool {
+        guard let host = url?.host() else { return false }
+        return await resolve(host).contains(where: LinkRules.isPrivateAddress)
+    }
+
+    /// `getaddrinfo`, off the main actor.
+    public static let systemResolve: Resolver = { host in
+        await Task.detached {
+            var hints = addrinfo()
+            hints.ai_socktype = SOCK_STREAM
+            var list: UnsafeMutablePointer<addrinfo>?
+            guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return [] }
+            defer { freeaddrinfo(first) }
+            var out: [[UInt8]] = []
+            var next: UnsafeMutablePointer<addrinfo>? = first
+            while let ai = next {
+                if ai.pointee.ai_family == AF_INET, let sa = ai.pointee.ai_addr {
+                    var addr = sa.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+                    out.append(withUnsafeBytes(of: &addr) { Array($0) })
+                } else if ai.pointee.ai_family == AF_INET6, let sa = ai.pointee.ai_addr {
+                    var addr = sa.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
+                    out.append(withUnsafeBytes(of: &addr) { Array($0) })
+                }
+                next = ai.pointee.ai_next
+            }
+            return out
+        }.value
     }
 
     /// nil when the request failed (offline, timeout, refused redirect to
     /// another scheme ends on the 3xx response instead).
     public func fetch(_ url: URL) async -> LinkFetch? {
-        guard LinkFetch.allowsRedirect(to: url) else { return nil }
+        guard LinkFetch.allowsRedirect(to: url), await !resolvesPrivate(url) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("text/html", forHTTPHeaderField: "Accept")
         request.setValue(LinkFetch.userAgent, forHTTPHeaderField: "User-Agent")
@@ -138,6 +180,7 @@ public final class SessionLinkFetcher: NSObject, LinkFetching, URLSessionTaskDel
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                            newRequest request: URLRequest) async -> URLRequest? {
-        LinkFetch.allowsRedirect(to: request.url) ? request : nil
+        guard LinkFetch.allowsRedirect(to: request.url), await !resolvesPrivate(request.url) else { return nil }
+        return request
     }
 }

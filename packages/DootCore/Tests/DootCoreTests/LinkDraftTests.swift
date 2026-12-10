@@ -568,8 +568,42 @@ import Testing
         #expect(c.timeoutIntervalForResource == 5)
     }
 
+    /// stub.test resolves to a public address; private.test to a LAN one.
     func fetcher() -> SessionLinkFetcher {
-        SessionLinkFetcher(configuration: LinkFetch.configuration(protocolClasses: [StubProtocol.self]))
+        SessionLinkFetcher(configuration: LinkFetch.configuration(protocolClasses: [StubProtocol.self]),
+                           resolve: { $0 == "private.test" ? [[192, 168, 1, 5]] : [[93, 184, 216, 34]] })
+    }
+
+    @Test func aPublicNameThatResolvesPrivateIsNotFetched() async {
+        StubProtocol.reset()
+        #expect(await fetcher().fetch(URL(string: "https://private.test/page")!) == nil)
+        #expect(StubProtocol.requests.isEmpty)
+    }
+
+    @Test func aRedirectToANameThatResolvesPrivateIsRefused() async {
+        StubProtocol.reset()
+        let r = await fetcher().fetch(URL(string: "https://stub.test/to-private")!)
+        #expect(r?.status == 302)
+        #expect(StubProtocol.requests == ["https://stub.test/to-private"])
+    }
+
+    @Test func privateAddresses() {
+        for a: [UInt8] in [[10, 0, 0, 1], [127, 0, 0, 1], [192, 168, 1, 1], [172, 16, 0, 1], [172, 31, 9, 9], [169, 254, 1, 1],
+                           [100, 64, 0, 1], [0, 0, 0, 0], [224, 0, 0, 1], [255, 255, 255, 255]] {
+            #expect(LinkRules.isPrivateAddress(a), "\(a)")
+        }
+        for a: [UInt8] in [[93, 184, 216, 34], [172, 32, 0, 1], [100, 128, 0, 1], [8, 8, 8, 8]] {
+            #expect(!LinkRules.isPrivateAddress(a), "\(a)")
+        }
+        let v6 = { (head: [UInt8], tail: [UInt8]) in head + [UInt8](repeating: 0, count: 16 - head.count - tail.count) + tail }
+        #expect(LinkRules.isPrivateAddress(v6([], [1])))                        // ::1
+        #expect(LinkRules.isPrivateAddress(v6([], [])))                         // ::
+        #expect(LinkRules.isPrivateAddress(v6([0xFC], [1])))                    // fc00::/7
+        #expect(LinkRules.isPrivateAddress(v6([0xFD, 0x12], [1])))
+        #expect(LinkRules.isPrivateAddress(v6([0xFE, 0x80], [1])))              // fe80::/10
+        #expect(LinkRules.isPrivateAddress(v6([], [0xFF, 0xFF, 192, 168, 0, 1]))) // ::ffff:192.168.0.1
+        #expect(!LinkRules.isPrivateAddress(v6([0x26, 0x06, 0x47, 0x00], [1]))) // 2606:4700::1
+        #expect(!LinkRules.isPrivateAddress(v6([], [0xFF, 0xFF, 8, 8, 8, 8])))
     }
 
     @Test func fetchesTheHeadAndStatus() async {
@@ -608,7 +642,8 @@ import Testing
         StubProtocol.reset()
         _ = await fetcher().fetch(URL(string: "https://stub.test/page")!)
         #expect(StubProtocol.agents == [LinkFetch.userAgent])
-        #expect(!LinkFetch.userAgent.contains("Doot") && !LinkFetch.userAgent.contains("Darwin"))
+        #expect(LinkFetch.userAgent.hasSuffix("Safari/605.1.15 Doot/1.0"))
+        #expect(!LinkFetch.userAgent.contains("Darwin") && !LinkFetch.userAgent.contains("CFNetwork"))
     }
 
     @Test func headEndInAnyCaseAndAcrossChunks() {
@@ -620,7 +655,9 @@ import Testing
     }
 
     @Test func localAndPrivateHostsAreNotFetched() {
-        for s in ["https://localhost:8443/", "http://nas/x", "https://nas.local/x", "http://192.168.1.1/admin",
+        for s in ["http://[::1]/", "http://[fe80::1]/", "http://[fc00::1]/", "http://0x7f.0.0.1/", "http://2130706433/",
+                  "http://017700000001/", "http://127.1/", "http://[::ffff:8.8.8.8]/", "http://[64:ff9b::8.8.8.8]/",
+                  "https://localhost:8443/", "http://nas/x", "https://nas.local/x", "http://192.168.1.1/admin",
                   "http://[fe80::1]/", "http://10.0.0.2", "https://router.lan", "https://box.home.arpa/", "https://x.internal/"] {
             #expect(LinkRules.isLocalHost(URL(string: s)!), "\(s)")
             #expect(!LinkFetch.shouldFetch(URL(string: s)!, enabled: true), "\(s)")
@@ -679,7 +716,7 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
             let r = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": target])!
             client.urlProtocol(self, wasRedirectedTo: URLRequest(url: URL(string: target)!), redirectResponse: r)
             // Refused: the redirect response is the answer.
-            if !LinkFetch.allowsRedirect(to: URL(string: target)) {
+            if !LinkFetch.allowsRedirect(to: URL(string: target)) || target.contains("private.test") {
                 client.urlProtocol(self, didReceive: r, cacheStoragePolicy: .notAllowed)
                 client.urlProtocolDidFinishLoading(self)
             }
@@ -692,6 +729,7 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
         case "/redirect": redirect(to: "https://stub.test/login")
         case "/login": respond(200, [:], Data("<title>Acme</title>".utf8))
         case "/to-file": redirect(to: "file:///etc/hosts")
+        case "/to-private": redirect(to: "https://private.test/admin")
         default: respond(404)
         }
     }
