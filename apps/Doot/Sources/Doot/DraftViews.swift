@@ -260,6 +260,52 @@ extension View {
     func draftColumn() -> some View { coordinateSpace(.named(DraftColumn.space)) }
 }
 
+/// The draft's vertical rhythm (user report 2026-12-10: "feels tight"), one
+/// place for the capture panel, the ⌘N card and an open card: title, note,
+/// chips row, then the key hints when the draft has them.
+struct DraftRhythm {
+    var titleToNote: CGFloat = 8
+    /// From the note (or the title, while the panel's note is hidden) to the chips.
+    var toChips: CGFloat = 12
+    var chipsToHints: CGFloat = 10
+
+    /// Both cards (13 pt title).
+    static let card = DraftRhythm()
+    /// The panel's 22 pt title keeps its wider gaps (it was never tight).
+    static let panel = DraftRhythm(titleToNote: 16, toChips: 16)
+    /// A card's padding above the title and below its last row.
+    static let cardPadding: CGFloat = 15
+}
+
+/// The draft's rows in a `DraftRhythm`, in the draft's coordinate space
+/// (`DraftColumn`). A missing note (`if` false) takes no space.
+struct DraftStack<Title: View, Note: View, Chips: View, Hints: View>: View {
+    var rhythm = DraftRhythm.card
+    @ViewBuilder let title: Title
+    @ViewBuilder let note: Note
+    @ViewBuilder let chips: Chips
+    @ViewBuilder let hints: Hints
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            title
+            note.padding(.top, rhythm.titleToNote)
+            chips.padding(.top, rhythm.toChips)
+            hints.padding(.top, rhythm.chipsToHints)
+        }
+        .draftColumn()
+    }
+}
+
+extension DraftStack where Hints == EmptyView {
+    /// No hints row (an open card, whose ⌘↩ sits on the chips row; the panel,
+    /// whose hints are under its hairline).
+    init(rhythm: DraftRhythm = .card, @ViewBuilder title: () -> Title, @ViewBuilder note: () -> Note,
+         @ViewBuilder chips: () -> Chips) {
+        self.init(rhythm: rhythm, title: title, note: note, chips: chips, hints: { EmptyView() })
+    }
+}
+
 /// What the note reports. The owner applies each to its draft.
 struct DraftNoteActions {
     var text: (String) -> Void

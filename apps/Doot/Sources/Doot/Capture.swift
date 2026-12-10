@@ -343,7 +343,7 @@ struct CaptureView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 16) {
+            DraftStack(rhythm: .panel) {
                 HStack(spacing: 10) {
                     Image(systemName: "circle")
                         .resizable()
@@ -355,6 +355,7 @@ struct CaptureView: View {
                         .frame(height: 28)
                         .draftTitleX($titleX)
                 }
+            } note: {
                 // Canvas "Capture, note open": under the title, hidden until Tab.
                 if capture.draft.noteOpen {
                     DraftNote(text: capture.draft.note, font: .systemFont(ofSize: 15), color: .labelColor.withAlphaComponent(0.8),
@@ -362,13 +363,13 @@ struct CaptureView: View {
                               made: { capture.noteView = $0 })
                         .padding(.leading, titleX)
                 }
+            } chips: {
                 // At the title's text, as in both cards (review trash.md should-fix 3;
                 // the canvas Capture frames put them under the circle: DECISIONS).
                 DraftChips(draft: capture.draft, removeDate: capture.removeDate, removeLink: capture.removeLink)
                     .frame(height: 24)
                     .padding(.leading, titleX)
             }
-            .draftColumn()
             .padding(.horizontal, 24)
             .padding(.top, 22)
             .padding(.bottom, 18)

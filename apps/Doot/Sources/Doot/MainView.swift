@@ -540,7 +540,7 @@ struct TaskRow: View {
     /// field, the note, then chips for status, date and link, and the ⌘↩ hint.
     private var card: some View {
         let id = item.id
-        return VStack(alignment: .leading, spacing: 6) {
+        return DraftStack {
             HStack(spacing: 8) {
                 glyph
                 DraftField(text: model.draft, label: "Title", font: .preferredFont(forTextStyle: .body), actions: DraftFieldActions(
@@ -555,6 +555,7 @@ struct TaskRow: View {
                     .draftTitleX($titleX)
             }
             .frame(height: 22)
+        } note: {
             DraftNote(text: model.note, font: .systemFont(ofSize: 13), actions: DraftNoteActions(
                 text: { model.note = $0 },
                 backToTitle: { fields.focusTitle() },
@@ -563,6 +564,7 @@ struct TaskRow: View {
                 focus: { if !$0 { CardFields.closeIfLeft(id, model) } }),
                 made: { fields.note = $0 })
                 .padding(.leading, titleX)
+        } chips: {
             HStack(spacing: 8) {
                 Menu {
                     ForEach(Status.allCases, id: \.self) { status in
@@ -602,8 +604,7 @@ struct TaskRow: View {
             }
             .padding(.leading, titleX)
         }
-        .draftColumn()
-        .padding(.vertical, 8)
+        .padding(.vertical, DraftRhythm.cardPadding)
         .background { CardBackground() }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
@@ -698,7 +699,7 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
 
     var body: some View {
         let id = item.id
-        VStack(alignment: .leading, spacing: 6) {
+        DraftStack {
             HStack(spacing: 8) {
                 glyph
                 DraftField(draft: draft, font: .preferredFont(forTextStyle: .body), actions: DraftFieldActions(
@@ -716,6 +717,7 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                     .draftTitleX($titleX)
             }
             .frame(height: 22)
+        } note: {
             DraftNote(text: draft.note, font: .systemFont(ofSize: 13), actions: DraftNoteActions(
                 text: { model.note = $0 },
                 backToTitle: { fields.focusTitle() },
@@ -727,14 +729,15 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                 }),
                 made: { fields.note = $0 })
                 .padding(.leading, titleX)
+        } chips: {
             DraftChips(draft: draft, removeDate: { model.removeDraftDate() }, removeLink: { model.removeDraftLink() })
                 .frame(height: 22)
                 .padding(.leading, titleX)
+        } hints: {
             DraftHints(draft: draft, dismissAdded: { model.dismissAdded() })
                 .padding(.leading, titleX)
         }
-        .draftColumn()
-        .padding(.vertical, 8)
+        .padding(.vertical, DraftRhythm.cardPadding)
         .background { CardBackground() }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)

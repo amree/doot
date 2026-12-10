@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (user feedback: the open card feels tight)
+
+**Decided by Claude, user may revisit:**
+- **One vertical rhythm for every draft, `DraftStack` and `DraftRhythm` in DraftViews.** The open card, the ⌘N card and the capture panel lay out title, note, chips row and (when present) key hints through the same view. Both cards: 15 pt padding top and bottom (was 8), title row to note 8 pt (was 6), note to chips 12 pt (was 6), chips to hints 10 pt (was 6, ⌘N card only). The note and chips still start at the title's text x (`titleX`). Checked by the build only: the user looks at it (user mode change 2026-12-10).
+- **The panel keeps its wider gaps** (`DraftRhythm.panel`: 16 pt title to note, 16 pt to the chips, padding 22/18 pt): it uses the same `DraftStack`, but the card numbers would have tightened its 22 pt title (18 pt of ink between title and note would have dropped to 10).
+- **Not changed, flagged:** the ⌘N card always reserves its chips row (22 pt), so with no chip there are 44 pt of blank between the note and the hints (12 + 22 + 10). Collapsing the empty row would make the card change height when a date is typed; left for the user to decide.
+
 ## 2026-12-10 (user feedback: "+ New task" looks like a task)
 
 **Decided by Claude, user chose option 1 (separate it; option 2, removing the row, may follow):**
