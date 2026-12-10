@@ -75,11 +75,13 @@ public enum DateRules {
     /// A date on a row (canvas, "Proposal (Q19)" frames): the weekday in the
     /// current week ("Fri"), the weekday and day in the current month
     /// ("Mon 14"), then the month ("Mon 4 Jan"), and the year when the date
-    /// is past or 11 months or more away, as the capture chip does.
+    /// is past or 11 months or more away, as the capture chip does. The short
+    /// forms are for today on; a past date (a Done overdue row) always says
+    /// its month, so "Tue" never reads as a day to come.
     public static func rowDate(_ due: Date, now: Date, calendar cal: Calendar) -> String {
         let today = cal.startOfDay(for: now)
-        if cal.isDate(due, equalTo: today, toGranularity: .weekOfYear) { return format(due, "EEE", cal) }
-        if cal.isDate(due, equalTo: today, toGranularity: .month) { return format(due, "EEE d", cal) }
+        if due >= today, cal.isDate(due, equalTo: today, toGranularity: .weekOfYear) { return format(due, "EEE", cal) }
+        if due >= today, cal.isDate(due, equalTo: today, toGranularity: .month) { return format(due, "EEE d", cal) }
         let soon = due >= today && due < cal.date(byAdding: .month, value: 11, to: today)!
         return format(due, soon ? "EEE d MMM" : "EEE d MMM yyyy", cal)
     }

@@ -43,6 +43,8 @@ import Testing
         #expect(text(8, 12, .todo, true)! == ("2d late", true))
         #expect(text(9, 12, .inProgress, false)! == ("1d late", true))
         #expect(text(8, 12, .done, true) == nil)
+        // A Done overdue row in Today's Overdue section: never "Tue" for a past day.
+        #expect(text(8, 12, .done, false)?.text == "Tue, 8 Dec 2026")
         #expect(text(10, 12, .todo, true) == nil)
         #expect(text(10, 12, .todo, false)! == ("Today", false))
         // Upcoming rows (canvas, "Proposal (Q19): Upcoming"): the weekday this

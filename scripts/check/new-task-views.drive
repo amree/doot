@@ -1,6 +1,6 @@
 # M2, reworked in M4.5: ⌘N gives the new task a date that keeps it in the
-# view (PLAN 3.4): Today today, Upcoming tomorrow (its first day, as Things
-# and Todoist do); in Done it adds to the Inbox.
+# view (PLAN 3.4): Today today, Upcoming tomorrow (its first day, DECISIONS
+# M4.5); in Done it adds to the Inbox.
 seed
 key cmd+n
 type Today task

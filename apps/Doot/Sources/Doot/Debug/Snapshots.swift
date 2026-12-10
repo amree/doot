@@ -76,6 +76,12 @@ enum Snapshots {
                 m.selection = []
             }),
             ("03-upcoming", true, { m, _ in m.show(.upcoming); m.selection = [] }),
+            // Canvas "Proposal (Q19): Upcoming, one list" is drawn after the two starts.
+            ("04-upcoming-one-home", true, { m, items in
+                m.setStatus(.inProgress, [find(items, "Prepare demo for sprint review").id, find(items, "Call the bank").id])
+                m.show(.upcoming)
+                m.selection = []
+            }),
             ("06-inbox", true, { m, _ in m.show(.inbox); m.selection = [] }),
             ("07-done", true, { m, _ in m.show(.done); m.selection = [] }),
             ("08-today-empty", false, { _, _ in }),

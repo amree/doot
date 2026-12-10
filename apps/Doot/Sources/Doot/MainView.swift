@@ -341,9 +341,13 @@ struct TaskRow: View {
                 .help("Open link")
             }
             if let due = dueText {
+                // Only overdue has a glyph, the flag (canvas, "Proposal (Q19)").
                 Button { model.openDatePopover(item.id) } label: {
-                    Label(due.text, systemImage: due.overdue ? "flag" : "calendar")
-                        .labelStyle(.titleAndIcon).imageScale(.small)
+                    if due.overdue {
+                        Label(due.text, systemImage: "flag").labelStyle(.titleAndIcon).imageScale(.small)
+                    } else {
+                        Text(due.text).monospacedDigit()
+                    }
                 }
                 .buttonStyle(.plain)
                 .font(.subheadline)

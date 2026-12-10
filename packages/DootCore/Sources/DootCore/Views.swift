@@ -196,7 +196,8 @@ public enum ViewRules {
         case .upcoming:
             let rows = byDue(mine)
             return nonEmpty(UpcomingRange.allCases.map { r in
-                (.upcoming(r), rows.filter { upcomingRange(of: $0.due!, now: now, calendar: cal) == r })
+                let (start, end) = range(r, now: now, calendar: cal)
+                return (.upcoming(r), rows.filter { t in start <= t.due! && end.map { t.due! < $0 } ?? true })
             })
         }
     }
@@ -221,8 +222,8 @@ public enum ViewRules {
     }
 
     /// The date a task added in this view gets, so it stays in the view
-    /// (PLAN 3.4): Today today, Upcoming tomorrow (its first day, as Things
-    /// and Todoist do). Inbox has none; Done adds to the Inbox.
+    /// (PLAN 3.4): Today today, Upcoming tomorrow (its first day; DECISIONS
+    /// M4.5). Inbox has none; Done adds to the Inbox.
     public static func newTaskDue(_ kind: ViewKind, now: Date, calendar cal: Calendar) -> Date? {
         switch kind {
         case .inbox, .done: nil

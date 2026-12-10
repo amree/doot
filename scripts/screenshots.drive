@@ -77,8 +77,13 @@ key cmd+2
 expect sections "In progress | Overdue | Today"
 expect counts 2 6 9
 shot .build/drive/dark-today-one-home.png
+key cmd+3
+expect missing "Prepare demo for sprint review"
+shot .build/drive/dark-upcoming-one-home.png
 appearance light
 wait 0.3
+shot .build/drive/light-upcoming-one-home.png
+key cmd+2
 shot .build/drive/light-today-one-home.png
 appearance dark
 wait 0.3
