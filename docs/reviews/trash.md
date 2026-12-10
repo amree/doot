@@ -72,3 +72,12 @@ Keep it, once must-fix 1 is in. What was run: ⌫ then Return is two keys to a p
 - A task deleted at 23:59 is purged 29 days and a minute later, under "Deleted after 30 days". Purge when more than 30 days have gone, or say "within 30 days".
 - A deleted row's link is still drawn as a button with "Open link (⌘O)" help and does nothing (`MainView.swift:491`). Draw it as text, as the days left are.
 - `App.swift:64`: the monitor takes ⌘⌫ in every editable text view, the shortcut recorder in Settings included; say so in the comment or skip the recorder.
+
+## Re-review
+
+`5958ceb`, `cd2bb29`, `f2bfd32`, on the debug build at `f2bfd32`, the same day. Narrow: the must-fix sequences, the purge triggers and its undo, the store shots. No must-fix remains.
+
+- **Must-fix 1 is fixed**, both sequences re-run with drive key events. Delete Immediately: the sheet names "Slack message (acme)"; ⌘⌫, ⌘Z, ⌘1 and ⌘N under it change nothing (view, counts and selection as before); Delete removes Slack only, and "acme/api#42 Crash on launch" is still in Recently Deleted. Empty from the Inbox: the sheet names 2 tasks; ⌘⌫, ⌫ and ⌘2 under it change nothing; Empty removes those 2 and no live task. The sheet now holds its ids in `ListState.pending`, every command returns early while it is set, and the menu items are off.
+- **The purge keeps unrelated undo.** Two tasks deleted, the clock moved 30 days on: both stay, because "Undo Delete Task" still names them. After a Delete Immediately (which clears the history) and a new "Mark as Done", the next day's purge removed the expired task and "Undo Mark as Done" was still there.
+- **Purge triggers: read, not run.** Only `NSCalendarDayChanged` and launch call `purgeIfNewDay` (`ListModel.swift:104`, `App.swift:52`); the clock, time zone and activation notifications only refresh the views, and `RecentlyDeleted.purgeDue` allows one purge per calendar day later than the last (tested). My activation probe did not count: Doot never came back to the front in it. The remaining risk, a clock set ahead across a day, is recorded in DECISIONS as asked.
+- **Store shots.** All seven are 2880 x 1800, no alpha. Shots 1 to 6 show Recently Deleted under Done with no badge, the counts are 5, 6 and 8 in each, and shot 1's chip now starts at the title's text (should-fix 3). Shot 7 is the Settings window, unchanged.
