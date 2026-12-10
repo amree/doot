@@ -10,8 +10,9 @@ DEV_STORE ?= $(CURDIR)/.build/dev/Doot.store
 build: ## debug build of the app
 	cd $(APP_DIR) && swift build
 
-test: ## run core tests
+test: ## run core tests, then the app's mapping tests
 	cd $(CORE_DIR) && swift test
+	cd $(APP_DIR) && swift test
 
 run: ## run the app unbundled and unsandboxed (dev) on a throwaway store; Ctrl-C quits it
 	cd $(APP_DIR) && swift build && DOOT_STORE=$(DEV_STORE) exec .build/debug/Doot

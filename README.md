@@ -33,6 +33,8 @@ apps/Doot/                  the app (SwiftPM executable)
     DatePopover.swift       the date popover: field, presets, calendar (DatePopoverState decides)
     Store.swift             the SwiftData container and the DOOT_STORE override
     Debug/                  debug builds only: Snapshots (make snapshots), Drive (make drive)
+  Tests/DootTests/          the app's own mapping: every TodoItem field is in TaskRecord and
+                            survives the round trip (undo snapshots records)
     Resources/              Info.plist, entitlements (ad-hoc and Mac App Store),
                             Assets.xcassets (accent colour), Doot.icon (placeholder icon)
 
@@ -77,7 +79,7 @@ docs/                       PLAN, RESEARCH, DECISIONS, RELEASE
 ## Commands
 
 ```sh
-make test      # core tests
+make test      # core tests, then the app's mapping tests
 make build     # debug build of the app
 make run       # debug build, unbundled and unsandboxed, on a throwaway store; Ctrl-C quits
 make app       # sandboxed, ad-hoc signed apps/Doot/.build/Doot.app

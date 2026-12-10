@@ -27,7 +27,14 @@ let package = Package(
                     "-Xlinker", "Sources/Doot/Resources/Info.plist",
                 ])
             ]
-        )
+        ),
+        // The app's own mapping to SwiftData (TodoItem ↔ TaskRecord), with an
+        // in-memory store. The rules are tested in DootCore.
+        .testTarget(
+            name: "DootTests",
+            dependencies: ["Doot", "DootCore"],
+            swiftSettings: [.defaultIsolation(MainActor.self)]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )
