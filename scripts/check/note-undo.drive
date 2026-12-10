@@ -1,0 +1,46 @@
+# Review M6 must-fix 1: ⌘Z after a card with a note has closed crashed
+# (the note's typing undo stayed on the window's stack, pointing at a freed
+# view). The review's sequence, then the same for an existing task, then
+# the panel. Doot must still be running at the end.
+seed
+key cmd+1
+key cmd+n
+type Call the plumber
+key tab
+type Quote Q-2291
+key esc
+expect undo "Undo Discard New Task"
+key cmd+z
+expect editing "Call the plumber"
+expect note "Quote Q-2291"
+key cmd+z
+key cmd+z
+key esc
+# An existing task: edit its note, close, then undo twice.
+key cmd+2
+key down
+key down
+key down
+expect selected "Review launch checklist"
+key return
+key tab
+type Check with Sam
+key cmd+return
+expect undo "Undo Edit Note"
+key cmd+z
+expect undo "Undo Discard New Task"
+# The next ⌘Z is the discard from before: back in the Inbox, open, no crash.
+key cmd+z
+expect view "Inbox"
+expect editing "Call the plumber"
+key esc
+# The panel: type, Tab, a note, Esc, then ⌘Z in the main window.
+hotkey
+type Buy milk
+key tab
+type 2 litres
+key esc
+expect panel closed
+key cmd+z
+key cmd+z
+expect panel closed

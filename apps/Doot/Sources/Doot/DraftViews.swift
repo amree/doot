@@ -155,8 +155,33 @@ struct DraftField: NSViewRepresentable {
 
 /// The field editor of every draft field: it knows when the change under
 /// way is a paste. One per window, made by `DraftFieldCell`.
-final class DraftFieldEditor: NSTextView {
+/// A text view whose typing undo is its own, never on the window's stack:
+/// there it outlived the card and ⌘Z crashed on a freed view (review M6
+/// must-fix 1). ⌘Z and ⇧⌘Z undo typing while there is typing to undo, then
+/// pass to the window (the list's undo).
+class OwnUndoTextView: NSTextView {
+    let typingUndo = UndoManager()
+    override var undoManager: UndoManager? { typingUndo }
+
+    @objc func undo(_ sender: Any?) { typingUndo.undo() }
+    @objc func redo(_ sender: Any?) { typingUndo.redo() }
+
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        if selector == #selector(undo(_:)) { return MainActor.assumeIsolated { typingUndo.canUndo } }
+        if selector == #selector(redo(_:)) { return MainActor.assumeIsolated { typingUndo.canRedo } }
+        return super.responds(to: selector)
+    }
+}
+
+final class DraftFieldEditor: OwnUndoTextView {
     private(set) var isPasting = false
+
+    /// Emptied when the field stops being edited (one editor serves every card).
+    override func resignFirstResponder() -> Bool {
+        let ok = super.resignFirstResponder()
+        if ok { typingUndo.removeAllActions() }
+        return ok
+    }
 
     private func pasting<T>(_ body: () -> T) -> T {
         isPasting = true
@@ -300,7 +325,7 @@ struct DraftNote: NSViewRepresentable {
 }
 
 /// The note's text view: knows when it has the keys, and takes ⌘↩ and ⇧⌘↩.
-final class DraftNoteTextView: NSTextView {
+final class DraftNoteTextView: OwnUndoTextView {
     weak var coordinator: DraftNote.Coordinator?
 
     /// Whether a note has the keys in the key window (a card stays open
