@@ -231,12 +231,7 @@ struct TaskList: View {
                     .listRowInsets(rowInsets)
                 }
                 if !rows.isEmpty, model.view != .done, model.view != .deleted, !model.isSearching {
-                    Button { model.newTask() } label: {
-                        // Not tertiary: tertiary is under 4.5:1 (review M1).
-                        Label("New task", systemImage: "plus").foregroundStyle(Color.metadata)
-                    }
-                    .buttonStyle(.plain)
-                    .frame(height: Layout.row)
+                    NewTaskRow { model.newTask() }
                     .opacity(dimmed ? 0.4 : 1)
                     .listRowSeparator(.hidden)
                     .listRowInsets(rowInsets)
@@ -335,6 +330,29 @@ struct TaskList: View {
 /// "In progress", "Overdue" with Reschedule, "Today", an Upcoming range with
 /// its dates in grey ("Next Week  14 – 20 Dec"), or a Done day: a 17 pt day
 /// number and the weekday. Then a hairline to the right edge (PLAN 9.1).
+/// "+ New task" at the end of a list: an action, not a task (user
+/// feedback 2026-12-10). A gap above, 11 pt tertiary text and a small plus
+/// at the section headers' edge, not in a task row's circle column.
+struct NewTaskRow: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: "plus").imageScale(.small)
+                Text("New task")
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color.tertiaryText)
+        }
+        .buttonStyle(.plain)
+        // 8 pt + the 24 pt frame's slack: about 15 pt of white between
+        // the last row and the text (measured at 2x).
+        .frame(height: 24)
+        .padding(.top, 8)
+    }
+}
+
 struct SectionHeader: View {
     let kind: ListSection.Kind
     let items: [TodoItem]
@@ -860,11 +878,21 @@ extension NSColor {
 }
 
 extension Color {
-    /// Grey for host labels, Done titles and "+ New task": PLAN 9.1's
+    /// Grey for host labels and Done titles: PLAN 9.1's
     /// secondary (#5C5C61 light, #AEAEB2 dark, 6.5:1 and 8.6:1). The system's
     /// secondaryLabelColor measured 3.9:1 on white, under the 4.5:1 text
     /// minimum. With Increase Contrast it becomes the label colour.
     static let metadata = Color(nsColor: .metadata)
+
+    /// "+ New task": quieter than `metadata`, still over 4.5:1 (the
+    /// system's tertiary is 1.9:1): #6E6E73 on white 5.1:1, #8E8E93 on the
+    /// dark list (#1F1F24) 5.0:1. With Increase Contrast, the label colour.
+    static let tertiaryText = Color(nsColor: NSColor(name: "tertiaryText") { appearance in
+        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return .labelColor }
+        return appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255, alpha: 1)
+            : NSColor(srgbRed: 0x6E / 255, green: 0x6E / 255, blue: 0x73 / 255, alpha: 1)
+    })
 
     /// The open card: white on the white list in light (lifted by its
     /// shadow), a raised grey in dark where a shadow does not show.

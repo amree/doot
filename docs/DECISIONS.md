@@ -4,6 +4,14 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (user feedback: "+ New task" looks like a task)
+
+**Decided by Claude, user chose option 1 (separate it; option 2, removing the row, may follow):**
+- **"+ New task" reads as an action, not the next task.** `NewTaskRow` in MainView, one small view so removing it later is one deletion: about 15 pt of white between the last row and the text (8 pt padding plus the 24 pt frame's slack, measured 15.5 pt at 2x), 11 pt `.subheadline` text and a small `plus`, 4 pt apart.
+- **The plus sits at the section headers' leading edge**, not in the status-circle column with the label under task titles: measured x = 498 px against "This Week" at 497 px. It lines up with the headers, so it reads as part of the list's frame rather than a row.
+- **Its grey is a new `Color.tertiaryText`**, quieter than `metadata` but over 4.5:1: #6E6E73 light, #8E8E93 dark. Measured from the screenshots (darkest glyph pixel against the list): 5.07:1 on white, 5.03:1 on #1F1F24. The label colour with Increase Contrast. Supersedes "+ New task" using `metadata` in the Text contrast entry below.
+- Behaviour unchanged: still a plain `Button` row without a tag (arrows skip it, same as before), shown in Inbox, Today and Upcoming, not in Done, Recently Deleted or search results. ⌘N and the toolbar + are untouched.
+
 ## 2026-12-10 (user requests: note alignment, Recently Deleted, ⌘⌫ in a card)
 
 **Decided by Claude overnight, user may revisit:**
