@@ -422,6 +422,25 @@ extension Calendar {
             #expect(range.start == start, "seed \(seed): \(r)")
             start = range.end ?? start
         }
+        // The section a date belongs in, worked out without ViewRules.range
+        // (review M4.5 should-fix 3): whole days from today counted on a
+        // UTC calendar from the year, month and day; the days into the week
+        // from the first weekday; then the year and month as numbers.
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let ymd = { (d: Date) in c.dateComponents([.year, .month, .day], from: d) }
+        let dayNumber = { (d: Date) in utc.date(from: ymd(d))!.timeIntervalSince1970 / 86_400 }
+        let intoWeek = (c.component(.weekday, from: today) - c.firstWeekday + 7) % 7
+        let (ty, tm) = (ymd(today).year!, ymd(today).month!)
+        func expectedRange(_ due: Date) -> UpcomingRange {
+            let days = Int((dayNumber(due) - dayNumber(today)).rounded())
+            if days <= 6 - intoWeek { return .thisWeek }
+            if days <= 13 - intoWeek { return .nextWeek }
+            let (y, m) = (ymd(due).year!, ymd(due).month!)
+            if y == ty, m == tm { return .thisMonth }
+            if y * 12 + m == ty * 12 + tm + 1 { return .nextMonth }
+            return .later
+        }
         let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         var last = tomorrow
         var order = -1
@@ -430,10 +449,9 @@ extension Calendar {
             let i = UpcomingRange.allCases.firstIndex(of: r)!
             #expect(i > order && !s.ids.isEmpty)
             order = i
-            let (rs, re) = ViewRules.range(r, now: now, calendar: c)
             for id in s.ids {
                 let due = byID[id]!.due!
-                #expect(rs <= due && (re.map { due < $0 } ?? true) && due >= last, "seed \(seed)")
+                #expect(expectedRange(due) == r && due >= last, "seed \(seed): \(due)")
                 last = due
             }
         }

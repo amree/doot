@@ -144,9 +144,13 @@ public enum ViewRules {
     /// whatever its date; no date is Inbox; due today or earlier is Today;
     /// anything later is Upcoming. Done tasks keep this home until the day
     /// they were completed ends; the Done view lists them too.
-    public static func home(_ t: TaskInfo, markedDoneFromInProgress kept: Set<UUID> = [],
+    /// `keptInPlace`: tasks started in Inbox or Upcoming that stay where they
+    /// were, by their date, until the view changes or the day ends
+    /// (DECISIONS, M4.5 review fixes).
+    public static func home(_ t: TaskInfo, markedDoneFromInProgress kept: Set<UUID> = [], keptInPlace: Set<UUID> = [],
                             now: Date, calendar cal: Calendar) -> ViewKind {
-        if t.status == .inProgress || (t.status == .done && kept.contains(t.id)) { return .today }
+        let started = t.status == .inProgress || (t.status == .done && kept.contains(t.id))
+        if started, !keptInPlace.contains(t.id) { return .today }
         guard let due = t.due else { return .inbox }
         return due < tomorrow(now: now, calendar: cal) ? .today : .upcoming
     }
@@ -158,10 +162,10 @@ public enum ViewRules {
     /// progress to Done today. They stay in Today's In progress section,
     /// where they were, rather than move (review M2, must-fix 1).
     public static func sections(_ kind: ViewKind, tasks: [TaskInfo], markedDoneFromInProgress kept: Set<UUID> = [],
-                                now: Date, calendar cal: Calendar) -> [ListSection] {
+                                keptInPlace: Set<UUID> = [], now: Date, calendar cal: Calendar) -> [ListSection] {
         let mine = tasks.filter {
             ListRules.isVisible(status: $0.status, completedAt: $0.completedAt, now: now, calendar: cal)
-                && home($0, markedDoneFromInProgress: kept, now: now, calendar: cal) == kind
+                && home($0, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now, calendar: cal) == kind
         }
         let byDue = { (ts: [TaskInfo]) in
             ts.sorted { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, due: $1.due, createdAt: $1.createdAt) }
@@ -186,27 +190,35 @@ public enum ViewRules {
         case .today:
             // In progress first, whatever its date; then overdue (Done ones
             // finished today stay there); then today's.
+            // Only dated tasks reach the date sections (`home`); an undated
+            // one would be a bug, and lands in Today rather than crashing.
             let isInProgress = { (t: TaskInfo) in t.status == .inProgress || (t.status == .done && kept.contains(t.id)) }
             let rest = mine.filter { !isInProgress($0) }
             return nonEmpty([
                 (.inProgress, byDue(mine.filter(isInProgress))),
-                (.overdue, byDue(rest.filter { $0.due! < today })),
-                (.today, byDue(rest.filter { $0.due! >= today })),
+                (.overdue, byDue(rest.filter { t in t.due.map { $0 < today } ?? false })),
+                (.today, byDue(rest.filter { t in t.due.map { $0 >= today } ?? true })),
             ])
         case .upcoming:
             let rows = byDue(mine)
             return nonEmpty(UpcomingRange.allCases.map { r in
                 let (start, end) = range(r, now: now, calendar: cal)
-                return (.upcoming(r), rows.filter { t in start <= t.due! && end.map { t.due! < $0 } ?? true })
+                return (.upcoming(r), rows.filter { t in
+                    guard let due = t.due else { return r == .later }
+                    return start <= due && end.map { due < $0 } ?? true
+                })
             })
         }
     }
 
     /// The sidebar count: tasks in the view that are not Done. Inbox, Today
-    /// and Upcoming add up to the open tasks. Done has no count (nil).
-    public static func count(_ kind: ViewKind, tasks: [TaskInfo], now: Date, calendar cal: Calendar) -> Int? {
+    /// and Upcoming add up to the open tasks. Done has no count (nil). The
+    /// Done-from-In-progress set is not needed (it holds only Done tasks);
+    /// a task started in place counts where it shows.
+    public static func count(_ kind: ViewKind, tasks: [TaskInfo], keptInPlace: Set<UUID> = [], now: Date,
+                             calendar cal: Calendar) -> Int? {
         guard kind != .done else { return nil }
-        return tasks.filter { $0.status != .done && home($0, now: now, calendar: cal) == kind }.count
+        return tasks.filter { $0.status != .done && home($0, keptInPlace: keptInPlace, now: now, calendar: cal) == kind }.count
     }
 
     /// The first view, in sidebar order, that shows any of `ids`: where undo
@@ -214,9 +226,9 @@ public enum ViewRules {
     /// 11). Every open task has a home, so nil only for ids that are gone or
     /// a Done task with no completion date.
     public static func view(showing ids: Set<UUID>, tasks: [TaskInfo], markedDoneFromInProgress kept: Set<UUID> = [],
-                            now: Date, calendar cal: Calendar) -> ViewKind? {
+                            keptInPlace: Set<UUID> = [], now: Date, calendar cal: Calendar) -> ViewKind? {
         ViewKind.allCases.first { kind in
-            sections(kind, tasks: tasks, markedDoneFromInProgress: kept, now: now, calendar: cal)
+            sections(kind, tasks: tasks, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now, calendar: cal)
                 .contains { !ids.isDisjoint(with: $0.ids) }
         }
     }

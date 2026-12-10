@@ -669,14 +669,94 @@ import Testing
         return h
     }
 
-    @Test func inProgressFromUpcomingLeavesUpcomingAndSelectsNeighbour() {
+    @Test func pInUpcomingKeepsRowInPlace() {
         var h = Harness()
         h.show(.upcoming)
         h.down(2)
         h.p()
-        #expect(!h.rows.contains("Follow up on API thread"))
-        #expect(h.selected == ["Prepare demo for sprint review"])
-        #expect(h.counts == [3, 5, 9])
+        #expect(h.statusOf("Follow up on API thread") == .inProgress)
+        #expect(h.rows.contains("Follow up on API thread"))
+        #expect(h.selected == ["Follow up on API thread"])
+        #expect(h.state.keptInPlace == [h.id("Follow up on API thread")])
+        #expect(h.counts == [3, 4, 10])
+    }
+
+    @Test func secondPTogglesTheSameRowBack() {
+        // Review M4.5 should-fix 2: P twice used to start the next row too.
+        var h = Harness()
+        h.show(.inbox)
+        h.p()
+        h.p()
+        #expect(h.statusOf("acme/api#42 Crash on launch") == .todo)
+        #expect(h.statusOf("Slack message (acme)") == .todo)
+        #expect(h.selected == ["acme/api#42 Crash on launch"])
+        #expect(h.state.keptInPlace.isEmpty)
+    }
+
+    @Test func startedRowMovesToTodayWhenTheViewChanges() {
+        var h = Harness()
+        h.show(.inbox)
+        h.p()
+        h.show(.today)
+        #expect(h.section(of: "acme/api#42 Crash on launch") == .inProgress)
+        h.show(.inbox)
+        #expect(!h.rows.contains("acme/api#42 Crash on launch"))
+        #expect(h.counts == [2, 5, 10])
+    }
+
+    @Test func startedRowMovesToTodayWhenTheDayEnds() {
+        var h = Harness()
+        h.show(.inbox)
+        h.p()
+        h.dayChanged(2026, 12, 11)
+        #expect(!h.rows.contains("acme/api#42 Crash on launch"))
+        #expect(h.state.keptInPlace.isEmpty)
+    }
+
+    @Test func undoOfStartRestoresPlaceAndRedoKeepsItInPlace() {
+        var h = Harness()
+        h.show(.upcoming)
+        h.p()
+        h.undo()
+        #expect(h.statusOf("Draft Q1 plan") == .todo)
+        #expect(h.state.keptInPlace.isEmpty)
+        h.redo()
+        #expect(h.statusOf("Draft Q1 plan") == .inProgress)
+        #expect(h.state.view == .upcoming)
+        #expect(h.rows.contains("Draft Q1 plan"))
+    }
+
+    @Test func spaceTwiceOnStartedRowInPlaceLeavesItAsItWas() {
+        var h = Harness()
+        h.show(.inbox)
+        h.p()
+        h.space()
+        #expect(h.statusOf("acme/api#42 Crash on launch") == .done)
+        #expect(h.rows.contains("acme/api#42 Crash on launch"))
+        h.space()
+        #expect(h.statusOf("acme/api#42 Crash on launch") == .inProgress)
+        #expect(h.rows.contains("acme/api#42 Crash on launch"))
+        #expect(h.selected == ["acme/api#42 Crash on launch"])
+    }
+
+    @Test func undoAfterStartingInUpcomingDoesNotLoseTheRow() {
+        // Review M4.5 should-fix 1, second case: P in Upcoming, then in Today
+        // Space; undo twice; Space again must not hide the row.
+        var h = Harness()
+        h.show(.upcoming)
+        h.p()
+        h.show(.today)
+        h.select("Draft Q1 plan")
+        h.space()
+        h.undo()
+        h.undo()
+        #expect(h.statusOf("Draft Q1 plan") == .todo)
+        #expect(h.state.view == .upcoming)
+        #expect(h.rows.contains("Draft Q1 plan"))
+        h.select("Draft Q1 plan")
+        h.space()
+        #expect(h.statusOf("Draft Q1 plan") == .done)
+        #expect(h.rows.contains("Draft Q1 plan"))
     }
 
     @Test func doneFromInProgressInTodayStaysInPlace() {
@@ -697,8 +777,7 @@ import Testing
         #expect(h.statusOf("Reply to landlord about renewal") == .todo)
     }
 
-    @Test(.disabled("open bug: M4.5 should-fix 1"))
-    func undoDoneFromInProgressRestoresKeptFlag() {
+    @Test func undoDoneFromInProgressRestoresKeptFlag() {
         var h = startedFollowUpInToday()
         h.space()
         h.space()
@@ -749,17 +828,15 @@ import Testing
         #expect(h.counts == [2, 6, 9])
     }
 
-    @Test func startingFromCardInInboxClosesCardKeepingTitle() {
+    @Test func startingFromCardInInboxKeepsCardOpen() {
         var h = Harness()
         h.show(.inbox)
         h.open()
         h.type(" now")
         h.p()
-        #expect(h.editing == nil)
-        #expect(h.statusOf("acme/api#42 Crash on launch now") == .inProgress)
+        #expect(h.editing == "acme/api#42 Crash on launch now")
+        #expect(h.statusOf("acme/api#42 Crash on launch") == .inProgress)
         #expect(h.undoName == "Undo Mark as In Progress")
-        h.undo()
-        #expect(h.statusOf("acme/api#42 Crash on launch") == .todo)
     }
 }
 

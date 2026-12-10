@@ -42,8 +42,10 @@ public struct UndoStep: Equatable, Sendable {
     public var parts: [Part]
 
     public enum Part: Equatable, Sendable {
-        /// Put these fields back on the tasks that still exist.
-        case restore([TaskRecord])
+        /// Put these fields back on the tasks that still exist, with their
+        /// place: `kept` were Done from In progress today, `inPlace` started
+        /// in place (`ListState.keptInProgress`, `.keptInPlace`).
+        case restore([TaskRecord], kept: Set<UUID> = [], inPlace: Set<UUID> = [])
         /// Insert these tasks again.
         case reinsert([TaskRecord])
         /// Delete these tasks.

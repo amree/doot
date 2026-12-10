@@ -359,7 +359,7 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | Quality | What Things does | What Doot does |
 |---|---|---|
 | Whitespace and bold type | Large bold list title with its icon, generous row spacing, no row separators. | No row separators and nothing in a row that the task does not have. Section headers are 13 pt semibold in sentence case with a hairline running to the right, replacing the small uppercase labels. The large in-content title and the 36 pt rows lost to the HIG (see below). |
-| Day headers | Upcoming shows a large day number with the weekday beside it (general knowledge, not in the sources). | Week and month views use a 17 pt bold day number plus the weekday ("14 Monday", "10 Today · Thursday"). Overdue days are red. |
+| Day headers | Upcoming shows a large day number with the weekday beside it (general knowledge, not in the sources). | The Done view uses a 17 pt bold day number plus the weekday ("10 Today · Thursday", "9 Wednesday"); Upcoming has one level of range headers and the date on each row (M4.5). |
 | Calm colour | Colour is a signal: the yellow star for Today, a red flag for a deadline. Titles and metadata are black and grey. | Rows are monochrome. The source host is grey with a link glyph, not indigo. Indigo is kept for selection, today and the two buttons. Red means overdue only. Amber and green appear only inside the status glyph. |
 | Restraint in a row | Small glyphs appear only when a to-do has a note, checklist or deadline. | A row shows the host only if it has a link and due text only if the header does not already say it. No empty placeholders. |
 | Open in place as a card | The row expands into a white card; the rest of the list fades; fields sit in one quiet line at the bottom. | Return or double-click opens the row as a card with the title and three chips: status, date, link. This replaces in-place title editing. It shows existing fields only; no notes. |
@@ -382,7 +382,7 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | Repeating to-dos | Needs recurrence rules and catch-up logic; out of scope for v1. |
 | Reminders and times | Deadlines are date only by decision; a time means notifications. |
 | This Evening | It splits a day by time, which date-only deadlines cannot express. Doot's "In progress" section does the comparable job of showing what you are on now. |
-| Start date separate from deadline | One date per task keeps the views simple calendar ranges. |
+| Start date separate from deadline | One date per task keeps every task in one home: Inbox, Today or Upcoming. |
 | Anytime and Someday | Inbox is the one place for undated tasks. |
 | Logbook | The Done view is the same idea, minus cancelled items and a separate trash. |
 | Magic Plus drag | It is a touch gesture for placing items in projects and headings. Doot has a plus button, Cmd-N and the hotkey. |
@@ -471,40 +471,7 @@ Title "Today", subtitle "Thu 10 Dec".
 - Section "TODAY": (todo) "Send November invoice" · (todo) "Review launch checklist" · right: "basecamp.com" · (done) "Book dentist"
 - "+ New task"
 
-Frames 2 to 5 below are the M2 brief for the four range views, superseded in M4.5 by the canvas frames "Proposal (Q19): Upcoming, one list" and "Proposal (Q19): Today, one home per task" (section 3.4). Kept as the record.
-
-**Frame 2. This Week** (This Week selected)
-Title "This Week", subtitle "7 – 13 Dec".
-- "TUE 8 DEC" in red: (todo) "Reply to landlord about renewal" · right: "2d late" in red
-- "TODAY · THU 10 DEC": (in progress) "ENG-123 Fix login redirect" · "linear.app" · (todo) "Send November invoice" · (todo) "Review launch checklist" · "basecamp.com" · (done) "Book dentist"
-- "FRI 11 DEC": (todo) "Draft Q1 plan"
-- "SAT 12 DEC": (todo) "Renew car insurance"
-- "+ New task"
-
-**Frame 3. Next Week** (Next Week selected)
-Title "Next Week", subtitle "14 – 20 Dec".
-- "MON 14 DEC": (todo) "Follow up on API thread" · "acme.slack.com"
-- "WED 16 DEC": (todo) "Prepare demo for sprint review"
-- "FRI 18 DEC": (todo) "Submit expense report"
-- "+ New task"
-
-**Frame 4. This Month** (This Month selected)
-Title "This Month", subtitle "December 2026". Same day-header pattern; the list is long, so let it run off the bottom of the window to show scrolling.
-- "TUE 8 DEC" (red): "Reply to landlord about renewal" · "2d late"
-- "TODAY · THU 10 DEC": the four today rows from frame 2
-- "FRI 11 DEC": "Draft Q1 plan"
-- "SAT 12 DEC": "Renew car insurance"
-- "MON 14 DEC": "Follow up on API thread" · "acme.slack.com"
-- "WED 16 DEC": "Prepare demo for sprint review"
-- "FRI 18 DEC": "Submit expense report"
-- "MON 21 DEC": "Plan year-end review"
-- "THU 31 DEC": "Back up laptop"
-
-**Frame 5. Next Month** (Next Month selected)
-Title "Next Month", subtitle "January 2027".
-- "MON 4 JAN": (todo) "Renew domain name"
-- "FRI 15 JAN": (todo) "File quarterly taxes"
-- "+ New task"
+Frames 2 to 5 (the M2 range views) were cut in M4.5; the canvas frames "Proposal (Q19): Upcoming, one list" and "Proposal (Q19): Today, one home per task" are the reference (section 3.4).
 
 **Frame 6. Inbox** (Inbox selected)
 Title "Inbox", subtitle "No date yet". No section headers.
@@ -608,7 +575,7 @@ Colour: indigo (#5B5BD6) as the single brand and accent colour, on a neutral bac
 | Done | `checkmark.circle.fill` |
 | Inbox | `tray` |
 | Today | `sun.max` |
-| Week and month views | `calendar` |
+| Upcoming | `calendar` |
 | Done view | `checkmark.circle` |
 | Link chip | `link` |
 | Date chip | `calendar.badge.clock` |

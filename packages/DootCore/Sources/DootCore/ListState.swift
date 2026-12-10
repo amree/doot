@@ -27,6 +27,11 @@ public struct ListState: Equatable, Sendable {
     /// Tasks marked Done from In progress today: they keep their place in
     /// Today's In progress section until the day changes (PLAN 3.4).
     public private(set) var keptInProgress: Set<UUID> = []
+    /// Tasks started (P, ⇧⌘K, the status menu) on a row in Inbox or
+    /// Upcoming: they stay in that view, by their date, until the view
+    /// changes or the day ends, as a Done row stays (DECISIONS, M4.5 review
+    /// fixes). So a second P toggles the same row back.
+    public private(set) var keptInPlace: Set<UUID> = []
 
     /// The open card.
     public enum Editor: Equatable, Sendable {
@@ -81,7 +86,7 @@ public struct ListState: Equatable, Sendable {
     /// The sections of a view (this one by default), top to bottom.
     public func sections(_ tasks: [TaskRecord], view kind: ViewKind? = nil) -> [ListSection] {
         ViewRules.sections(kind ?? view, tasks: tasks.map(info), markedDoneFromInProgress: keptInProgress,
-                           now: today, calendar: calendar)
+                           keptInPlace: keptInPlace, now: today, calendar: calendar)
     }
 
     /// The current view's rows in display order.
@@ -90,7 +95,7 @@ public struct ListState: Equatable, Sendable {
     }
 
     public func count(_ kind: ViewKind, _ tasks: [TaskRecord]) -> Int? {
-        ViewRules.count(kind, tasks: tasks.map(info), now: today, calendar: calendar)
+        ViewRules.count(kind, tasks: tasks.map(info), keptInPlace: keptInPlace, now: today, calendar: calendar)
     }
 
     public func hasOverdue(_ tasks: [TaskRecord]) -> Bool {
@@ -128,6 +133,7 @@ public struct ListState: Equatable, Sendable {
         guard !calendar.isDate(now, inSameDayAs: today) else { return }
         today = now
         keptInProgress = []
+        keptInPlace = []
         ensureSelection(in: rows(tasks))
     }
 
@@ -197,7 +203,7 @@ public struct ListState: Equatable, Sendable {
                 guard case .revert(let typed) = draft.cancel(current: record.title) else { return }
                 var fields = record
                 fields.title = typed
-                w.register("Revert Title", .restore([fields]))
+                w.register("Revert Title", s.snapshot([fields]))
             }
         }
     }
@@ -281,7 +287,8 @@ public struct ListState: Equatable, Sendable {
         run(tasks) { s, w in
             for part in step.parts.reversed() {
                 switch part {
-                case .restore(let records): s.replace(records, name: step.name, &w)
+                case .restore(let records, let kept, let inPlace):
+                    s.replace(records, kept: kept, inPlace: inPlace, name: step.name, &w)
                 case .reinsert(let records): s.insert(records, name: step.name, &w)
                 case .remove(let ids): s.delete(ids, name: step.name, &w)
                 case .reopenNew(let record): s.reopenNew(record, name: step.name, &w)
@@ -338,6 +345,7 @@ public struct ListState: Equatable, Sendable {
         datePopoverID = nil
         lastSelection[view] = selection
         view = kind
+        keptInPlace = []
         selection = ListRules.ensureSelection(lastSelection[kind] ?? [], in: rows(w.tasks))
     }
 
@@ -362,7 +370,7 @@ public struct ListState: Equatable, Sendable {
             let old = record
             record.title = title
             w.write(.update(record))
-            w.register("Edit Title", .restore([old]))
+            w.register("Edit Title", snapshot([old]))
         }
     }
 
@@ -385,14 +393,19 @@ public struct ListState: Equatable, Sendable {
         case .inProgress: "Mark as In Progress"
         case .todo: "Mark as Todo"
         }
+        let before = snapshot(items)
+        let visible = Set(rows(w.tasks))
         for i in items.indices {
             let id = items[i].id
             if new == .done, items[i].status == .inProgress { keptInProgress.insert(id) }
             let back = restoreInProgress && new == .todo && keptInProgress.contains(id)
             if new != .done { keptInProgress.remove(id) }
-            items[i].setStatus(back ? .inProgress : new, now: now)
+            let status = back ? Status.inProgress : new
+            if status == .inProgress, view == .inbox || view == .upcoming, visible.contains(id) { keptInPlace.insert(id) }
+            if status == .todo { keptInPlace.remove(id) }
+            items[i].setStatus(status, now: now)
         }
-        change(items, name: name, &w)
+        change(items, name: name, before: before, &w)
     }
 
     private mutating func setDue(_ day: CalendarDay?, _ ids: Set<UUID>?, _ w: inout Work) {
@@ -406,11 +419,11 @@ public struct ListState: Equatable, Sendable {
     /// row that leaves the view hands the selection to its neighbour
     /// (RESEARCH Part 2, 3); an open card whose row leaves is closed, its
     /// title committing in this step, which keeps this name.
-    private mutating func change(_ updated: [TaskRecord], name: String, _ w: inout Work) {
+    private mutating func change(_ updated: [TaskRecord], name: String, before: UndoStep.Part? = nil, _ w: inout Work) {
         let order = rows(w.tasks)
-        let old = updated.compactMap { w.record($0.id) }
+        let old = before ?? snapshot(updated.compactMap { w.record($0.id) })
         updated.forEach { w.write(.update($0)) }
-        w.register(name, .restore(old))
+        w.register(name, old)
         let visible = Set(rows(w.tasks))
         if let id = editingID, !visible.contains(id) {
             closeEditor(&w)
@@ -441,12 +454,23 @@ public struct ListState: Equatable, Sendable {
         w.register(name, .remove(ids))
     }
 
-    private mutating func replace(_ records: [TaskRecord], name: String, _ w: inout Work) {
+    private mutating func replace(_ records: [TaskRecord], kept: Set<UUID>, inPlace: Set<UUID>, name: String,
+                                  _ w: inout Work) {
         let found = records.filter { w.record($0.id) != nil }
-        let current = found.compactMap { w.record($0.id) }
+        let current = snapshot(found.compactMap { w.record($0.id) })
         found.forEach { w.write(.update($0)) }
+        for id in found.map(\.id) {
+            if kept.contains(id) { keptInProgress.insert(id) } else { keptInProgress.remove(id) }
+            if inPlace.contains(id) { keptInPlace.insert(id) } else { keptInPlace.remove(id) }
+        }
         reveal(Set(found.map(\.id)), &w)
-        w.register(name, .restore(current))
+        w.register(name, current)
+    }
+
+    /// What undo puts back for these tasks: their fields and their place.
+    private func snapshot(_ records: [TaskRecord]) -> UndoStep.Part {
+        let ids = Set(records.map(\.id))
+        return .restore(records, kept: keptInProgress.intersection(ids), inPlace: keptInPlace.intersection(ids))
     }
 
     /// Back, open with its text, still new (so Esc discards it again and
@@ -476,7 +500,7 @@ public struct ListState: Equatable, Sendable {
         var visible = ids.intersection(rows(w.tasks))
         if visible.isEmpty, let kind = ViewRules.view(showing: ids, tasks: w.tasks.map(info),
                                                       markedDoneFromInProgress: keptInProgress,
-                                                      now: today, calendar: calendar) {
+                                                      keptInPlace: keptInPlace, now: today, calendar: calendar) {
             show(kind, &w)
             visible = ids.intersection(rows(w.tasks))
         }

@@ -328,10 +328,12 @@ struct TaskRow: View {
         return HStack(spacing: 8) {
             glyph
             // A Done title is grey metadata, not tertiary (under 4.5:1); the
-            // strikethrough says Done.
+            // strikethrough says Done. A row started in Inbox or Upcoming and
+            // kept in place is grey too, until it moves to Today.
+            let dim = done || model.state.keptInPlace.contains(item.id)
             Text(item.title)
                 .strikethrough(done)
-                .foregroundStyle(done && !selected ? AnyShapeStyle(Color.metadata) : AnyShapeStyle(.primary))
+                .foregroundStyle(dim && !selected ? AnyShapeStyle(Color.metadata) : AnyShapeStyle(.primary))
                 .lineLimit(1)
             Spacer(minLength: 8)
             if let url = item.url, let host = ListRules.hostLabel(url) {
