@@ -23,6 +23,8 @@ private func u(_ s: String) -> URL { URL(string: s)! }
         #expect(LinkRules.split("ratio 3:4 at noon") == nil)
         #expect(LinkRules.split("call mom: tomorrow") == nil)
         #expect(LinkRules.split("check https://") == nil)
+        #expect(LinkRules.split("post in slack:general") == nil)
+        #expect(LinkRules.split("message:me later") == nil)
     }
 
     @Test func trailingPunctuationIsDropped() {
@@ -85,6 +87,7 @@ private func u(_ s: String) -> URL { URL(string: s)! }
         #expect(LinkRules.hostTitle(u("https://acme.slack.com/archives/C024BE91L/p1733790000123456")) == "Slack message (acme)")
         #expect(LinkRules.hostTitle(u("https://app.slack.com/client/T024BE91L/C024BE91L")) == "Slack message")
         #expect(LinkRules.hostTitle(u("slack://channel?team=T024BE91L&id=C024BE91L")) == "Slack message")
+        #expect(LinkRules.hostTitle(u("https://api.slack.com/methods/chat.postMessage")) == "slack.com · methods/chat.postMessage")
     }
 
     @Test func basecampByKind() {
@@ -102,6 +105,7 @@ private func u(_ s: String) -> URL { URL(string: s)! }
     @Test func fallbackIsLabelAndLastTwoParts() {
         #expect(LinkRules.hostTitle(u("https://www.example.com/blog/2026/12/doot")) == "example.com · 12/doot")
         #expect(LinkRules.hostTitle(u("https://example.com/")) == "example.com")
+        #expect(LinkRules.hostTitle(u("https://example.com/menu/caf%C3%A9")) == "example.com · menu/café")
     }
 
     @Test func hostLabels() {
@@ -170,6 +174,11 @@ private func u(_ s: String) -> URL { URL(string: s)! }
         #expect(!LinkRules.isLoginRedirect(requested: asked, final: asked))
         #expect(!LinkRules.isLoginRedirect(requested: asked, final: nil))
         #expect(!LinkRules.isLoginRedirect(requested: asked, final: u("https://linear.app/acme/issue/ENG-482/fix-webhook-retry-v2")))
+        #expect(LinkRules.isLoginRedirect(requested: asked, final: u("https://accounts.example.com/oauth/authorize?x=1")))
+        let gh = u("https://github.com/nextauthjs/next-auth/issues/42#issuecomment-1")
+        #expect(!LinkRules.isLoginRedirect(requested: gh, final: u("https://github.com/nextauthjs/next-auth/issues/42")))
+        #expect(!LinkRules.isLoginRedirect(requested: u("http://example.com/authors/jane"), final: u("https://example.com/authors/jane/")))
+        #expect(!LinkRules.isLoginRedirect(requested: u("http://example.com/espresso"), final: u("https://example.com/espresso/")))
     }
 }
 
@@ -185,6 +194,7 @@ private func u(_ s: String) -> URL { URL(string: s)! }
         #expect(LinkRules.title(clipboard: linear.absoluteString, url: linear) == "ENG-482 Fix webhook retry")
         #expect(LinkRules.title(clipboard: "  ", url: linear) == "ENG-482 Fix webhook retry")
         #expect(LinkRules.title(clipboard: "Log in", url: linear) == "ENG-482 Fix webhook retry")
+        #expect(LinkRules.title(clipboard: linear.absoluteString + "/", url: linear) == "ENG-482 Fix webhook retry")
     }
 
     @Test func provisionalIsHostRule() {
@@ -195,6 +205,10 @@ private func u(_ s: String) -> URL { URL(string: s)! }
     @Test func goodFetchReplacesHostRule() {
         #expect(LinkRules.title(clipboard: nil, url: github, fetched: "Retry webhooks · Issue #42 · acme/web", finalURL: github)
             == "Retry webhooks · Issue #42 · acme/web")
+        let gh = u("https://github.com/nextauthjs/next-auth/issues/42#issuecomment-1")
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: "OAuth retry · Issue #42 · nextauthjs/next-auth",
+                                finalURL: u("https://github.com/nextauthjs/next-auth/issues/42"))
+            == "OAuth retry · Issue #42 · nextauthjs/next-auth")
     }
 
     @Test func loginFetchKeepsHostRule() {

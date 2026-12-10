@@ -32,8 +32,12 @@ public enum LinkRules {
         var s = Substring(token)
         while let c = s.first, "(<[{\"'“‘".contains(c) { s = s.dropFirst() }
         guard let colon = s.firstIndex(of: ":"),
-              schemes.contains(s[..<colon].lowercased()),
-              s.index(after: colon) < s.endIndex
+              schemes.contains(s[..<colon].lowercased())
+        else { return nil }
+        // "slack:general" is text; a link has "//", or Mail's "message:<id>".
+        let rest = s[s.index(after: colon)...].lowercased()
+        guard rest.count > 2, rest.hasPrefix("//")
+            || (s[..<colon].lowercased() == "message" && (rest.hasPrefix("<") || rest.hasPrefix("%3c")))
         else { return nil }
         // Trailing punctuation belongs to the sentence, except a closing
         // bracket that pairs with one inside the link (Wikipedia URLs).
@@ -79,7 +83,7 @@ public enum LinkRules {
     public static func hostTitle(_ url: URL) -> String {
         if let title = ruleTitle(url) { return title }
         let label = hostLabel(url) ?? url.absoluteString
-        let parts = url.path().split(separator: "/").suffix(2)
+        let parts = url.path(percentEncoded: false).split(separator: "/").suffix(2)
         return parts.isEmpty ? label : "\(label) · \(parts.joined(separator: "/"))"
     }
 
@@ -103,7 +107,7 @@ public enum LinkRules {
            Int(path[3]) != nil {
             return "\(path[0])/\(path[1])#\(path[3])"
         }
-        if host.hasSuffix(".slack.com") {
+        if host.hasSuffix(".slack.com"), ["archives", "client"].contains(path.first) {
             let workspace = host.dropLast(".slack.com".count)
             return workspace == "app" ? "Slack message" : "Slack message (\(workspace))"
         }
@@ -151,6 +155,8 @@ public enum LinkRules {
         "copy": "©", "reg": "®", "trade": "™",
     ]
 
+    // ponytail: common named entities only ("&eacute;" stays raw); pages
+    // usually send UTF-8 text, LPMetadataProvider decodes the rest.
     /// Named and numeric entities, in one pass so "&amp;lt;" stays "&lt;".
     static func decodeEntities(_ s: String) -> String {
         s.replacing(/&(#[xX]?[0-9a-fA-F]+|[a-zA-Z]+);/) { m in
@@ -193,11 +199,14 @@ public enum LinkRules {
     }
 
     /// The plan's redirect rule: the fetch ended somewhere else, on a path
-    /// with login, signin, sso or auth in it.
+    /// with a login segment ("/login", "/sso/start", "/oauth/authorize")
+    /// that the requested path did not have. Whole segments, so "/authors"
+    /// and "/espresso" pass, and so does a link that only lost its fragment.
     public static func isLoginRedirect(requested: URL, final: URL?) -> Bool {
         guard let final, final != requested else { return false }
-        let path = final.path().lowercased()
-        return ["login", "signin", "sign_in", "sign-in", "sso", "auth"].contains { path.contains($0) }
+        func segments(_ u: URL) -> Set<String> { Set(u.path().lowercased().split(separator: "/").map(String.init)) }
+        let login: Set = ["login", "signin", "sign_in", "sign-in", "sso", "auth", "oauth", "saml", "authorize"]
+        return !segments(final).subtracting(segments(requested)).isDisjoint(with: login)
     }
 
     // MARK: Decision
@@ -208,8 +217,9 @@ public enum LinkRules {
     /// provisional title, and again when the fetch returns. Typed text from
     /// a mixed paste (`Split.text`) is the title outright and skips this.
     public static func title(clipboard: String?, url: URL, fetched: String? = nil, finalURL: URL? = nil) -> String {
-        if let c = clipboard.flatMap(CaptureRules.title), c != url.absoluteString,
-           split(c)?.url != url, !isLoginTitle(c) {
+        // A clipboard "title" that is only a link (often the URL again) is none.
+        if let c = clipboard.flatMap(CaptureRules.title), split(c).map({ $0.text != nil }) ?? true,
+           !isLoginTitle(c) {
             return c
         }
         if let f = fetched.flatMap(CaptureRules.title), !isLoginTitle(f),
