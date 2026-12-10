@@ -22,7 +22,7 @@
 - **Links**: paste a link and the task gets the page's title; `⌘O` opens it.
 - **Views**: Inbox, Today, Upcoming and Done, with every open task in exactly one.
 - **Recently Deleted** (`⌘5`): deleted tasks wait 30 days and can be recovered.
-- **Tasks**: three statuses, a plain-text note, undo and redo for every change.
+- **Tasks**: three statuses, a plain-text note, undo and redo.
 - **Search** (`⌘F`) over titles, notes and links.
 - **Mac basics**: every command in the menu bar, a shortcuts window (`⌘/`), light and dark.
 
