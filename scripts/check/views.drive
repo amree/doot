@@ -45,3 +45,13 @@ expect selected "acme/api#42 Crash on launch"
 key cmd+2
 expect selected "Send November invoice"
 expect focus list
+# Undo from another view switches to the task's view with focus in the list
+# (from undo-other-view.drive; the rest of it is in ListStateTests).
+key cmd+1
+expect selected "acme/api#42 Crash on launch"
+key cmd+delete
+key cmd+2
+key cmd+z
+expect view "Inbox"
+expect selected "acme/api#42 Crash on launch"
+expect focus list

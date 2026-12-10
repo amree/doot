@@ -55,3 +55,48 @@ type throwaway
 key cmd+delete
 expect missing "throwaway"
 expect undo "Undo Delete Task"
+# The adapter (test refactor): ListState is unit-tested, but writing its
+# changes to SwiftData and registering its steps with the window's
+# UndoManager is not. An insert, an update and a delete each go through the
+# real ⌘Z and ⇧⌘Z (the main-window ⇧⌘Z once failed to match its menu item).
+key cmd+n
+type Real undo
+key return
+expect undo "Undo New Task"
+key cmd+z
+expect missing "Real undo"
+key cmd+shift+z
+expect todo "Real undo"
+expect selected "Real undo"
+expect undo "Undo New Task"
+key space
+expect done "Real undo"
+expect undo "Undo Mark as Done"
+key cmd+z
+expect todo "Real undo"
+key cmd+shift+z
+expect done "Real undo"
+key delete
+expect missing "Real undo"
+expect undo "Undo Delete Task"
+key cmd+z
+expect done "Real undo"
+expect selected "Real undo"
+key cmd+shift+z
+expect missing "Real undo"
+# ⇧⌘R and ⇧⌘I match their menu items; bare T and P reach the list.
+key cmd+2
+expect view "Today"
+expect selected "ENG-482 Fix webhook retry"
+key cmd+shift+r
+expect due "Reply to landlord about renewal" 2026-12-10
+expect undo "Undo Reschedule Overdue"
+key cmd+shift+i
+expect due "ENG-482 Fix webhook retry" none
+expect undo "Undo Clear Date"
+key t
+expect due "ENG-482 Fix webhook retry" 2026-12-10
+expect undo "Undo Set Date"
+key p
+expect todo "ENG-482 Fix webhook retry"
+expect undo "Undo Mark as Todo"
