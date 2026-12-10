@@ -1,0 +1,47 @@
+# User report 2026-12-10: ⌘⌫ while typing in a card's title or note clears
+# to the start of the line; it never deletes the task. Key routing only:
+# the rule is CaptureKeys.fieldOwns (FieldOwnsTests).
+seed
+key cmd+1
+expect count 3
+# The ⌘N card's title.
+key cmd+n
+type asdf asdf
+key cmd+delete
+expect editing ""
+expect focus text
+expect count 4
+expect undo none
+# Its note.
+key tab
+type asdf asdf
+key cmd+delete
+expect note ""
+expect focus note
+expect count 4
+key esc
+expect count 3
+# An existing task's card: title, then note.
+key down
+key down
+expect selected "Call the bank"
+key return
+key cmd+right
+type  asdf asdf
+expect editing "Call the bank asdf asdf"
+key cmd+delete
+expect editing ""
+expect focus text
+key tab
+type asdf asdf
+key cmd+delete
+expect note ""
+expect focus note
+key esc
+expect count 3
+expect todo "Call the bank"
+expect undo none
+# The list still deletes with ⌘⌫.
+key cmd+delete
+expect missing "Call the bank"
+expect undo "Undo Delete Task"

@@ -80,6 +80,22 @@ import Testing
     }
 }
 
+@Suite struct FieldOwnsTests {
+    /// User report 2026-12-10: ⌘⌫ in a card's title or note clears the line,
+    /// never deletes the task; the panel's rule, shared.
+    @Test func commandDeleteBelongsToTheField() {
+        #expect(CaptureKeys.fieldOwns(command: true, characters: "\u{7f}", keyCode: 51))
+        #expect(CaptureKeys.fieldOwns(command: true, characters: "\u{8}", keyCode: 51))
+        #expect(CaptureKeys.action(command: true, characters: "\u{7f}", keyCode: 51) == .send("deleteToBeginningOfLine:"))
+    }
+
+    @Test func otherKeysAreNotTheFieldsHere() {
+        #expect(!CaptureKeys.fieldOwns(command: false, characters: "\u{7f}", keyCode: 51))
+        #expect(!CaptureKeys.fieldOwns(command: true, characters: "t", keyCode: 17))
+        #expect(!CaptureKeys.fieldOwns(command: true, characters: "\r", keyCode: 36))
+    }
+}
+
 @Suite struct MenuStateTests {
     @Test func taskItemsOffWithNoSelectionAndNoCard() {
         #expect(!MenuState().taskItemsEnabled)

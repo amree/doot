@@ -52,9 +52,8 @@ expect count 3
 expect undo "Undo Delete Task"
 key cmd+n
 type throwaway
-key cmd+delete
+key esc
 expect missing "throwaway"
-expect undo "Undo Delete Task"
 # The adapter (test refactor): ListState is unit-tested, but writing its
 # changes to SwiftData and registering its steps with the window's
 # UndoManager is not. An insert, an update and a delete each go through the

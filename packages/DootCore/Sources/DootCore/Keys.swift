@@ -75,10 +75,21 @@ public enum CaptureKeys {
         case (false, false, false, "z"): return .send("undo:")
         case (true, false, false, "z"): return .send("redo:")
         case (false, false, true, " "): return .send("orderFrontCharacterPalette:")
-        // ⌘⌫ by name: the key binding is for U+007F, and some events carry U+0008.
-        case (false, false, false, "\u{7f}"), (false, false, false, "\u{8}"): return .send("deleteToBeginningOfLine:")
+        case (false, false, false, let k?) where isDelete(k): return .send("deleteToBeginningOfLine:")
         default: return .toField
         }
+    }
+
+    /// ⌫ by name: the key binding is for U+007F, and some events carry U+0008.
+    static func isDelete(_ key: String) -> Bool { key == "\u{7f}" || key == "\u{8}" }
+
+    /// A draft's text field (a card's title or note) that has the keys owns
+    /// ⌘⌫ and its ⇧ and ⌥ forms, as the panel's field does (`action`): the
+    /// text system's line delete, never the menu's Delete Task (user report
+    /// 2026-12-10: ⌘⌫ in a card deleted the task). Delete Task by keyboard
+    /// is for the list only.
+    public static func fieldOwns(command: Bool, characters: String?, keyCode: UInt16) -> Bool {
+        command && (key(characters: characters, keyCode: keyCode).map(isDelete) ?? false)
     }
 }
 
