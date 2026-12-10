@@ -12,22 +12,27 @@ struct ShortcutsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                ForEach(ShortcutMap.groups(capture: capture), id: \.title) { group in
-                    VStack(alignment: .leading, spacing: 6) {
+            // One grid: group headers sit in the description column, so headers,
+            // descriptions and the right-aligned keys line up (user feedback 2026-12-10).
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 5) {
+                ForEach(Array(ShortcutMap.groups(capture: capture).enumerated()), id: \.element.title) { index, group in
+                    GridRow {
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        // 16 pt above a header (none above the first), 8 pt below it,
+                        // with the grid's 5 pt row spacing.
                         Text(group.title).font(.headline).accessibilityAddTraits(.isHeader)
-                        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 5) {
-                            ForEach(group.items, id: \.self) { item in
-                                GridRow {
-                                    Text(item.keys)
-                                        .font(.body.weight(.medium))
-                                        .monospacedDigit()
-                                        .frame(width: 150, alignment: .trailing)
-                                    Text(item.action).foregroundStyle(Color.metadata)
-                                }
-                                .accessibilityElement(children: .combine)
-                            }
+                            .padding(.top, index == 0 ? 0 : 11)
+                            .padding(.bottom, 3)
+                    }
+                    ForEach(group.items, id: \.self) { item in
+                        GridRow {
+                            Text(item.keys)
+                                .font(.body.weight(.medium))
+                                .monospacedDigit()
+                                .frame(width: 150, alignment: .trailing)
+                            Text(item.action).foregroundStyle(Color.metadata)
                         }
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }

@@ -4,6 +4,11 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (user feedback: the shortcuts window's headers)
+
+**Decided by Claude, user may revisit:**
+- **The Keyboard Shortcuts window is one `Grid`**: each group header ("Anywhere", "Main window", …) is a row with an empty key cell, so it starts at the descriptions' left edge, and headers, descriptions and the right-aligned key column read as one grid. Header spacing: 16 pt above (was 18, none above the first), 8 pt below (was 6). Checked by the build only: the user looks at it.
+
 ## 2026-12-10 (user feedback: the open card feels tight)
 
 **Decided by Claude, user may revisit:**

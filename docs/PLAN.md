@@ -349,7 +349,7 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 | View | Inbox, Today, Upcoming, Done, Recently Deleted `⌘1`–`⌘5` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Appearance > System, Light, Dark · Enter Full Screen `⌃⌘F` |
 | Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Reschedule Overdue `⇧⌘R` |
 | Window | Minimize, Zoom · Main Window `⌘0` · Bring All to Front |
-| Help | Keyboard Shortcuts `⌘/` (no help book) |
+| Help | Keyboard Shortcuts `⌘/` (no help book): one grid, keys right-aligned in a 150 pt column, 16 pt gap, then the descriptions; each group header sits at the descriptions' left edge, 16 pt above it (none above the first) and 8 pt below |
 
 No Format menu: Doot has no formatted text. Undo and Redo name the action ("Undo Delete Task"). Window tabbing is off so `⌘T` is not "New Tab".
 
