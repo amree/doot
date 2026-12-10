@@ -4,7 +4,7 @@
 # Prints ✓/✗ per check; exits 1 if any check fails.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP="${1:-$ROOT/apps/Doot/.build/Doot.app}"
+APP="${1-$ROOT/apps/Doot/.build/Doot.app}"   # an empty argument fails, never falls back
 PLIST="$APP/Contents/Info.plist"
 BIN="$APP/Contents/MacOS/Doot"
 fails=0
@@ -66,7 +66,11 @@ else bad "app icon not found (CFBundleIconName '$icon', CFBundleIconFile '$icns'
 
 # Debug-only switches must be compiled out. Scan all of Contents/MacOS: an
 # Xcode Debug build keeps its code in Doot.debug.dylib.
-for s in --drive --snapshots DOOT_STORE; do
+# The three switches are 15 bytes or less, which optimised Swift keeps inline
+# (no grep-able bytes), so they only catch an unoptimised build. The two long
+# literals, from Debug/Drive.swift and Debug/Snapshots.swift, are what catch an
+# optimised build with DEBUG on; keep them in step if those strings change.
+for s in --drive --snapshots DOOT_STORE "drive: no main window" "acme/api#42 Crash on launch"; do
   if [ -f "$BIN" ] && ! grep -a -r -q -F -e "$s" "$APP/Contents/MacOS"; then ok "binary has no '$s'"
   else bad "binary contains '$s' (or is missing)"; fi
 done

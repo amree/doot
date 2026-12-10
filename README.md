@@ -87,10 +87,13 @@ scripts/check/              make check: drive scripts with expect steps, only fo
                             a real window (focus, key routing, the panel, menus, the
                             adapter's undo); relaunch/ runs in order on one store, quitting
                             between parts
+scripts/preflight.sh        make preflight: release checks on a built .app (also run by make archive)
 
-Makefile                    build, test, run, app, open, install, xcodeproj, xcbuild, clean
+Makefile                    build, test, run, app, preflight, open, install, xcodeproj, xcbuild,
+                            archive, upload, clean
 project.yml                 XcodeGen spec for the store build; Doot.xcodeproj is git-ignored
-ExportOptions.plist         App Store export settings, used from M8
+ExportOptions.plist         App Store export settings (make archive)
+CHANGELOG.md                what each version adds
 design/icon.svg             the icon master
 docs/                       PLAN, RESEARCH, DECISIONS, RELEASE
 ```
