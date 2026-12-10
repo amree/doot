@@ -243,3 +243,44 @@ import Testing
 }
 
 extension NSRange { var list: [NSRange] { [self] } }
+
+/// User feedback (2026-12-10): a slash date with a four-digit year, ordinals
+/// and "next year". Today is Thursday 10 December 2026.
+@MainActor @Suite struct DateParserYearAndOrdinalTests {
+    let cal = calendar()
+    var thu: Date { cal.at(2026, 12, 10, 9) }
+
+    func saved(_ text: String) -> (title: String?, due: String?) {
+        let m = DateParser.parse(text, now: thu, calendar: cal)
+        return (DateParser.title(text, removing: m), m?.day.description)
+    }
+
+    @Test(arguments: [
+        ("fasdfasdf on 25/12/2026", "fasdfasdf", "2026-12-25"),
+        ("Pay rent by 12/25/2026", "Pay rent", "2026-12-25"),
+        ("Do something on 1st of January next year", "Do something", "2027-01-01"),
+        ("Party jan 1st", "Party", "2027-01-01"),
+        ("renew 3rd of march", "renew", "2027-03-03"),
+        ("Book flights dec 24 next year", "Book flights", "2027-12-24"),
+        ("call on the 3rd", "call", "2027-01-03"),
+        ("call on the 15th", "call", "2026-12-15"),
+        ("pay on the 10th", "pay", "2026-12-10"),
+    ])
+    func readAndStripped(text: String, title: String, due: String) {
+        let s = saved(text)
+        #expect(s.title == title)
+        #expect(s.due == due)
+    }
+
+    /// Short slash forms and other numeric dates stay as M4 decided.
+    @Test(arguments: ["24/7 support rota", "PR 12/25 fix flaky test", "Pay 1/2 of rent", "Re: Invoice 2026-11-30 overdue",
+                      "Read the 3rd chapter", "the 23rd", "pay 25.12.2026"])
+    func shortFormsStayInTitle(text: String) {
+        #expect(saved(text).due == nil)
+        #expect(saved(text).title == CaptureRules.title(text))
+    }
+
+    @Test func popoverReadsTheOrdinalWithoutOn() {
+        #expect(DateParser.parse("the 3rd", now: thu, calendar: cal, mode: .dateOnly)?.day.description == "2027-01-03")
+    }
+}

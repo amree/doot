@@ -97,7 +97,29 @@ public enum DateParser {
             inSpellDocumentWithTag: 0, orthography: nil, wordCount: nil)
         for r in results where r.resultType == .date {
             guard let date = r.date else { continue }
-            add(r.range, rollForward(CalendarDay(date, calendar: cal), phrase: ns.substring(with: r.range), today: today, calendar: cal))
+            var range = r.range, d = CalendarDay(date, calendar: cal)
+            // "1st of January next year", "dec 24 next year": the detector
+            // stops before "next year"; take it in, as next year's date.
+            let after = NSRange(location: NSMaxRange(range), length: ns.length - NSMaxRange(range))
+            if let next = nextYear.firstMatch(in: text, range: after) {
+                range.length += next.range.length
+                d = CalendarDay(year: today.year + 1, month: d.month, day: d.day).valid(in: cal)
+            } else {
+                d = rollForward(d, phrase: ns.substring(with: range), today: today, calendar: cal)
+            }
+            add(range, d)
+        }
+
+        // "on the 3rd": the 3rd of this month, or of next month once past.
+        // In a title only after "on" ("the 3rd attempt" stays a title).
+        let ordinal = try! NSRegularExpression(
+            pattern: mode == .title ? #"\bon (the (\d{1,2})(?:st|nd|rd|th))\b"# : #"\b(?:on )?(the (\d{1,2})(?:st|nd|rd|th))\b"#,
+            options: .caseInsensitive)
+        for m in ordinal.matches(in: text, range: whole) {
+            guard let n = Int(ns.substring(with: m.range(at: 2))), (1...31).contains(n) else { continue }
+            var month = (year: today.year, month: today.month)
+            if n < today.day { month = month.month == 12 ? (month.year + 1, 1) : (month.year, month.month + 1) }
+            add(m.range(at: 1), CalendarDay(year: month.year, month: month.month, day: n).valid(in: cal))
         }
 
         let start = cal.startOfDay(for: now)
@@ -142,12 +164,18 @@ public enum DateParser {
         return found
     }
 
+    /// " next year" right after a date phrase.
+    nonisolated(unsafe) static let nextYear = try! NSRegularExpression(pattern: #"^\s+next year\b"#, options: .caseInsensitive)
+
     /// Whether a phrase in a title is read as a date (see `all`).
     static func isTitleDate(_ text: NSString, _ range: NSRange) -> Bool {
         let phrase = text.substring(with: range)
         func has(_ pattern: String, _ s: String = phrase) -> Bool {
             s.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
         }
+        // A slash date with a four-digit year ("25/12/2026") is a date; the
+        // short forms ("24/7", "12/25", "1/2") and other numbers are not.
+        if has(#"^\d{1,2}/\d{1,2}/\d{4}$"#) { return true }
         if has(#"\d\s*[/.\-]\s*\d"#) || has(#"\b(yesterday|last|ago)\b"#) { return false }
         if has(#"['’]s$"#) || has(#"^['’]s\b"#, text.substring(from: NSMaxRange(range))) { return false }
         // A time on its own: nothing left once the times are taken out.
