@@ -15,6 +15,21 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 5. Links | Next |
 | 6 to 8 | Not started |
 
+## Test refactor (behaviour into DootCore, 2026-12-10)
+
+No feature changed. The main window's commands and undo (`ListState`), the capture draft (`CaptureDraft`), the popover's field (`DatePopoverState`), the menus' flags (`MenuState`) and the keys (`ListKeys`, `CaptureKeys`) moved into DootCore with unit tests; the app adapts them. DECISIONS has the details.
+
+### Verified
+
+- [x] `make test`: 214 tests (74 before), one disabled on purpose: undo of a Done marked from In progress does not restore its place (M4.5 should-fix 1, the next round's fix; it fails when enabled)
+- [x] Before deleting anything, all 31 old drive runs (26 scripts plus relaunch 1 to 5) passed on the new build, and every step's printed state was identical to the build before the refactor
+- [x] `make check`: 18 drive scripts plus relaunch 1 to 5 (26 plus relaunch before). `inbox` now also presses bare P and T, `⇧⌘I`, `⇧⌘R` and the main window's `⇧⌘Z`, and takes an insert, an update and a delete through real `⌘Z` and `⇧⌘Z`; `views` checks focus after an undo switches view
+- [x] Snapshots (18) and real-window screenshots of Today, Upcoming and the capture panel, before and after: identical
+
+### Still needs a human
+
+- Nothing new: no behaviour changed. The app's adapter (SwiftData writes, `UndoManager`) has no unit test; `inbox` drives it.
+
 ## Milestone 4.5 (views rework)
 
 ### Verified

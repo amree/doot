@@ -12,7 +12,7 @@ Personal macOS todo app. Swift 6 and SwiftUI on SwiftPM, SwiftData for storage, 
 
 - Small commits per logical change; update the relevant doc in the same pass.
 - New decisions go in `docs/DECISIONS.md` with a date, not buried in PLAN.md.
-- **Testable by default.** A new or changed rule goes into `packages/DootCore` as a pure function with its test, before or alongside the wiring. The app layer stays thin: the SwiftData model and store, views, the panel.
+- **Unit tests first** (user rule, 2026-12-10). A new or changed rule goes into `packages/DootCore` as a plain type or function with its Swift Testing test, before or alongside the wiring: `ListState` for the main window's commands and undo, `CaptureDraft` for a new task's draft, and so on. The app layer stays thin: the SwiftData model and store, views, focus, the panel. A drive script only for what needs a real window (focus, key routing, the panel and activation, menus).
 - `make test` after core changes, `make xcbuild` after touching `project.yml` or resources, `make open` to see the sandboxed build.
 - Dev runs never touch the real store: `make run` sets `DOOT_STORE`. Tests use an in-memory store.
 - One dependency, `KeyboardShortcuts`, pinned to the same version in `apps/Doot/Package.swift` and `project.yml`.

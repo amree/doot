@@ -22,15 +22,15 @@ apps/Doot/                  the app (SwiftPM executable)
   Sources/Doot/
     App.swift               @main scene, AppDelegate (closing the window does not quit,
                             builds the capture panel, registers the hotkey), the menu bar commands
-    Capture.swift           the capture panel: NSPanel, its key filter, the SwiftUI content,
-                            the date chip and the footer hints
+    Capture.swift           the capture panel: NSPanel, the SwiftUI content, the date chip and
+                            footer hints (what they say is CaptureDraft's, the keys CaptureKeys')
     Settings.swift          the hotkey's name and default, Settings, Launch at Login, the
                             Doot menu's two switches
     TodoItem.swift          the one @Model, with every field PLAN 3.1 lists
-    ListModel.swift         the current view, selection, the open card, the popover, every
-                            task command and its undo, the day-change refresh
+    ListModel.swift         ListState adapted to SwiftData and the window's UndoManager; the
+                            day-change observers
     MainView.swift          sidebar, section headers, rows, the open card, empty states
-    DatePopover.swift       the date popover: field, presets, calendar, its keys
+    DatePopover.swift       the date popover: field, presets, calendar (DatePopoverState decides)
     Store.swift             the SwiftData container and the DOOT_STORE override
     Debug/                  debug builds only: Snapshots (make snapshots), Drive (make drive)
     Resources/              Info.plist, entitlements (ad-hoc and Mac App Store),
@@ -48,13 +48,24 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
                             counts, new-task dates
     DateRules.swift         presets, due text ("2d late"), day headers, whole-day counts
     CalendarDay.swift       a due date as a calendar day (yyyymmdd), the same in any time zone
+    ListState.swift         the main window: view, selection, the open card, the popover, every
+                            task command; each returns its store writes and its undo step
+    Tasks.swift             TaskRecord, StoreChange, UndoStep, ListEffect: what ListState
+                            reads and returns
+    Drafts.swift            CaptureDraft (a new task's text, date chip, hints, save) and
+                            TitleDraft (an existing task's title)
+    DatePopoverState.swift  the popover's field, presets and arrows
+    Keys.swift              the list's bare keys (ListKeys), the panel's Command keys (CaptureKeys)
+    MenuState.swift         what enables each menu item
     DriveScript.swift       the drive-mode script format and its parser
   Tests/                    Swift Testing, one test per stated rule
 
 scripts/screenshots.drive   make drive: the main flows, light and dark, with screenshots
 scripts/capture-screenshots.drive   Settings and the capture panel over Finder, light and dark
-scripts/check/              make check: drive scripts with expect steps, one per fixed bug;
-                            relaunch/ runs in order on one store, quitting between parts
+scripts/check/              make check: drive scripts with expect steps, only for what needs
+                            a real window (focus, key routing, the panel, menus, the
+                            adapter's undo); relaunch/ runs in order on one store, quitting
+                            between parts
 
 Makefile                    build, test, run, app, open, install, xcodeproj, xcbuild, clean
 project.yml                 XcodeGen spec for the store build; Doot.xcodeproj is git-ignored
@@ -145,7 +156,7 @@ unhide             unhide Doot, as a Dock click does
 
 Drive fails if Doot quits before the script's last step (only the relaunch scripts end on `⌘Q`).
 
-A failed `expect` prints `EXPECT FAILED` with what it found and exits 1, so `make check` stops. Every bug fixed in the app gets a script in `scripts/check/` that fails before the fix and passes after.
+A failed `expect` prints `EXPECT FAILED` with what it found and exits 1, so `make check` stops. Every bug fixed gets a test that fails before the fix and passes after: a unit test in DootCore wherever the behaviour lives there, a script in `scripts/check/` only for what needs the window (focus, key routing, the panel, menus).
 
 `SCRIPT=path` runs another script. The Makefile passes `-ApplePersistenceIgnoreState YES` so a run never restores the last run's windows (the Xcode bundle otherwise relaunched with no main window after a script closed it); add it when running the binary by hand. The `swift build` binary has no asset catalog, so selection draws in the system blue; for the real indigo accent, run `make xcbuild` first and then `make drive DRIVE_BIN=.build/xcode/Build/Products/Debug/Doot.app/Contents/MacOS/Doot`.
 
@@ -166,9 +177,10 @@ Needs Xcode 27 and, for `make xcodeproj` and `make xcbuild`, [XcodeGen](https://
 - **SwiftPM resource bundles go in `Contents/Resources`.** `KeyboardShortcuts` loads its strings from `KeyboardShortcuts_KeyboardShortcuts.bundle` there and crashes on first use if the bundle is missing. `make app` copies every `*.bundle` from the build output.
 - **The dependency pin and the default isolation are stated twice**, in `apps/Doot/Package.swift` and in `project.yml`. Change both.
 - **`DOOT_STORE`, `--snapshots` and `--drive` are compiled out of release builds.** Nothing outside the sandbox container may redirect a shipped build's data. `make app` then `strings` on the binary should find none of the three.
+- **Behaviour lives in DootCore, with unit tests** (user rule, 2026-12-10). The app adapts it: `ListModel` writes `ListState`'s effects to SwiftData and registers its undo steps; the views keep focus, scrolling and the panel. A drive script is for what only a real window shows.
 - **Every command is a menu item, and the list and menus call the same `ListModel` methods.** Bare keys (Space, ⌫, Return, J, K, P, T, D) are handled on the list only and never become menu key equivalents, so a text field always gets its letters.
-- **Undo is registered by `ListModel`, not SwiftData.** Each change registers its own inverse with a name; do not also turn on `isUndoEnabled`.
+- **Undo is `ListState`'s, registered by `ListModel`, not SwiftData.** Each command returns one named `UndoStep`; `perform` returns its inverse. Do not also turn on `isUndoEnabled`.
 - **The store path is always explicit.** Never SwiftData's `default.store`, which an unsandboxed debug build would share with other apps.
-- **No main-window command fires while the capture panel is key.** `CapturePanel.performKeyEquivalent` passes the text keys to the field and swallows every other Command key. A new menu shortcut needs nothing; a new text shortcut for the field goes in that list.
+- **No main-window command fires while the capture panel is key.** `CapturePanel.performKeyEquivalent` does what `CaptureKeys.action` says: the text keys go to the field, every other Command key is swallowed. A new menu shortcut needs nothing; a new text shortcut for the field goes in `CaptureKeys`.
 - **The capture panel is built once and never activates Doot.** Keep `.nonactivatingPanel` in its init style mask and `hidesOnDeactivate = false`.
 - **`DootCore` imports Foundation only**, except `DateParser.swift`, which needs AppKit's `NSSpellChecker` for a date detector that takes a reference date (DECISIONS, M4). The `@Model` class and the container stay in the app.
