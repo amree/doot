@@ -25,6 +25,11 @@ import Testing
         ])
     }
 
+    @Test func seedDemoIsItsOwnStep() throws {
+        #expect(try DriveStep.parse("seed demo\nseed 3") == [.seedDemo, .seed(count: 3)])
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("seed demos") }
+    }
+
     @Test func modifiersCombine() throws {
         #expect(try DriveStep.parse("key shift+cmd+Z") == [.key(.init(modifiers: [.cmd, .shift], key: "z"))])
     }

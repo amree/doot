@@ -5,6 +5,7 @@ import Foundation
 ///     # comment
 ///     seed                 insert the sample tasks
 ///     seed 30              insert 30 numbered tasks ("Task 1" …)
+///     seed demo            insert the store screenshots' demo tasks (neutral hosts only)
 ///     key cmd+n            one key press; modifiers cmd, shift, opt, ctrl
 ///     type Buy milk        types each character as a key press
 ///     wait 0.5             seconds
@@ -29,6 +30,7 @@ import Foundation
 ///     expect …             check the state; a mismatch exits non-zero (`Expectation`)
 public enum DriveStep: Equatable, Sendable {
     case seed(count: Int?)
+    case seedDemo
     case key(KeyPress)
     case type(String)
     case wait(Double)
@@ -143,6 +145,7 @@ public enum DriveStep: Equatable, Sendable {
             let fail = ParseError(line: n + 1, text: line)
             switch (word, rest.isEmpty) {
             case ("seed", true): steps.append(.seed(count: nil))
+            case ("seed", false) where rest == "demo": steps.append(.seedDemo)
             case ("seed", false):
                 guard let n = Int(rest), n > 0 else { throw fail }
                 steps.append(.seed(count: n))
