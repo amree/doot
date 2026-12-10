@@ -7,9 +7,9 @@
     <rect x="100" y="100" width="824" height="824" rx="186" fill="#F1F1F9"/>
   </g>
   <g id="bead-left">
-    <circle cx="352" cy="496" r="152" fill="#5B5BD6"/>
+    <circle cx="344" cy="496" r="152" fill="#5B5BD6"/>
   </g>
   <g id="bead-right">
-    <circle cx="672" cy="536" r="152" fill="#5B5BD6"/>
+    <circle cx="680" cy="536" r="152" fill="#5B5BD6"/>
   </g>
 </svg>

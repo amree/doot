@@ -18,21 +18,20 @@ app has no string tables, so exact wording and menu paths are unconfirmed.
 - Icon Composer: `/Applications/Xcode.app/Contents/Applications/Icon Composer.app`.
 - The master: `design/icon.svg` (1024 canvas, icon shape inset 100, radius 186).
 - The two layers, already exported on the full 1024 canvas so they keep their
-  place: `Doot.icon/Assets/bead-left.svg` (circle r 152 at 352, 496) and
-  `bead-right.svg` (r 152 at 672, 536). They match the master. Do not use the
+  place: `Doot.icon/Assets/bead-left.svg` (circle r 152 at 344, 496) and
+  `bead-right.svg` (r 152 at 680, 536). They match the master. Do not use the
   master's `background` group as a layer.
 
-## One change before you start: move the beads apart
+## The beads are already moved apart (2026-12-11)
 
-At 16 and 32 px the beads touch (gap 16 px at 1024, under half a pixel at 32 px).
-PLAN 11 step 5 says to move the centres 8 px further apart if they merge; do it
-up front. In both SVGs, and in `design/icon.svg`:
-
-- `bead-left.svg`: `cx="348"` (was 352)
-- `bead-right.svg`: `cx="676"` (was 672)
-
-That gives a 24 px gap at 1024. Re-check at 32 px at the end; if they still read
-as one shape, go to 344 / 680.
+At 16 and 32 px the original beads (centres 352 and 672) touched. PLAN 11 step 5
+says to move them apart if they merge. 348 / 676 (a 24 px gap at 1024) still
+shared a half-tone column at 32 px, so the beads now sit at **344 / 680** (a
+32 px gap) in `design/icon.svg`, `web/img/icon.svg` (and `web/favicon.png`) and
+both layer SVGs. Rendered with `qlmanage -t` and `sips` at 16, 32, 128 and 512:
+two clear shapes from 32 px up; at 16 px they are two blobs joined by one
+half-tone pixel, which only a bigger gap or smaller beads would fix. Re-check
+at 16 and 32 px in Icon Composer's preview strip once the glass is on.
 
 ## Steps
 
@@ -78,7 +77,7 @@ open -R /tmp/doot-icon/Doot.app                # Finder: icon view, sizes 16 to 
 
 Then `make install` and look at the Dock in light, dark, and with
 System Settings > Appearance > Icon & widget style set to Clear and to Tinted.
-Commit the new `Doot.icon` folder and the moved beads in `design/icon.svg`.
+Commit the new `Doot.icon` folder.
 
 ## If something goes wrong
 
