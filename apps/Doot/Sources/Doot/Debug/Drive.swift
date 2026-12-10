@@ -41,6 +41,7 @@ enum Drive {
 
     static func start(script path: String, model: ListModel, capture: CaptureController) {
         self.capture = capture
+        self.model = model
         // Scripts that bring another app forward put this one back at the end,
         // so the next script starts the same way (Doot activates at launch
         // only when the app that launched it is frontmost).
@@ -197,9 +198,12 @@ enum Drive {
         }
     }
 
+    /// The panel's hints, else the ⌘N card's.
     private static var hintsText: String {
-        capture.hints.map { ($0.keys + [$0.label]).joined(separator: " ") }.joined(separator: " | ")
+        let hints = capture.isOpen ? capture.hints : model?.state.editor?.draft?.hints ?? []
+        return hints.map { ($0.keys + [$0.label]).joined(separator: " ") }.joined(separator: " | ")
     }
+    private static weak var model: ListModel?
 
     private static func screencapture(_ arguments: [String]) {
         let p = Process()
@@ -295,7 +299,7 @@ enum Drive {
         let counts = ViewKind.allCases.compactMap { model.count($0, from: all) }.map(String.init).joined(separator: " ")
         let shortcut = KeyboardShortcuts.getShortcut(for: .capture).map { "\($0)" } ?? "none"
         let chip = capture.match.map { " chip=\(DateParser.chipText($0.day, now: model.today, calendar: model.calendar)) phrase=\"\($0.phrase)\"" } ?? ""
-        if capture.isOpen { print("  hints=\(hintsText)\(chip)") }
+        if capture.isOpen || model.state.editor?.draft != nil { print("  hints=\(hintsText)\(chip)") }
         print("  panel=\(capture.isOpen ? "open \"\(capture.text)\"" : "closed") keyWindow=\(NSApp.keyWindow.map { "\"\($0.title)\" \(type(of: $0))" } ?? "none") shortcut=\(shortcut) fetch=\(fetchLinkTitles) login=\(LoginItem.shared.isOn)")
         print("  view=\(model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
         let sections = model.sections(from: all)
@@ -395,7 +399,8 @@ enum Drive {
             let actual = capture.isOpen ? capture.text : nil
             return actual == text ? nil : "capture \(text ?? "none"), " + found(actual)
         case .chip(let text):
-            let actual = capture.match.map { DateParser.chipText($0.day, now: model.today, calendar: model.calendar) }
+            // The panel's draft, else the ⌘N card's (one implementation, two places).
+            let actual = capture.isOpen ? capture.draft.chipText : model.state.editor?.draft?.chipText
             return actual == text ? nil : "chip \(text ?? "none"), " + found(actual)
         case .hints(let text):
             let actual = hintsText

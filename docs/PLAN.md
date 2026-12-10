@@ -112,7 +112,7 @@ Sidebar, in order: **Inbox, Today, Upcoming, Done** (open question 19, decided 2
 - **In progress**: every In progress task shows in an "In progress" section at the top of Today, whatever its date, and nowhere else. Its row shows its date ("Wed 16", or "No date"); a date of today goes without saying.
 - **Done**: a task marked Done stays in its one home, dimmed and struck through, until the end of that day. The Done view lists all completed tasks, newest first.
 - **Setting status**: clicking the status circle toggles Done. Every status also has a Task menu command: Mark as Done (Cmd-K), Mark as In Progress (Shift-Cmd-K) and Mark as Todo (Option-Cmd-K). The right-click menu on a row offers the same three. With the list focused, Space toggles Done and P toggles In progress.
-- **Adding inline** ("+ New task" at the bottom of a list) gives the new task a date that keeps it in the view: Inbox none, Today today, Upcoming tomorrow (Upcoming's first day). In Done it goes to the Inbox.
+- **Adding inline** ("+ New task" at the bottom of a list) gives the new task a date that keeps it in the view: Inbox none, Today today, Upcoming tomorrow (Upcoming's first day). In Done it goes to the Inbox. The new task's card is the capture panel's draft (same title field, date chip and key hints; user rule, one implementation): a date typed in the title wins over the view's, and Return then shows the task in its view (DECISIONS, M4.5 review fixes and user feedback).
 
 ## 4. Capture mechanisms
 

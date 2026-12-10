@@ -115,7 +115,7 @@ struct TaskCommands: Commands {
             // Return opens a task; the list handles it, so no key equivalent here.
             Button("Open Task") { model.openTask() }
                 .disabled(!state.openEnabled)
-            Button("Close Task") { model.closeEditor() }
+            Button("Close Task") { model.closeEditor(follow: true) }
                 .keyboardShortcut(.return)
                 .disabled(!state.closeEnabled)
         }

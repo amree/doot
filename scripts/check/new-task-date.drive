@@ -1,0 +1,58 @@
+# User report (2026-12-10): "call bank fri" typed after ⌘N stayed in the
+# Inbox with the date words in the title. ⌘N's card is the capture panel's
+# draft: the chip shows, Return strips the phrase, the typed date beats the
+# view's, and the window follows the task to its view.
+seed
+key cmd+1
+expect view "Inbox"
+key cmd+n
+expect focus text
+expect hints "Esc Close"
+type call bank fri
+expect chip "Fri 11 Dec"
+expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+key return
+expect editing none
+expect view "Upcoming"
+expect selected "call bank"
+expect due "call bank" 2026-12-11
+expect undo "Undo New Task"
+expect focus list
+# ⌫ at the start removes the chip; the words stay and the view's date is kept.
+key cmd+2
+key cmd+n
+type Friday notes
+expect chip "Fri 11 Dec"
+key cmd+left
+key delete
+expect chip none
+expect editing "Friday notes"
+key return
+expect due "Friday notes" 2026-12-10
+# ⇧Return saves and opens the next new task.
+key cmd+n
+type Pay rent on 25/12/2026
+key shift+return
+expect due "Pay rent" 2026-12-25
+expect editing ""
+expect focus text
+# Esc discards; ⌘Z brings back the whole draft, the removed chip too.
+type Read the Friday report
+key cmd+left
+key delete
+expect chip none
+key esc
+expect editing none
+expect undo "Undo Discard New Task"
+key cmd+z
+wait 0.3
+expect editing "Read the Friday report"
+expect chip none
+expect focus text
+key return
+expect due "Read the Friday report" 2026-12-10
+# An existing title is not read for dates.
+key return
+type  fri
+key return
+expect due "Read the Friday report fri" 2026-12-10

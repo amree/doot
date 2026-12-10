@@ -120,7 +120,11 @@ final class ListModel {
     }
 
     func openTask(_ id: UUID? = nil) { apply(state.openTask(id, records())) }
-    func closeEditor() { apply(state.closeEditor(records())) }
+    /// `follow` (Return, ⌘↩): a new task whose typed date moved it out of
+    /// this view is shown in its view.
+    func closeEditor(follow: Bool = false) { apply(state.closeEditor(records(), follow: follow)) }
+    func removeDraftDate() { state.removeDraftDate() }
+    func pasteIntoDraft(before: String, after: String) { state.pasteIntoDraft(before: before, after: after) }
     func cancelEditor() { apply(state.cancelEditor(records())) }
     func toggleDone(_ ids: Set<UUID>? = nil) { apply(state.toggleDone(ids, now: now(), records())) }
     func toggleInProgress(_ ids: Set<UUID>? = nil) { apply(state.toggleInProgress(ids, now: now(), records())) }

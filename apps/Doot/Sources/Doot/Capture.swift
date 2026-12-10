@@ -139,23 +139,12 @@ final class CaptureController: NSObject, NSWindowDelegate {
         draft.today = model.today
         draft.calendar = model.calendar
         change(&draft)
-        tintPhrase()
         if let announcement = draft.announcement {
             NSAccessibility.post(element: panel as Any, notification: .announcementRequested,
                                  userInfo: [.announcement: announcement, .priority: NSAccessibilityPriorityLevel.high.rawValue])
         }
     }
 
-    /// The date phrase in the accent colour, so you can see which words leave
-    /// the title. Drawing only: the field's text has no attributes.
-    private func tintPhrase() {
-        guard let editor = field?.currentEditor() as? NSTextView, let layout = editor.layoutManager else { return }
-        let all = NSRange(location: 0, length: (editor.string as NSString).length)
-        layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: all)
-        if let range = match?.range, NSMaxRange(range) <= all.length {
-            layout.addTemporaryAttribute(.foregroundColor, value: NSColor.controlAccentColor, forCharacterRange: range)
-        }
-    }
 
     /// ⌫ at the start of the field, the chip's x: the words stay in the title.
     func removeDate() {
@@ -163,9 +152,18 @@ final class CaptureController: NSObject, NSWindowDelegate {
     }
 
     /// ⌘V: date phrases in what was pasted are not read (PLAN 6).
-    func pasted(before: String) {
-        let after = field?.stringValue ?? text
+    func pasted(before: String, after: String) {
         edit { $0.paste(before: before, after: after) }
+    }
+
+    /// The title field's reports (the same field as the ⌘N card's).
+    var fieldActions: DraftFieldActions {
+        DraftFieldActions(
+            text: { [weak self] in self?.text = $0 },
+            paste: { [weak self] in self?.pasted(before: $0, after: $1) },
+            submit: { [weak self] in self?.save(keepOpen: $0) },
+            cancel: { [weak self] in self?.close() },
+            removeDate: { [weak self] in self?.removeDate() })
     }
 
     /// The footer's hints for the current state (RESEARCH Part 1, 3; Part 2, 5).
@@ -210,10 +208,8 @@ final class CapturePanel: NSPanel {
         else { return super.performKeyEquivalent(with: event) }
         switch action {
         case .paste:
-            guard let capture = delegate as? CaptureController else { break }
-            let before = capture.field?.stringValue ?? ""
+            // The field sees the ⌘V and marks what came in (DraftField).
             NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: self)
-            capture.pasted(before: before)
         case .send(let selector):
             NSApp.sendAction(Selector(selector), to: nil, from: self)
         case .toField:
@@ -239,25 +235,18 @@ struct CaptureView: View {
                         .frame(width: 20, height: 20)
                         .foregroundStyle(.primary.opacity(0.55))
                         .accessibilityHidden(true)
-                    CaptureField(capture: capture)
+                    DraftField(draft: capture.draft, font: .preferredFont(forTextStyle: .title1), actions: capture.fieldActions,
+                               made: { capture.field = $0 })
                         .frame(height: 28)
                 }
-                HStack(spacing: 8) {
-                    if let chip = capture.draft.chipText {
-                        DateChip(text: chip, spoken: capture.spokenDate ?? "", remove: capture.removeDate)
-                    }
-                    Spacer()
-                }
-                .frame(height: 24)
+                DraftChips(draft: capture.draft, removeDate: capture.removeDate)
+                    .frame(height: 24)
             }
             .padding(.horizontal, 24)
             .padding(.top, 22)
             .padding(.bottom, 18)
             Divider()
-            HStack(spacing: 14) {
-                Spacer()
-                ForEach(capture.hints, id: \.label) { KeyHint(keys: $0.keys, label: $0.label) }
-            }
+            DraftHints(draft: capture.draft)
             .padding(.horizontal, 24)
             .padding(.vertical, 8)
         }
@@ -325,58 +314,5 @@ struct KeyHint: View {
         // primary label colour, slightly softened, is measured in DECISIONS.
         .foregroundStyle(.primary.opacity(0.8))
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The title field: an `NSTextField`, so Return, ⇧Return and Esc arrive as
-/// commands the panel can tell apart (SwiftUI's `onSubmit` cannot see Shift),
-/// and the panel can focus it directly when it opens.
-struct CaptureField: NSViewRepresentable {
-    @Bindable var capture: CaptureController
-
-    func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField()
-        field.isBordered = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.font = .preferredFont(forTextStyle: .title1)
-        field.placeholderString = "New task"
-        field.lineBreakMode = .byTruncatingHead
-        field.cell?.usesSingleLineMode = true
-        field.delegate = context.coordinator
-        field.setAccessibilityLabel("New task")
-        capture.field = field
-        return field
-    }
-
-    func updateNSView(_ field: NSTextField, context: Context) {
-        if field.stringValue != capture.text { field.stringValue = capture.text }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(capture: capture) }
-
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        let capture: CaptureController
-        init(capture: CaptureController) { self.capture = capture }
-
-        func controlTextDidChange(_ note: Notification) {
-            capture.text = (note.object as? NSTextField)?.stringValue ?? ""
-        }
-
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            switch selector {
-            case #selector(NSResponder.insertNewline(_:)):
-                capture.save(keepOpen: NSApp.currentEvent?.modifierFlags.contains(.shift) == true)
-            case #selector(NSResponder.cancelOperation(_:)):
-                capture.close()
-            // ⌫ at the start of the field removes the date chip (PLAN 7).
-            case #selector(NSResponder.deleteBackward(_:))
-                where capture.match != nil && textView.selectedRange() == NSRange(location: 0, length: 0):
-                capture.removeDate()
-            default:
-                return false
-            }
-            return true
-        }
     }
 }

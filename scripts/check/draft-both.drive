@@ -1,0 +1,41 @@
+# User rule: the capture panel and ⌘N share one draft. The same typing in
+# each gives the same chip, hints and saved task (first the panel, then the
+# card; the lines between the markers are identical).
+seed
+hotkey
+expect panel open
+# -- same steps --
+type Wrap presents dec 2
+expect chip "Thu, 2 Dec 2027"
+type 4
+expect chip "Thu 24 Dec"
+expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+key cmd+left
+key delete
+expect chip none
+key cmd+right
+type  by next week
+expect chip "Mon 14 Dec"
+# -- end --
+key return
+expect panel closed
+expect due "Wrap presents dec 24" 2026-12-14
+key cmd+1
+key cmd+n
+# -- same steps --
+type Wrap gifts dec 2
+expect chip "Thu, 2 Dec 2027"
+type 4
+expect chip "Thu 24 Dec"
+expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+key cmd+left
+key delete
+expect chip none
+key cmd+right
+type  by next week
+expect chip "Mon 14 Dec"
+# -- end --
+key return
+expect due "Wrap gifts dec 24" 2026-12-14
+expect view "Upcoming"
+expect selected "Wrap gifts dec 24"

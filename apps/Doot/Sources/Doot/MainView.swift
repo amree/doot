@@ -56,8 +56,10 @@ struct MainView: View {
         .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
         .onChange(of: model.listFocusRequest) { focus = .list }
         // The popover closing gives focus back to the card's title or the list.
+        // A new task's card takes its field back itself (NewTaskCard).
         .onChange(of: model.datePopoverID) { old, new in
-            if old != nil, new == nil { focus = model.editingID.map(Focus.title) ?? .list }
+            guard old != nil, new == nil else { return }
+            if model.state.editor?.isNew == true { focus = nil } else { focus = model.editingID.map(Focus.title) ?? .list }
         }
         // Clicking away from the title keeps what was typed. Only for the row
         // that lost focus: ⌘N moves focus to a new row that must stay open.
@@ -311,7 +313,9 @@ struct TaskRow: View {
 
     var body: some View {
         Group {
-            if isOpen { card } else { row }
+            if isOpen, let draft = model.state.editor?.draft {
+                NewTaskCard(item: item, draft: draft, model: model, glyph: glyph, popoverAnchor: popoverAnchor)
+            } else if isOpen { card } else { row }
         }
         .modifier(RowAccessibility(item: item, model: model, isOpen: isOpen, due: dueText?.text))
     }
@@ -388,7 +392,7 @@ struct TaskRow: View {
                 TextField("New task", text: $model.draft, selection: $titleSelection)
                     .textFieldStyle(.plain)
                     .focused(focus, equals: .title(item.id))
-                    .onSubmit { model.closeEditor() }
+                    .onSubmit { model.closeEditor(follow: true) }
                     .onExitCommand { model.cancelEditor() }
                     // Focus set in the same update that inserts the field is
                     // often dropped; set it once it is on screen, then put the
@@ -475,6 +479,83 @@ struct TaskRow: View {
     private var popoverAnchor: some View {
         Color.clear.frame(width: 40, height: Layout.row)
             .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
+    }
+}
+
+/// The card of a task made by ⌘N (user decision: inline, in the list): the
+/// capture panel's own title field, chips row and key hints, drawn on the
+/// card where the task will land. Return saves (a typed date wins over the
+/// view's), ⇧Return saves and adds another, Esc discards.
+struct NewTaskCard<Glyph: View, Anchor: View>: View {
+    let item: TodoItem
+    let draft: CaptureDraft
+    let model: ListModel
+    let glyph: Glyph
+    let popoverAnchor: Anchor
+    @State private var field = FieldRef()
+
+    /// The field, to focus it and to tell whether it still has the keys.
+    final class FieldRef {
+        weak var field: NSTextField?
+
+        var isEditing: Bool { field?.currentEditor() != nil }
+
+        /// Focus once the field is in the window (the row may be built a
+        /// moment later, after the list scrolls to it), cursor at the end.
+        func focus(tries: Int = 20) {
+            guard let field, let window = field.window else {
+                if tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.focus(tries: tries - 1) } }
+                return
+            }
+            window.makeFirstResponder(field)
+            let end = (field.stringValue as NSString).length
+            (field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: end, length: 0))
+        }
+    }
+
+    var body: some View {
+        let id = item.id
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                glyph
+                DraftField(draft: draft, font: .preferredFont(forTextStyle: .body), actions: DraftFieldActions(
+                    text: { model.draft = $0 },
+                    paste: { model.pasteIntoDraft(before: $0, after: $1) },
+                    submit: { shift in shift ? model.newTask() : model.closeEditor(follow: true) },
+                    cancel: { model.cancelEditor() },
+                    removeDate: { model.removeDraftDate() },
+                    endEditing: {
+                        // Clicking away keeps what was typed; the date popover
+                        // takes the keys without closing the card.
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(150))
+                            if model.editingID == id, model.datePopoverID == nil, !field.isEditing { model.closeEditor() }
+                        }
+                    }),
+                    made: { f in
+                        field.field = f
+                        field.focus()
+                    })
+            }
+            .frame(height: 22)
+            DraftChips(draft: draft, removeDate: { model.removeDraftDate() })
+                .frame(height: 22)
+                .padding(.leading, 28)
+            DraftHints(draft: draft)
+                .padding(.leading, 28)
+        }
+        .padding(.vertical, 8)
+        .background {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.card)
+                .shadow(color: .black.opacity(0.14), radius: 5, y: 3)
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator.opacity(0.6)))
+                .padding(.horizontal, -12)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .overlay(alignment: .topTrailing) { popoverAnchor }
+        .onChange(of: model.datePopoverID) { if $1 == nil { field.focus() } }
     }
 }
 
