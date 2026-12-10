@@ -37,31 +37,20 @@ final class TodoItem {
         get { dueDay.flatMap(CalendarDay.init(rawValue:)) }
         set { dueDay = newValue?.rawValue }
     }
-
-    func setStatus(_ new: Status, now: Date) {
-        guard new != status else { return }
-        statusRaw = new.rawValue
-        completedAt = new == .done ? now : nil
-    }
 }
 
-/// A copy of every field: what undo puts back.
-struct TodoFields {
-    var id: UUID, title: String, statusRaw: String, dueDay: Int?, url: URL?, createdAt: Date, completedAt: Date?
-
-    init(_ item: TodoItem) {
-        (id, title, statusRaw, dueDay, url, createdAt, completedAt) =
-            (item.id, item.title, item.statusRaw, item.dueDay, item.url, item.createdAt, item.completedAt)
+extension TodoItem {
+    convenience init(_ r: TaskRecord) {
+        self.init(id: r.id, title: r.title, status: r.status, due: r.due, url: r.url, createdAt: r.createdAt,
+                  completedAt: r.completedAt)
     }
 
-    func apply(to item: TodoItem) {
-        (item.title, item.statusRaw, item.dueDay, item.url, item.createdAt, item.completedAt) =
-            (title, statusRaw, dueDay, url, createdAt, completedAt)
+    /// Every field, as `ListState` reads it and undo puts it back.
+    var record: TaskRecord {
+        TaskRecord(id: id, title: title, status: status, due: due, url: url, createdAt: createdAt, completedAt: completedAt)
     }
 
-    func makeItem() -> TodoItem {
-        let item = TodoItem(id: id, title: title)
-        apply(to: item)
-        return item
+    func apply(_ r: TaskRecord) {
+        (title, statusRaw, due, url, createdAt, completedAt) = (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt)
     }
 }
