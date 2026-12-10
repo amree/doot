@@ -17,6 +17,15 @@ key cmd+f
 expect focus search
 key esc
 expect focus list
+# A result opened as a card, closed, then Esc in the results: the view.
+key cmd+f
+type passport
+key return
+key return
+expect editing "Renew passport"
+key esc
+key esc
+expect view "Today"
 # The sidebar hidden at the minimum: the list is wide enough for the field.
 key ctrl+cmd+s
 wait 0.5

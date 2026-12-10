@@ -65,7 +65,11 @@ struct MainView: View {
                             SearchField(model: model, focusOnMake: searchActive,
                                         toResults: { if !rows.isEmpty { focus = .list } },
                                         leave: { model.endSearch(); focus = .list },
-                                        endEditing: { searchActive = false })
+                                        // Only with nothing typed: a state change as
+                                        // focus went to the results lost the list's
+                                        // Esc there (search.drive). A search left
+                                        // from the results: onChange(isSearching).
+                                        endEditing: { if model.query.isEmpty { searchActive = false } })
                                 .frame(width: SearchToolbar.fieldWidth(listWidth: listWidth))
                         } else {
                             Button("Search", systemImage: "magnifyingglass") { model.beginSearch() }
@@ -95,7 +99,18 @@ struct MainView: View {
         // ↑ ↓ keep moving through the views; → or Return enters the list.
         .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
         .onChange(of: model.listFocusRequest) { focus = .list }
-        .onChange(of: model.searchFocusRequest) { searchActive = true }
+        // `.search` matches no view: it takes SwiftUI's focus off the list,
+        // so the list's `focus = .list` after the field (or a card) is a
+        // change that SwiftUI acts on; without it Esc in the results was lost.
+        // A search ended from the results (Esc, a view key): the field,
+        // unfocused and empty, collapses again in a narrow window.
+        .onChange(of: model.isSearching) { _, searching in
+            if !searching, !SearchField.hasFocus { searchActive = false }
+        }
+        .onChange(of: model.searchFocusRequest) {
+            searchActive = true
+            focus = .search
+        }
         // The popover closing gives focus back to the list; an open card
         // takes its own field back (CardFields).
         .onChange(of: model.datePopoverID) { old, new in
@@ -830,6 +845,9 @@ struct SearchField: NSViewRepresentable {
             Self.focus(field)
         }
     }
+
+    /// The search field has the keys in the key window.
+    static var hasFocus: Bool { (NSApp.keyWindow?.firstResponder as? NSTextView)?.delegate is NSSearchField }
 
     /// A field just made is in no window for a moment: retry, as
     /// `CardFields.focusTitle` does.
