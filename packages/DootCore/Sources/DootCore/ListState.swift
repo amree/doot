@@ -482,6 +482,12 @@ public struct ListState: Equatable, Sendable {
         }
     }
 
+    /// The Edit menu's ⌘⌫ item (`MenuState.deleteTitle`): Delete, which is
+    /// Recover in Recently Deleted.
+    public mutating func deleteOrRecover(now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        view == .deleted ? recover(tasks) : deleteSelection(now: now, tasks)
+    }
+
     /// Delete Immediately, after its confirmation: gone for good, no undo.
     public mutating func deleteImmediately(_ tasks: [TaskRecord]) -> ListEffect {
         erase(Set(selectedDeleted(tasks).map(\.id)), tasks)

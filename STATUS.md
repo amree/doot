@@ -20,11 +20,11 @@ cd ~/Workspaces/Personal/doot-try && make open   # build the sandboxed app and l
 make install                                     # same, copied to /Applications
 ```
 
-`doot-try` is a git worktree with a detached HEAD, moved to tonight's last commit. After later commits, update it with `git -C ~/Workspaces/Personal/doot-try checkout --detach main`. Don't open a pre-M6 build on a store that has notes in it.
+`doot-try` is a git worktree with a detached HEAD, moved to tonight's last commit. After later commits, update it with `git -C ~/Workspaces/Personal/doot-try checkout --detach main`. Don't open a pre-M6 build on a store that has notes in it. Nor a build from before Recently Deleted (c92ff4e and older) on a store this build has opened: move `doot-try` to the new commit first.
 
 ## Tests
 
-454 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`). `make check` passes: those tests plus 28 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
+455 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`). `make check` passes: those tests plus 28 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
 
 ## Still needs a human
 
@@ -46,6 +46,7 @@ make install                                     # same, copied to /Applications
 
 **Recently Deleted, ⌘⌫ in a card, note alignment** (docs/RELEASE.md, the 2026-12-10 user requests)
 15. [ ] Real key presses for Recently Deleted and its sheets, ⌘⌫ in a card and the search field; open your real store with this build.
+16. [ ] Store screenshots 1–7 predate the Recently Deleted sidebar row: re-take them (`store-shots.drive`, then `make store-shots`) before uploading.
 
 **Look and accessibility**
 13. [ ] Liquid Glass (panel, popover, sidebar, toolbar) in light and dark, with Reduce Transparency and Increase Contrast; the completion animation and Reduce Motion; the new spacing in Upcoming.

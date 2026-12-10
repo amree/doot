@@ -162,6 +162,18 @@ import Testing
         #expect(!h.isDeleted(first))
     }
 
+    @Test func commandDeleteIsRecoverInRecentlyDeleted() {
+        var h = Harness()
+        h.show(.inbox)
+        h.run { [clock = h.clock] in $0.deleteOrRecover(now: clock, $1) }
+        #expect(h.isDeleted("acme/api#42 Crash on launch"))
+        #expect(h.undoName == "Undo Delete Task")
+        h.show(.deleted)
+        h.run { [clock = h.clock] in $0.deleteOrRecover(now: clock, $1) }
+        #expect(!h.isDeleted("acme/api#42 Crash on launch"))
+        #expect(h.undoName == "Undo Recover Task")
+    }
+
     @Test func deleteImmediatelyIsPermanentAndClearsUndo() {
         var h = Harness()
         h.show(.inbox)

@@ -192,7 +192,8 @@ final class ListModel {
     /// link, else the selected rows' (or `id`'s).
     func openLinks(_ id: UUID? = nil) {
         let all = records()
-        Links.open(id.map { id in all.filter { $0.id == id }.compactMap(\.url) } ?? state.links(all))
+        // A deleted task's link stays shut until it is recovered (read only).
+        Links.open(id.map { id in all.filter { $0.id == id && !$0.isDeleted }.compactMap(\.url) } ?? state.links(all))
     }
 
     func openTask(_ id: UUID? = nil) { apply(state.openTask(id, records())) }
@@ -230,9 +231,7 @@ final class ListModel {
     }
 
     /// Edit's ⌘⌫ item: Delete, which is Recover in Recently Deleted (`MenuState.deleteTitle`).
-    func deleteOrRecover() {
-        if view == .deleted { recover() } else { deleteSelection() }
-    }
+    func deleteOrRecover() { apply(state.deleteOrRecover(now: now(), records())) }
 
     func recover() { apply(state.recover(records())) }
 

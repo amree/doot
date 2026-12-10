@@ -21,7 +21,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ### Verified
 
-- [x] `make test`: 454 core tests (new: `RecentlyDeletedTests`, `FieldOwnsTests`, drive alert parsing), 2 app tests (the round trip carries `deletedAt`). `make check` passes with 28 drive scripts (new: `recently-deleted`, `card-cmd-delete`; `views` and `inbox` updated) and 5 relaunch scripts.
+- [x] `make test`: 455 core tests (new: `RecentlyDeletedTests`, `FieldOwnsTests`, drive alert parsing), 2 app tests (the round trip carries `deletedAt`). `make check` passes with 28 drive scripts (new: `recently-deleted`, `card-cmd-delete`; `views` and `inbox` updated) and 5 relaunch scripts.
 - [x] **Note alignment**: measured at 2x, the note's first character is at the title's x in the ⌘N card (566/566 px), an open card (565/566) and the panel (351/350, different font sizes).
 - [x] **⌘⌫ in a card's title or note, and in the search field**, clears to the start of the line; no task is deleted (`card-cmd-delete.drive`).
 - [x] **Recently Deleted** by keyboard: ⌫ to it, ⌘Z back, the sidebar by arrows, ⌘5, read-only rows, ⌘⌫ Recover and its undo, Delete Immediately (⌫, ⌥⌘⌫) and Empty (⇧⌘⌫) with their sheets cancelled by Esc and by the button, confirmed by Return and by the button, Empty off at zero, ⇧⌘⌫ and ⌥⌘⌫ swallowed in a card field, the purge on the 30th day after (`recently-deleted.drive`). Screenshots, light and dark: `.build/drive/*-recently-deleted*.png` (`scripts/recently-deleted-screenshots.drive`); snapshots 17 and 18.
