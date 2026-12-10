@@ -2,19 +2,25 @@
 # is non-activating: it takes the keys, but the other app stays frontmost
 # (it keeps the menu bar) before, during and after a save.
 seed
-# Losing key status discards and closes, as Esc does: open over the main
-# window, type, then Finder takes the keys.
+# Losing key status hides the panel and keeps the text for the next open
+# (Linear touch 5, M5); Esc still discards. Open over the main window,
+# type, then Finder takes the keys.
 hotkey
-type Lost on resign
+type Kept on resign
 expect panel open
 activate com.apple.finder
 expect panel closed
 expect active no
-# From Finder: the panel takes the keys, Finder stays frontmost.
+# From Finder: the panel takes the keys with the text back, Finder stays frontmost.
 hotkey
 expect panel open
+expect capture "Kept on resign"
 expect active no
 expect focus panel
+key esc
+expect panel closed
+hotkey
+expect capture ""
 type Pay the gas bill
 key return
 expect panel closed
@@ -32,4 +38,4 @@ expect active no
 key cmd+1
 expect todo "Pay the gas bill"
 expect todo "Second capture"
-expect missing "Lost on resign"
+expect missing "Kept on resign"

@@ -44,6 +44,10 @@ expect chip "Thu 24 Dec"
 key shift+return
 expect panel open
 expect capture ""
+# ⇧Return keeps the date chip for the next task (Linear touch 2); ⌫ removes it.
+expect chip "Thu 24 Dec"
+expect added "Wrap presents"
+key delete
 expect chip none
 expect due "Wrap presents" 2026-12-24
 # "next fri" → Fri 18 Dec, Next Week.

@@ -37,7 +37,10 @@ final class ListModel {
     var editingID: UUID? { state.editingID }
     var draft: String {
         get { state.editor?.text ?? "" }
-        set { state.setDraft(newValue) }
+        set {
+            state.fetchLinkTitles = Links.fetchEnabled
+            Links.start(state.setDraft(newValue), then: linkFetched)
+        }
     }
     /// The row (or open card) the date popover hangs from, if it is open.
     var datePopoverID: UUID? {
@@ -96,6 +99,8 @@ final class ListModel {
     }
 
     var hasOverdue: Bool { state.hasOverdue(records()) }
+    /// What the menus enable (ListState's rule, on the store's tasks).
+    var menuState: MenuState { state.menuState(records()) }
 
     // MARK: Views
 
@@ -114,17 +119,40 @@ final class ListModel {
     // MARK: Commands (each is ListState's; see there)
 
     func newTask() { apply(state.newTask(now: now(), records())) }
+    /// ⇧Return in a new task's card: the draft's own ⇧Return decision.
+    func addAnother() {
+        let before = state.editingID
+        apply(state.addAnother(now: now(), records()))
+        if state.editingID == before { NSSound.beep() }
+    }
 
-    func capture(_ title: String, due: CalendarDay? = nil) {
-        apply(ListEffect(changes: [ListState.capture(title, due: due, now: now())]))
+    func capture(_ title: String, due: CalendarDay? = nil, url: URL? = nil) {
+        apply(ListEffect(changes: [ListState.capture(title, due: due, url: url, now: now())]))
+    }
+
+    /// A link fetch came back: the open card's draft, else a saved task.
+    func linkFetched(_ request: CaptureDraft.FetchRequest, _ result: LinkFetch?) {
+        apply(state.linkFetched(request, result, records()))
+    }
+
+    /// ⌘O, Open Link, O on the list, a click on the host: the open card's
+    /// link, else the selected rows' (or `id`'s).
+    func openLinks(_ id: UUID? = nil) {
+        let all = records()
+        Links.open(id.map { id in all.filter { $0.id == id }.compactMap(\.url) } ?? state.links(all))
     }
 
     func openTask(_ id: UUID? = nil) { apply(state.openTask(id, records())) }
-    /// `follow` (Return, ⌘↩): a new task whose typed date moved it out of
     /// this view is shown in its view.
-    func closeEditor(follow: Bool = false) { apply(state.closeEditor(records(), follow: follow)) }
+    func closeEditor() { apply(state.closeEditor(records())) }
     func removeDraftDate() { state.removeDraftDate() }
-    func pasteIntoDraft(before: String, after: String) { state.pasteIntoDraft(before: before, after: after) }
+    func removeDraftLink() { state.removeDraftLink() }
+    func removeDraftChip() { state.removeDraftChip() }
+    func dismissAdded() { state.dismissAdded() }
+    func pasteIntoDraft(before: String, after: String, clipboardTitle: String?) {
+        state.fetchLinkTitles = Links.fetchEnabled
+        Links.start(state.pasteIntoDraft(before: before, after: after, clipboardTitle: clipboardTitle), then: linkFetched)
+    }
     func cancelEditor() { apply(state.cancelEditor(records())) }
     func toggleDone(_ ids: Set<UUID>? = nil) { apply(state.toggleDone(ids, now: now(), records())) }
     func toggleInProgress(_ ids: Set<UUID>? = nil) { apply(state.toggleInProgress(ids, now: now(), records())) }

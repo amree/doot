@@ -10,10 +10,7 @@ struct MainView: View {
 
     enum Focus: Hashable { case sidebar, list, title(UUID) }
 
-    private var menuState: MenuState {
-        MenuState(selected: model.selection.count, editing: model.editingID != nil,
-                  hasOverdue: model.hasOverdue, view: model.view, popover: model.datePopoverID != nil)
-    }
+    private var menuState: MenuState { model.menuState }
 
     var body: some View {
         let sections = model.sections(from: items)
@@ -196,6 +193,11 @@ struct TaskList: View {
                 }
                 Divider()
                 Button("Set Date…") { model.openDatePopover(ids.count == 1 ? ids.first : nil) }
+                // Only when there is a link (RESEARCH Part 3: hide what does not apply).
+                let links = model.allItems().filter { ids.contains($0.id) }.compactMap(\.url)
+                if !links.isEmpty {
+                    Button("Open Link") { Links.open(links) }
+                }
                 Divider()
                 Button("Delete") {
                     model.selection = ids
@@ -225,6 +227,7 @@ struct TaskList: View {
                 case .toggleInProgress: model.toggleInProgress()
                 case .dueToday: model.dueToday()
                 case .datePopover: model.openDatePopover()
+                case .openLink: model.openLinks()
                 }
                 return .handled
             }
@@ -349,19 +352,20 @@ struct TaskRow: View {
             // A Done title is grey metadata, not tertiary (under 4.5:1); the
             // strikethrough says Done. A row started in Inbox or Upcoming and
             // kept in place is grey too, until it moves to Today.
-            let dim = done || model.state.keptInPlace.contains(item.id)
+            let dim = done || model.state.isKeptInPlace(item.id)
             Text(item.title)
                 .strikethrough(done)
                 .foregroundStyle(dim && !selected ? AnyShapeStyle(Color.metadata) : AnyShapeStyle(.primary))
                 .lineLimit(1)
             Spacer(minLength: 8)
-            if let url = item.url, let host = ListRules.hostLabel(url) {
-                Link(destination: url) {
+            if let url = item.url, let host = LinkRules.hostLabel(url) {
+                Button { model.openLinks(item.id) } label: {
                     Label(host, systemImage: "link").labelStyle(.titleAndIcon).imageScale(.small)
                 }
+                .buttonStyle(.plain)
                 .font(.subheadline)
                 .foregroundStyle(grey)
-                .help("Open link")
+                .help("Open link (⌘O)")
             }
             if let due = dueText {
                 // Only overdue has a glyph, the flag (canvas, "Proposal (Q19)").
@@ -392,7 +396,7 @@ struct TaskRow: View {
                 TextField("New task", text: $model.draft, selection: $titleSelection)
                     .textFieldStyle(.plain)
                     .focused(focus, equals: .title(item.id))
-                    .onSubmit { model.closeEditor(follow: true) }
+                    .onSubmit { model.closeEditor() }
                     .onExitCommand { model.cancelEditor() }
                     // Focus set in the same update that inserts the field is
                     // often dropped; set it once it is on screen, then put the
@@ -443,9 +447,9 @@ struct TaskRow: View {
                 .help("Set date (⇧⌘D)")
                 .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
                 if let url = item.url, let label = ListRules.linkChipLabel(url) {
-                    Link(destination: url) { Chip(text: label, symbol: "link") }
+                    Button { model.openLinks(item.id) } label: { Chip(text: label, symbol: "link") }
                         .buttonStyle(.plain)
-                        .help("Open link")
+                        .help("Open link (⌘O)")
                 }
                 Spacer()
                 Text("⌘↩")
@@ -520,10 +524,10 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                 glyph
                 DraftField(draft: draft, font: .preferredFont(forTextStyle: .body), actions: DraftFieldActions(
                     text: { model.draft = $0 },
-                    paste: { model.pasteIntoDraft(before: $0, after: $1) },
-                    submit: { shift in shift ? model.newTask() : model.closeEditor(follow: true) },
+                    paste: { model.pasteIntoDraft(before: $0, after: $1, clipboardTitle: $2) },
+                    submit: { shift in shift ? model.addAnother() : model.closeEditor() },
                     cancel: { model.cancelEditor() },
-                    removeDate: { model.removeDraftDate() },
+                    removeChip: { model.removeDraftChip() },
                     endEditing: {
                         // Clicking away keeps what was typed; the date popover
                         // takes the keys without closing the card.
@@ -538,10 +542,10 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                     })
             }
             .frame(height: 22)
-            DraftChips(draft: draft, removeDate: { model.removeDraftDate() })
+            DraftChips(draft: draft, removeDate: { model.removeDraftDate() }, removeLink: { model.removeDraftLink() })
                 .frame(height: 22)
                 .padding(.leading, 28)
-            DraftHints(draft: draft)
+            DraftHints(draft: draft, dismissAdded: { model.dismissAdded() })
                 .padding(.leading, 28)
         }
         .padding(.vertical, 8)

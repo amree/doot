@@ -5,9 +5,10 @@ import SwiftUI
 
 /// The capture panel (PLAN 7, 8.3): a floating, non-activating panel over any
 /// app, built once at launch and shown with no animation. The hotkey toggles
-/// it. Return saves and closes, ⇧Return saves and stays, Esc discards; it
-/// also discards when it loses key status. Doot is never activated, so the
-/// app you were in gets focus back.
+/// it. Return or ⌘↩ saves and closes, ⇧Return saves and stays, Esc
+/// discards. Losing key status only hides it: the text is there at the next
+/// open (Linear touch 5). Doot is never activated, so the app you were in
+/// gets focus back.
 ///
 /// The text, the date chip, the hints and what Return saves are
 /// `CaptureDraft`'s (DootCore). This class is the panel around it: showing,
@@ -72,8 +73,11 @@ final class CaptureController: NSObject, NSWindowDelegate {
         isOpen ? close() : open()
     }
 
+    /// Shows the panel with the draft as it was left: empty after a save
+    /// or Esc, the typed text after the panel lost key status.
     func open() {
-        clear()
+        edit { _ in }
+        detectClipboardLink()
         // Centred, top edge in the upper third of the screen with the pointer.
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         if let area = screen?.visibleFrame {
@@ -88,14 +92,39 @@ final class CaptureController: NSObject, NSWindowDelegate {
         if let field { panel.makeFirstResponder(field) }
     }
 
-    /// Esc, the hotkey again, losing key status: what was typed is discarded.
+    /// Esc, the hotkey again: what was typed is discarded.
     func close() {
         guard isOpen else { return }
         clear()
+        hide()
+    }
+
+    /// Losing key status (a click in another app): hidden, the draft kept.
+    private func hide() {
+        guard isOpen else { return }
         panel.undoManager?.removeAllActions()
         panel.orderOut(nil)
         rehide()
     }
+
+    /// "Link on clipboard: press ⌘V": asks whether the clipboard holds a web
+    /// link without reading it (`detectPatterns`, no privacy alert per
+    /// NSPasteboard.h; a person checks it, RELEASE). Never in drive mode.
+    private func detectClipboardLink() {
+        #if DEBUG
+        if Self.fakeClipboardLink != nil { return edit { $0.clipboardHasLink = Self.fakeClipboardLink! } }
+        #endif
+        edit { $0.clipboardHasLink = false }
+        Task { [weak self] in
+            let found = (try? await NSPasteboard.general.detectedPatterns(for: [\.probableWebURL]))?.contains(\.probableWebURL) == true
+            self?.edit { $0.clipboardHasLink = found }
+        }
+    }
+
+    #if DEBUG
+    /// Drive's `clipboard link` / `clipboard none`; when set, the pasteboard is not asked.
+    static var fakeClipboardLink: Bool?
+    #endif
 
     /// Back to hidden, unless Doot came to the front meanwhile (a Dock click).
     private func rehide() {
@@ -118,8 +147,8 @@ final class CaptureController: NSObject, NSWindowDelegate {
         var decision = CaptureDraft.Save.beep
         edit { decision = $0.save(keepOpen: keepOpen) }
         switch decision {
-        case .save(let title, let due, let close):
-            model.capture(title, due: due)
+        case .save(let title, let due, let url, let close):
+            model.capture(title, due: due, url: url)
             if close { self.close() } else { panel.undoManager?.removeAllActions() }
         case .close: close()
         case .beep: NSSound.beep()
@@ -138,6 +167,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
     private func edit(_ change: (inout CaptureDraft) -> Void) {
         draft.today = model.today
         draft.calendar = model.calendar
+        draft.fetchEnabled = Links.fetchEnabled
         change(&draft)
         if let announcement = draft.announcement {
             NSAccessibility.post(element: panel as Any, notification: .announcementRequested,
@@ -146,31 +176,49 @@ final class CaptureController: NSObject, NSWindowDelegate {
     }
 
 
-    /// ⌫ at the start of the field, the chip's x: the words stay in the title.
-    func removeDate() {
-        edit { $0.removeDate() }
+    /// The date chip's x: the words stay in the title.
+    func removeDate() { edit { $0.removeDate() } }
+    /// The link chip's x: the title stays.
+    func removeLink() { edit { $0.removeLink() } }
+    func dismissAdded() { edit { $0.dismissAdded() } }
+
+    /// Typing; a link typed and followed by a space may start a fetch.
+    func typed(_ text: String) {
+        var request: CaptureDraft.FetchRequest?
+        edit { request = $0.setText(text) }
+        Links.start(request, then: fetched)
     }
 
-    /// ⌘V: date phrases in what was pasted are not read (PLAN 6).
-    func pasted(before: String, after: String) {
-        edit { $0.paste(before: before, after: after) }
+    /// A paste: date phrases in it are not read (PLAN 6); a link becomes the chip.
+    func pasted(before: String, after: String, clipboardTitle: String?) {
+        var request: CaptureDraft.FetchRequest?
+        edit { request = $0.paste(before: before, after: after, clipboardTitle: clipboardTitle) }
+        Links.start(request, then: fetched)
+    }
+
+    /// A fetch came back: the draft takes it if it still waits for it (even
+    /// hidden), else a task saved from it meanwhile is renamed.
+    private func fetched(_ request: CaptureDraft.FetchRequest, _ result: LinkFetch?) {
+        var taken = false
+        edit { taken = $0.fetched(request, result) }
+        if !taken { model.linkFetched(request, result) }
     }
 
     /// The title field's reports (the same field as the ⌘N card's).
     var fieldActions: DraftFieldActions {
         DraftFieldActions(
-            text: { [weak self] in self?.text = $0 },
-            paste: { [weak self] in self?.pasted(before: $0, after: $1) },
+            text: { [weak self] in self?.typed($0) },
+            paste: { [weak self] in self?.pasted(before: $0, after: $1, clipboardTitle: $2) },
             submit: { [weak self] in self?.save(keepOpen: $0) },
             cancel: { [weak self] in self?.close() },
-            removeDate: { [weak self] in self?.removeDate() })
+            removeChip: { [weak self] in self?.edit { $0.removeLastChip() } })
     }
 
     /// The footer's hints for the current state (RESEARCH Part 1, 3; Part 2, 5).
     var hints: [CaptureDraft.Hint] { draft.hints }
 
     func windowDidResignKey(_ notification: Notification) {
-        close()
+        hide()
     }
 }
 
@@ -210,6 +258,8 @@ final class CapturePanel: NSPanel {
         case .paste:
             // The field sees the ⌘V and marks what came in (DraftField).
             NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: self)
+        case .save:
+            (delegate as? CaptureController)?.save(keepOpen: false)
         case .send(let selector):
             NSApp.sendAction(Selector(selector), to: nil, from: self)
         case .toField:
@@ -222,7 +272,6 @@ final class CapturePanel: NSPanel {
 /// Canvas frames "Capture, empty", "Capture, filled" and "Capture (date
 /// chip)": a status circle and the title field, the chips row (always there,
 /// so the panel never changes size), then the key hints under a hairline.
-/// The link chip arrives with M5.
 struct CaptureView: View {
     @Bindable var capture: CaptureController
 
@@ -239,14 +288,14 @@ struct CaptureView: View {
                                made: { capture.field = $0 })
                         .frame(height: 28)
                 }
-                DraftChips(draft: capture.draft, removeDate: capture.removeDate)
+                DraftChips(draft: capture.draft, removeDate: capture.removeDate, removeLink: capture.removeLink)
                     .frame(height: 24)
             }
             .padding(.horizontal, 24)
             .padding(.top, 22)
             .padding(.bottom, 18)
             Divider()
-            DraftHints(draft: capture.draft)
+            DraftHints(draft: capture.draft, dismissAdded: capture.dismissAdded)
             .padding(.horizontal, 24)
             .padding(.vertical, 8)
         }

@@ -115,9 +115,13 @@ struct TaskCommands: Commands {
             // Return opens a task; the list handles it, so no key equivalent here.
             Button("Open Task") { model.openTask() }
                 .disabled(!state.openEnabled)
-            Button("Close Task") { model.closeEditor(follow: true) }
+            Button("Close Task") { model.closeEditor() }
                 .keyboardShortcut(.return)
                 .disabled(!state.closeEnabled)
+            // PLAN 8.6 and RESEARCH Part 2 put Open Link in File, after Close Task.
+            Button("Open Link") { model.openLinks() }
+                .keyboardShortcut("o")
+                .disabled(!state.openLinkEnabled)
         }
         // Replaced so Edit has one "Delete" with ⌘⌫ (plain ⌫ reaches it from
         // the list through onDeleteCommand). Cut, Copy, Paste and Select All

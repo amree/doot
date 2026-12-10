@@ -42,6 +42,14 @@ enum Drive {
     static func start(script path: String, model: ListModel, capture: CaptureController) {
         self.capture = capture
         self.model = model
+        // Never the network, never the pasteboard, never a browser: link
+        // fetches go through the real URLSession code to a stub that serves
+        // fixtures and counts requests; `paste` supplies the clipboard title;
+        // Open Link records the URL instead of opening it.
+        Links.fetcher = SessionLinkFetcher(configuration: LinkFetch.configuration(protocolClasses: [DriveStub.self]))
+        Links.simulateOpen = true
+        DraftField.clipboardTitle = { pasteTitle }
+        CaptureController.fakeClipboardLink = false
         // Scripts that bring another app forward put this one back at the end,
         // so the next script starts the same way (Doot activates at launch
         // only when the app that launched it is frontmost).
@@ -190,6 +198,18 @@ enum Drive {
             KeyboardShortcuts.reset(.capture)
             UserDefaults.standard.removeObject(forKey: Prefs.fetchLinkTitles)
             LoginItem.shared.set(false)
+        case .paste(let text, let title):
+            // As ⌘V would: the text goes into the focused field in one
+            // insertion, which the field reads as a paste.
+            guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView else {
+                print("  EXPECT FAILED: paste with no text field focused")
+                finish(1)
+            }
+            pasteTitle = title
+            editor.insertText(text, replacementRange: editor.selectedRange())
+            pasteTitle = nil
+        case .clipboard(let link):
+            CaptureController.fakeClipboardLink = link
         case .menu:
             // What a person sees on opening each menu.
             MenuState.refreshMainMenu()
@@ -204,6 +224,10 @@ enum Drive {
         return hints.map { ($0.keys + [$0.label]).joined(separator: " ") }.joined(separator: " | ")
     }
     private static weak var model: ListModel?
+    /// The clipboard title the `paste` step pretends the pasteboard carried.
+    private static var pasteTitle: String?
+    /// The panel's draft, else the ⌘N card's (one implementation, two places).
+    private static var draft: CaptureDraft? { capture.isOpen ? capture.draft : model?.state.editor?.draft }
 
     private static func screencapture(_ arguments: [String]) {
         let p = Process()
@@ -299,7 +323,10 @@ enum Drive {
         let counts = ViewKind.allCases.compactMap { model.count($0, from: all) }.map(String.init).joined(separator: " ")
         let shortcut = KeyboardShortcuts.getShortcut(for: .capture).map { "\($0)" } ?? "none"
         let chip = capture.match.map { " chip=\(DateParser.chipText($0.day, now: model.today, calendar: model.calendar)) phrase=\"\($0.phrase)\"" } ?? ""
-        if capture.isOpen || model.state.editor?.draft != nil { print("  hints=\(hintsText)\(chip)") }
+        if let d = draft {
+            let link = d.link.map { " link=\($0.label)\(d.linkStatus.map { " (\($0))" } ?? "")" } ?? ""
+            print("  hints=\(hintsText)\(chip)\(link)\(d.added.map { " added=\"\($0)\"" } ?? "") fetches=\(Links.fetches) requests=\(DriveStub.count)")
+        }
         print("  panel=\(capture.isOpen ? "open \"\(capture.text)\"" : "closed") keyWindow=\(NSApp.keyWindow.map { "\"\($0.title)\" \(type(of: $0))" } ?? "none") shortcut=\(shortcut) fetch=\(fetchLinkTitles) login=\(LoginItem.shared.isOn)")
         print("  view=\(model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
         let sections = model.sections(from: all)
@@ -432,6 +459,19 @@ enum Drive {
                                              EventHotKeyID(signature: 0x44525654, id: 1), GetEventDispatcherTarget(), 0, &ref)
             if let ref { UnregisterEventHotKey(ref) }
             return status == eventHotKeyExistsErr ? nil : "hotkey registered, but \(shortcut) is not held (RegisterEventHotKey returned \(status))"
+        case .link(let label):
+            let actual = draft?.link?.label
+            return actual == label ? nil : "link \(label ?? "none"), " + found(actual)
+        case .added(let text):
+            let actual = draft?.added
+            return actual == text ? nil : "added \(text ?? "none"), " + found(actual)
+        case .fetches(let n):
+            return Links.fetches == n ? nil : "fetches \(n), found \(Links.fetches)"
+        case .requests(let n):
+            return DriveStub.count == n ? nil : "requests \(n), found \(DriveStub.count): \(DriveStub.served)"
+        case .opened(let url):
+            let actual = Links.opened?.absoluteString
+            return actual == url ? nil : "opened \(url ?? "none"), " + found(actual)
         case .focus(let what):
             let key = target(window)
             let responder = key.isVisible ? key.firstResponder : nil
@@ -469,7 +509,41 @@ enum Drive {
         case .menuItem(let t): "menuitem \(t)"
         case .settingsReset: "settings reset"
         case .unhide: "unhide"
+        case .paste(let t, let title): "paste \"\(t)\"" + (title.map { " title \"\($0)\"" } ?? "")
+        case .clipboard(let link): "clipboard \(link ? "link" : "none")"
         }
     }
+}
+/// Drive's stand-in for the web: every request is answered here, after a
+/// short delay so the spinner shows. /redirect is a 302 to /login (a
+/// login page); anything else is a page titled from its host and path.
+nonisolated final class DriveStub: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var log: [String] = []
+    static var served: [String] { lock.withLock { log } }
+    static var count: Int { served.count }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url else { return }
+        Self.lock.withLock { Self.log.append(url.absoluteString) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { [self] in
+            guard let client else { return }
+            if url.path() == "/redirect", let target = URL(string: "https://\(url.host() ?? "x")/login") {
+                let r = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": target.absoluteString])!
+                client.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: r)
+                return
+            }
+            let title = url.path() == "/login" ? "Sign in" : "Fetched \(url.host() ?? "")\(url.path())"
+            let r = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/html; charset=utf-8"])!
+            client.urlProtocol(self, didReceive: r, cacheStoragePolicy: .notAllowed)
+            client.urlProtocol(self, didLoad: Data("<html><head><title>\(title)</title></head></html>".utf8))
+            client.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    override func stopLoading() {}
 }
 #endif

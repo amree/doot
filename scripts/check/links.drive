@@ -1,0 +1,114 @@
+# M5: links in the panel and the ⌘N card. Only the key routing and the
+# network gate are checked here; the rules are LinkDraftTests. Drive never
+# reaches the network (a stub URLProtocol answers after 1 s and counts),
+# never reads the pasteboard (`paste` supplies the text) and never opens a
+# browser (Open Link is recorded).
+settings reset
+seed
+expect setting fetch on
+expect fetches 0
+expect requests 0
+# Panel: a pasted link becomes the chip, the host title goes in at once,
+# one fetch replaces it.
+hotkey
+paste https://linear.app/acme/issue/ENG-482/fix-webhook-retry
+expect link "linear.app/…/ENG-482/fix-webhook-retry"
+expect capture "ENG-482 Fix webhook retry"
+expect hints "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect fetches 1
+wait 1.5
+expect capture "Fetched linear.app/acme/issue/ENG-482/fix-webhook-retry"
+expect requests 1
+# ⌘↩ saves, as Return does (Linear touch 1).
+key cmd+return
+expect panel closed
+key cmd+1
+expect todo "Fetched linear.app/acme/issue/ENG-482/fix-webhook-retry"
+# A clipboard title: no fetch. A mixed paste: the rest is the title, no fetch.
+hotkey
+paste https://example.com/a | Example page
+expect capture "Example page"
+expect fetches 1
+key esc
+hotkey
+paste fix this https://example.com/b please
+expect capture "fix this please"
+expect link "example.com/b"
+expect fetches 1
+# ⌫ at the start takes the link chip off, the words stay.
+key cmd+left
+key delete
+expect link none
+expect capture "fix this please"
+key esc
+# A redirect to a login page: one chain, two requests, the host title stays.
+hotkey
+paste https://example.com/redirect
+expect fetches 2
+wait 1.5
+wait 1
+expect requests 3
+expect capture "example.com · redirect"
+key esc
+# A typed link becomes the chip at the space.
+hotkey
+type https://github.com/acme/api/issues/42
+expect link none
+key space
+expect link "github.com/…/issues/42"
+expect capture "acme/api#42"
+expect fetches 3
+key esc
+wait 1.2
+# Setting off: no fetch at all.
+menuitem Fetch Link Titles
+expect setting fetch off
+hotkey
+paste https://linear.app/acme/issue/ENG-9/off
+expect capture "ENG-9 Off"
+expect fetches 3
+wait 1.2
+expect requests 4
+key esc
+# Mail links are never fetched.
+menuitem Fetch Link Titles
+expect setting fetch on
+hotkey
+paste message://%3C0A1B2C@mail.example.com%3E
+expect link "Mail"
+expect capture "Email"
+expect fetches 3
+key esc
+# The ⌘N card: the same draft, the same paste and chip.
+key cmd+1
+key cmd+n
+expect focus text
+paste https://linear.app/acme/issue/ENG-7/card
+expect link "linear.app/…/ENG-7/card"
+expect editing "ENG-7 Card"
+expect fetches 4
+wait 1.5
+expect editing "Fetched linear.app/acme/issue/ENG-7/card"
+key cmd+left
+key delete
+expect link none
+key return
+expect todo "Fetched linear.app/acme/issue/ENG-7/card"
+# Open Link: ⌘O and O on a row with a link; disabled on one without.
+expect selected "Fetched linear.app/acme/issue/ENG-7/card"
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+key up
+expect selected "acme/api#42 Crash on launch"
+key cmd+o
+expect opened "https://github.com/acme/api/issues/42"
+key down
+key o
+expect opened "https://acme.slack.com/archives/C024BE91L/p1765350000"
+expect requests 5
+settings reset

@@ -1,0 +1,38 @@
+# M5 screenshots, light and dark (canvas "Capture, link pasted" and
+# "Capture, empty" with the clipboard hint): the panel over Finder with a
+# pasted link while its title is fetched, then after; the ⌘N card with a
+# link chip. Run with SCRIPT=scripts/link-screenshots.drive. The fetch is
+# drive's stub (no network).
+settings reset
+seed
+key cmd+1
+key cmd+n
+paste https://linear.app/acme/issue/ENG-482/fix-webhook-retry
+appearance light
+wait 0.3
+shot .build/drive/light-card-link.png
+appearance dark
+wait 0.3
+shot .build/drive/dark-card-link.png
+key esc
+activate com.apple.finder
+clipboard link
+appearance light
+hotkey
+wait 0.5
+shot panel .build/drive/light-capture-clipboard.png
+paste https://linear.app/acme/issue/ENG-482/fix-webhook-retry
+wait 0.2
+shot panel .build/drive/light-capture-link.png
+wait 1.2
+shot panel .build/drive/light-capture-link-fetched.png
+key esc
+appearance dark
+hotkey
+wait 0.5
+shot panel .build/drive/dark-capture-clipboard.png
+paste https://linear.app/acme/issue/ENG-482/fix-webhook-retry
+wait 0.2
+shot panel .build/drive/dark-capture-link.png
+key esc
+expect panel closed
