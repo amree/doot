@@ -219,9 +219,9 @@ Bare keys (Space, `P`, `T`, `D`, `O`, `J`, `K`) are off while a card is open, be
 
 | Action | Shortcut | Scope | Notes |
 |---|---|---|---|
-| Save and close | Return | C | Focus returns to the app you were in. |
-| Save and add another | `⇧Return` | C | Field clears, panel stays. |
-| Paste | `⌘V` | C | Link becomes a chip; text becomes the title. |
+| Save and close | Return or `⌘↩` | C | Focus returns to the app you were in. `⌘↩` added in M5 (Part 5 §4). |
+| Save and add another | `⇧Return` | C | The title and link clear, the date chip stays, "Added: …" shows briefly (M5, Part 5 §4). |
+| Paste | `⌘V` (any paste) | C | A link becomes the chip; the rest of the paste becomes the title (M5). |
 | Remove last chip | `⌫` with the cursor at the start of the field | C | Removes the link chip, then the date chip (which restores its words). Same as tokens in Mail's address field. |
 | Close | `Esc`, or the hotkey (`⌥Space`) again | C | Discards what was typed (PLAN.md 8.3). |
 
@@ -372,7 +372,7 @@ Hard spots in one list: the title field of an open card inside a `List`, the pop
 
 - `canBecomeKey = true`, `.nonactivatingPanel`, created once and reused.
 - Key-equivalent filter as described in the audit. Without it `⌘1` or `⌘N` pressed in the panel may change the hidden main window.
-- Close on `resignKey` and discard the draft, as `Esc` does.
+- On `resignKey`, hide and keep the draft for the next open; `Esc` discards (M5, Part 5 §4 item 5; was "discard").
 
 **One check to leave behind**
 

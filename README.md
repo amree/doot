@@ -2,7 +2,7 @@
 
 A minimal macOS todo app: press a hotkey in any app, type or paste a task, and it lands in a list sorted by when it is due. Local only. No accounts, no server, no sync.
 
-**Status: milestone 4.5.** The full main window: Inbox, Today, Upcoming and Done in the sidebar with counts (`⌘1`–`⌘4`), every open task in exactly one of the first three; Upcoming is one list from tomorrow, in sections This Week, Next Week, This Month, Next Month and Later; three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Type a date in the panel ("fri", "next fri", "in 3 days", "dec 24", "fri 3pm") and a date chip shows it; the task is saved due that day, without the date words. `⌘←` then `⌫` removes the chip and keeps the words. The date popover's field reads the same phrases. Settings (`⌘,`) has the shortcut recorder, Launch at Login and Fetch Link Titles. Links come next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
+**Status: milestone 5.** The full main window: Inbox, Today, Upcoming and Done in the sidebar with counts (`⌘1`–`⌘4`), every open task in exactly one of the first three; Upcoming is one list from tomorrow, in sections This Week, Next Week, This Month, Next Month and Later; three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Type a date in the panel ("fri", "next fri", "in 3 days", "dec 24", "fri 3pm") and a date chip shows it; the task is saved due that day, without the date words. `⌘←` then `⌫` removes the chip and keeps the words. The date popover's field reads the same phrases. Paste a link into the panel or a `⌘N` card and it becomes a link chip, with a title from the clipboard, the link's host at once, then the page's own title fetched over the network (HTML only, no cookies; off with Fetch Link Titles); a mixed paste puts the rest in the title. `⌘O` (or `O`, or a click on the host) opens a task's link. `⌘↩` saves in the panel too, `⇧Return` keeps the date chip for the next task and says what was added, and a panel that loses focus keeps its text for the next open (Esc discards). Settings (`⌘,`) has the shortcut recorder, Launch at Login and Fetch Link Titles. M6 (polish, search, notes) comes next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
 
 ## Start here
 
@@ -24,8 +24,10 @@ apps/Doot/                  the app (SwiftPM executable)
                             builds the capture panel, registers the hotkey), the menu bar commands
     Capture.swift           the capture panel: NSPanel, its SwiftUI content, the date chip
                             (what it says is CaptureDraft's, the keys CaptureKeys')
-    DraftViews.swift        the new-task draft's title field, chips row and key hints, shared
+    DraftViews.swift        the new-task draft's title field (any paste is a paste), date and
+                            link chips, clipboard hint, "Added: …" and key hints, shared
                             by the capture panel and the ⌘N card (one implementation)
+    Links.swift             starting a link title fetch, opening a link (both with drive seams)
     Settings.swift          the hotkey's name and default, Settings, Launch at Login, the
                             Doot menu's two switches
     TodoItem.swift          the one @Model, with every field PLAN 3.1 lists
@@ -47,7 +49,11 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
     Capture.swift           what a capture saves as its title
     DateParser.swift        "tomorrow", "next fri", "dec 24": the pre-pass plus the system's
                             date detectors (through NSSpellChecker, which takes a reference date)
-    ListRules.swift         Done visibility, order, where selection goes, link labels
+    ListRules.swift         Done visibility, order, where selection goes, the link chip label
+    LinkRules.swift         links in pasted text, host labels and titles, page titles, the
+                            login-page check, which title wins
+    LinkFetch.swift         the title fetch: the gate, the URLSession fetcher (HTML only,
+                            ephemeral, 5 s, 512 KB, up to </head>, web redirects only)
     Views.swift             the four views: one home per task, Upcoming's ranges, sections,
                             counts, new-task dates
     DateRules.swift         presets, due text ("2d late"), day headers, whole-day counts
@@ -56,8 +62,9 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
                             task command; each returns its store writes and its undo step
     Tasks.swift             TaskRecord, StoreChange, UndoStep, ListEffect: what ListState
                             reads and returns
-    Drafts.swift            CaptureDraft (a new task's text, date chip, hints, save; the panel
-                            and ⌘N) and TitleDraft (an existing task's title)
+    Drafts.swift            CaptureDraft (a new task's text, date and link chips, the link's
+                            title and fetch, hints, save and add another; the panel and ⌘N)
+                            and TitleDraft (an existing task's title)
     DatePopoverState.swift  the popover's field, presets and arrows
     Keys.swift              the list's bare keys (ListKeys), the panel's Command keys (CaptureKeys)
     MenuState.swift         what enables each menu item
@@ -152,7 +159,17 @@ expect window "Doot Settings"     the key window's title
 expect mainwindow shown / hidden  the main window is on screen (and Doot not hidden)
 expect hotkey registered          the hotkey's handler is registered and its shortcut held
 unhide             unhide Doot, as a Dock click does
+paste https://… | Page title   paste into the focused field (one insertion, as ⌘V); the
+                   optional title is what the clipboard would carry; no pasteboard
+clipboard link     fake the panel's "link on clipboard" check (or: none)
+expect link "linear.app/…/ENG-482"  the draft's link chip (or: none)
+expect added "Pay rent"           the draft's "Added: …" line (or: none)
+expect fetches 1                  link fetches started since launch
+expect requests 2                 HTTP requests the drive stub served (a redirect is two)
+expect opened "https://…"         the last link Open Link would have opened (or: none)
 ```
+
+**Drive never reaches the network, the pasteboard or a browser.** At start, the link fetcher's `URLSession` gets `DriveStub` as its protocol class: every request is answered in the process after a second (`/redirect` is a 302 to a login page) and counted. Open Link only records the URL, and the clipboard check is faked.
 
 **The global hotkey cannot be pressed by drive.** Posting the key event to Doot's own pid (`CGEvent.postToPid`) is not delivered without Accessibility, so `hotkey` runs the closure `CaptureController.registerHotkey()` handed to KeyboardShortcuts (and fails if it was never registered); `expect hotkey registered` checks that this process holds the shortcut as a Carbon hotkey. A real press from another app is on the human list. `CapturePanel` is non-activating: with it key, `NSApp.isActive` reads true while the other app stays frontmost, so `expect active` reads the frontmost app.
 

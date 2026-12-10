@@ -12,8 +12,26 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 3. Capture panel and global hotkey | Done. Every panel and Settings keyboard path checked by a `make check` drive script; a real hotkey press is on the human list. |
 | 4. Date parser and date chip | Done. Every row of PLAN 6's table tested; the chip and the popover's field checked by `make check` drive scripts. |
 | 4.5. Views rework: Inbox, Today, Upcoming, Done; one home per task | Done. The one-home rule is a property test over generated tasks and days; the views by keyboard in `make check`. |
-| 5. Links | Next |
+| 5. Links | Done. Paste, chips, title resolution, the fetch and the Linear touches are in DootCore with unit tests; key routing, the panel and the network gate in `make check`. The clipboard hint, clipboard titles and a real fetch are on the human list. |
 | 6 to 8 | Not started |
+
+## Milestone 5 (links, the Linear touches, the features review, 2026-12-10)
+
+### Verified
+
+- [x] `make test`: 353 core tests and 2 app tests, none disabled. New (`LinkDraftTests`, `ListStateLinkTests`, `LinkFetchTests`): paste, mixed paste, typed links, clipboard title vs host title vs fetched title, "user edited" tracking by range, late fetches after Return, ⇧Return and Esc, undo with no stuck spinner, ⌫ removing the link then the date, hints with a link, the clipboard hint, ⇧Return keeping the date and "Added: …" (panel and card through one path), the setting and `message:`/`slack:` gate, the URLSession fetcher against a stub `URLProtocol` (head cut, 2 MB body capped, web redirect followed, redirect to `file:` refused, non-web link never requested), charset decoding, Open Link targets and the menu flag, ⌘↩ and `O` keys, new tasks kept in place; the features review's three surviving mutants.
+- [x] `make check`: 21 drive scripts plus relaunch 1 to 5. New `links` (panel and card paste, the fetch replacing the host title after the stub's delay, ⌘↩, ⌫ on the link chip, a redirect to a login page keeping the host title, a typed link at the space, Mail links not fetched, `expect fetches`/`expect requests` with the setting on (one chain per paste, two requests for the redirect) and off (none), ⌘O and `O` recording the link). Changed: `capture-other-app` (losing key keeps the text, Esc discards), `capture-date` (⇧Return keeps the chip), `new-task-date` (the task stays in the Inbox; ⇧Return keeps the chip, "Added"), `draft-both` (the same mixed paste and ⇧Return in the panel and the card).
+- [x] Screenshots (drive, stub fetch): the panel with a link chip while fetching and after, the clipboard hint, and the ⌘N card with a link chip, light and dark, compared with the canvas "Capture, link pasted" and "Capture, empty": `.build/drive/{light,dark}-capture-link.png`, `light-capture-link-fetched.png`, `{light,dark}-capture-clipboard.png`, `{light,dark}-card-link.png` (`SCRIPT=scripts/link-screenshots.drive`).
+
+### Still needs a human
+
+- [ ] **The clipboard hint shows no privacy alert.** Copy a link in Safari, press ⌥Space: "Link on clipboard: press ⌘V" appears and macOS shows no "Doot would like to paste" alert (`detectedPatterns`; drive fakes it).
+- [ ] **Clipboard titles.** Copy a link from Safari's and Chrome's address bars and paste with ⌘V: does the page title come in (`public.url-name`, `WebURLsWithTitlesPboardType`)? Also no alert on that ⌘V. Which apps supply a title (PLAN 5 step 1)?
+- [ ] **A real fetch** in the sandboxed build (`make app`): paste a public GitHub issue link; the title changes within a second or two. Watch connections with the setting on and off (`nettop -p <pid>` or a proxy) to confirm one host chain per paste and none when off, before the listing's wording is final (review appstore must-fix 2).
+- [ ] **A new task kept in place** (user decision): "call bank fri" in the Inbox stays grey with "Fri" until you switch views.
+- [ ] **Losing focus keeps the capture**: type in the panel, click another app, press ⌥Space again: the text is back. Esc empties it.
+- [ ] **Clicking** the host on a row or the link chip on a card opens the link in the browser; Open Link in the context menu only on rows with a link.
+- [ ] **VoiceOver** reads the link chip ("Link, …, remove") and announces "Added: …" after ⇧Return.
 
 ## M4.5 fix round (review fixes and user feedback, 2026-12-10)
 
@@ -26,7 +44,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 ### Still needs a human
 
 - [ ] **The new spacing**: does Upcoming still feel tight? (Numbers in PLAN 8.5.)
-- [ ] **⌘N with a date**: type "call bank fri" in the Inbox and press Return; the window moves to Upcoming with the task selected. Is following it right, or should it stay?
+- [x] **⌘N with a date**: decided by the user in M5: the task stays in place.
 - [ ] **A started row kept in place** in Inbox or Upcoming (grey, In progress glyph) until you switch views.
 
 ## Test refactor (behaviour into DootCore, 2026-12-10)

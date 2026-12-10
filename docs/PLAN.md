@@ -124,7 +124,7 @@ The realistic picture: the Linear, Slack and Basecamp desktop apps are web views
 |---|---|
 | Global hotkey + capture panel | See section 7. Type a task, or paste. |
 | Paste a link or text into the panel | Paste is a user action, so no pasteboard privacy prompt. A link gets a title (section 5). Plain text becomes the title. |
-| Clipboard hint when the panel opens | `NSPasteboard.detectPatterns(for:)` with the `probableWebURL` pattern (macOS 15.4+, present in the 27.2 SDK) reports that a web link is on the clipboard without reading it. The panel then shows "Link on clipboard: press Cmd-V". The content is read only when the user pastes. **Verify** in M5 that this shows no alert. |
+| Clipboard hint when the panel opens | `NSPasteboard.detectPatterns(for:)` with the `probableWebURL` pattern (macOS 15.4+; Swift `detectedPatterns(for: [\.probableWebURL])` in the 27.2 SDK) reports that a web link is on the clipboard without reading it. The panel then shows "Link on clipboard: press Cmd-V". The content is read only when the user pastes. Built in M5; the header says it does not notify the user, and a person confirms there is no alert (RELEASE). |
 | Add in the main window | Cmd-N or "+ New task"; paste works the same there. |
 
 **Not in v1.** These were considered and parked. They are listed with what each would need, most worthwhile first. None is scheduled.
@@ -212,9 +212,9 @@ Rules:
 
 Default shortcut: Option-Space, changeable in Settings (decided 2026-12-10 in M3: Control-Option-Space is the system's "Select next source in Input menu" on the development Mac, so the planned fallback applies; DECISIONS). The package builds in Swift 6 language mode; a real press in the sandboxed build is on the human list (RELEASE.md).
 
-**Panel.** `NSPanel` subclass with `.nonactivatingPanel`, floating level, `canBecomeKey = true`; it joins all Spaces and appears over full-screen apps. It does not activate Doot, so the previous app keeps its place and gets focus back on close. Content is a SwiftUI view on a Liquid Glass background. It closes on Esc, on save, and when it loses key status.
+**Panel.** `NSPanel` subclass with `.nonactivatingPanel`, floating level, `canBecomeKey = true`; it joins all Spaces and appears over full-screen apps. It does not activate Doot, so the previous app keeps its place and gets focus back on close. Content is a SwiftUI view on a Liquid Glass background. It closes on Esc and on save; when it loses key status it hides and keeps the typed text for the next open (M5, DECISIONS).
 
-Keys: Return saves and closes. Shift-Return saves and keeps the panel open for another task. Cmd-V pastes. Backspace at the start of the field removes the last chip. Esc, or the hotkey again, closes and discards. The panel's footer shows the keys that apply: empty, Esc Close; with text, ↩ Save, ⇧↩ Save and add another, Esc Discard; with a date chip, ⌘← ⌫ Remove date in front of those (decided in M4, DECISIONS).
+Keys: Return or Cmd-Return saves and closes. Shift-Return saves and keeps the panel open for another task, with the date chip kept and "Added: …" in the footer for a moment. Cmd-V pastes; a link becomes the link chip and the rest of the paste the title. Backspace at the start of the field removes the last chip (the link, then the date). Esc, or the hotkey again, closes and discards. The panel's footer shows the keys that apply: empty, Esc Close; with text or a link, ↩ Save, ⇧↩ Save and add another, Esc Discard; with a chip, ⌘← ⌫ Remove link (or Remove date) in front of those (decided in M4 and M5, DECISIONS).
 
 ## 8. UI design
 
