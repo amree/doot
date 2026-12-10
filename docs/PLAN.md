@@ -328,7 +328,7 @@ The app follows the macOS HIG. In practice:
 - **Type.** The macOS text styles, never web sizes: Body 13 for task titles and sidebar items, Headline 13 semibold for section headers, Title 2 17 for day numbers, Subheadline 11 for metadata, counts and the toolbar subtitle, Footnote 10 for weekday initials, Title 1 22 for the capture field.
 - **Colour.** Semantic colours in code, so light, dark and Increase Contrast are handled by the system, with two exceptions for contrast (decided 2026-12-10): the metadata grey (#5C5C61 light, #AEAEB2 dark; the system's secondary label colour is 3.9:1 on white) and the overdue red (#D92D20 light, #FF6B61 dark; `systemRed` is 3.6:1 on white) are code-defined dynamic colours, and under Increase Contrast they become `labelColor` and `systemRed`. Otherwise: `labelColor`, `secondaryLabelColor`, `tertiaryLabelColor` / `placeholderTextColor`, `separatorColor`, the app accent colour (indigo, from the asset catalog with light, dark and high-contrast variants), and `systemRed`, `systemOrange`, `systemGreen` for overdue, in progress and done. The hex values in section 9 are stand-ins for drawing mockups. State is never shown by colour alone: overdue has a flag and the word "late", statuses have distinct glyph shapes.
 - **Liquid Glass.** Only where the system puts it: the sidebar, the toolbar group, menus, popovers and the capture panel. Task rows and the open card are plain content with no glass.
-- **Symbols, spacing, focus.** SF Symbols only (section 11). 20 pt content margins, 28 pt rows in the list and the sidebar, 8 pt between a glyph and its label. Text fields show the system focus ring; the list is reachable with full keyboard access.
+- **Symbols, spacing, focus.** SF Symbols only (section 11). 20 pt content margins (the list's selection is inset 20 pt from its edges, under the title), 32 pt rows in the list and 28 pt in the sidebar, 20 pt above a section header and 6 pt between it and its first row (user feedback 2026-12-10: "feels quite tight"), 8 pt between a glyph and its label. Text fields show the system focus ring; the list is reachable with full keyboard access.
 
 ### 8.6 Menu bar
 
@@ -401,7 +401,7 @@ The design follows Apple's macOS Human Interface Guidelines (section 8.5). Where
 | Things-style choice | HIG choice used instead |
 |---|---|
 | Large bold title with an icon inside the content | Window title and subtitle in the unified toolbar ("Today" / "Thu 10 Dec"), set with `navigationTitle` and `navigationSubtitle`. |
-| Airy 36 pt rows with 14 pt titles | 28 pt rows with 13 pt body text, the standard macOS list metrics. |
+| Airy 36 pt rows with 14 pt titles | 32 pt rows with 13 pt body text: a little looser than the standard 28 pt list (user feedback 2026-12-10), still the system's text sizes. |
 | 20 pt day numbers | 17 pt (Title 2). |
 | Soft tinted row selection | The standard list selection: accent fill with white text while the list has focus. |
 | Things' custom dark When sheet | A standard popover with an arrow, a text field with the system focus ring, and the system graphical date picker. |

@@ -77,6 +77,21 @@ struct MainView: View {
     }
 }
 
+/// The list's rhythm (PLAN 8.5, user feedback 2026-12-10: "feels quite
+/// tight"), the same in every view.
+enum Layout {
+    /// Row height.
+    static let row: CGFloat = 32
+    /// Space above a section header, and between it and its first row.
+    static let aboveHeader: CGFloat = 20
+    static let belowHeader: CGFloat = 6
+    /// Added to the list's own 10 pt row inset, so the selection starts 20
+    /// pt from the edges, under the title.
+    static let listInset: CGFloat = 10
+    /// Extra room under the title and subtitle.
+    static let listTop: CGFloat = 6
+}
+
 /// Inbox | Today, Upcoming | Done: three groups separated by space, with
 /// counts (canvas, "Proposal (Q19)" frames). Done has no count.
 struct Sidebar: View {
@@ -123,7 +138,7 @@ struct TaskList: View {
     let sections: [(section: ListSection, items: [TodoItem])]
     var focus: FocusState<MainView.Focus?>.Binding
 
-    /// 28 pt rows with no padding above or below (PLAN 8.5).
+    /// 32 pt rows with no padding above or below (PLAN 8.5).
     private let rowInsets = EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 8)
 
     var body: some View {
@@ -156,13 +171,18 @@ struct TaskList: View {
                         Label("New task", systemImage: "plus").foregroundStyle(Color.metadata)
                     }
                     .buttonStyle(.plain)
-                    .frame(height: 28)
+                    .frame(height: Layout.row)
                     .opacity(dimmed ? 0.4 : 1)
                     .listRowSeparator(.hidden)
                     .listRowInsets(rowInsets)
                 }
             }
-            .environment(\.defaultMinListRowHeight, 28)
+            .environment(\.defaultMinListRowHeight, Layout.row)
+            // The selection is inset from the list's edges by the window's
+            // content margin (20 pt, where the title starts), not 10 pt.
+            .safeAreaPadding(.horizontal, Layout.listInset)
+            // A little more room between the title and the first section.
+            .contentMargins(.top, Layout.listTop, for: .scrollContent)
             .focused(focus, equals: .list)
             .contextMenu(forSelectionType: UUID.self) { ids in
                 let statuses = Set(model.allItems().filter { ids.contains($0.id) }.map(\.status))
@@ -259,8 +279,8 @@ struct SectionHeader: View {
                     .help("Move every overdue task to today (⇧⌘R)")
             }
         }
-        .padding(.top, kind == .plain ? 0 : 14)
-        .padding(.bottom, 2)
+        .padding(.top, kind == .plain ? 0 : Layout.aboveHeader)
+        .padding(.bottom, Layout.belowHeader)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -359,7 +379,7 @@ struct TaskRow: View {
                 .help("Set date (⇧⌘D)")
             }
         }
-        .frame(height: 28)
+        .frame(height: Layout.row)
         // The popover hangs from the right end of the row (canvas, Date popover).
         .overlay(alignment: .trailing) { popoverAnchor }
     }
@@ -458,7 +478,7 @@ struct TaskRow: View {
     }
 
     private var popoverAnchor: some View {
-        Color.clear.frame(width: 40, height: 28)
+        Color.clear.frame(width: 40, height: Layout.row)
             .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
     }
 }
