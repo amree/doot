@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-11 (website)
+
+- **Site built from the approved mockups** (canvas "Doot – website mockups", research in docs/research/WEBSITE.md). Pages: Home, Shortcuts, Privacy, Support, 404. Static, no JavaScript, strict CSP, deployed with `make site` (static-assets Worker at doot.amree.dev, like WorkedEnough).
+- **Real screenshots, with phone crops.** The hero and rows use the real app screenshots in light and dark. Below 600 px they swap to 800 px crops (the panel, or the list), because the full window is unreadable at phone width. `scripts/site-images.sh` rebuilds them: `sips` resizes and crops, and `pngquant` compresses (sips alone was ~5x the size, and its AVIF lost the transparent corners). pngquant is a dev-only tool dependency, not shipped.
+- **The Shortcuts page is generated** from `ShortcutMap.swift` by `scripts/shortcuts-page.py`, run by `make site`. `ShortcutMapPageTests` (in `make test`) and `--check` fail when the page is stale.
+- **The home privacy band keeps the reviewed wording** (docs/reviews/appstore.md item 2), not the mockup's, which reintroduced phrasing that review flagged.
+
 ## 2026-12-11 (release prep: preflight)
 
 **Decided by Claude, user may revisit:**
