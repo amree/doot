@@ -28,7 +28,7 @@ In the dark `⌘N` card the title sits in a darker rectangle the full width of t
 ### 3. STATUS does not list the decisions made for the user
 `STATUS.md`
 
-DECISIONS has eleven "Decided by Claude overnight, user may revisit" blocks. STATUS mentions one of them (⌥Space). The user's morning summary is where the rest should be offered for a yes or no, in a short list: the fetch identifying itself as Safari with "Doot/1.0"; a task started in the Inbox or Upcoming staying in place; a time on its own not setting a date; "sat" and "sun" not read in a title; the Today count; a capture not being undoable from the main window; `⌘N` in Done adding to the Inbox; text kept when the panel loses the keys.
+DECISIONS marks eleven places "decided by Claude overnight, user may revisit" (eight blocks of several items each, and single entries such as the fetch's User-Agent and "a task started in Inbox or Upcoming stays in place"). STATUS raises one of them, ⌥Space. The morning summary is where the rest should be offered for a yes or no: one line per item, taken from those blocks, leaving out the ones DECISIONS already records as confirmed or superseded by the user.
 
 ### 4. Two numbers in STATUS are off
 `STATUS.md` ("Tests", "What works")
