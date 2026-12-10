@@ -1,0 +1,85 @@
+import Foundation
+
+/// Every field of a task (PLAN 3.1), as a value: what `ListState` reads and
+/// what undo puts back. The app maps its SwiftData `TodoItem` to and from it.
+public struct TaskRecord: Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var title: String
+    public var status: Status
+    /// A calendar day; nil = Inbox.
+    public var due: CalendarDay?
+    public var url: URL?
+    public var createdAt: Date
+    /// Set when status becomes Done, cleared otherwise.
+    public var completedAt: Date?
+
+    public init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
+                createdAt: Date, completedAt: Date? = nil) {
+        (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt) =
+            (id, title, status, due, url, createdAt, completedAt)
+    }
+
+    public mutating func setStatus(_ new: Status, now: Date) {
+        guard new != status else { return }
+        status = new
+        completedAt = new == .done ? now : nil
+    }
+}
+
+/// One write to the store.
+public enum StoreChange: Equatable, Sendable {
+    case insert(TaskRecord)
+    case update(TaskRecord)
+    case delete(UUID)
+}
+
+/// One undo (or redo) step, as data: the name ("Undo Delete Task") and its
+/// parts. One key press can make several parts (⌘⌫ with an edited card
+/// open commits the title, then deletes); like the registrations of one
+/// `UndoManager` group, they are undone last first.
+public struct UndoStep: Equatable, Sendable {
+    public var name: String
+    public var parts: [Part]
+
+    public enum Part: Equatable, Sendable {
+        /// Put these fields back on the tasks that still exist.
+        case restore([TaskRecord])
+        /// Insert these tasks again.
+        case reinsert([TaskRecord])
+        /// Delete these tasks.
+        case remove(Set<UUID>)
+        /// Undo of Esc on a new task with text: back, open with the text.
+        case reopenNew(TaskRecord)
+        /// Its redo: discard it again.
+        case discardNew(TaskRecord)
+    }
+
+    public init(name: String, parts: [Part]) {
+        (self.name, self.parts) = (name, parts)
+    }
+}
+
+/// What an action asks of the app: the store writes, at most one undo step
+/// to register, and a new task's card to open on the next run-loop turn
+/// (opened inside an undo, its title never took the keys).
+public struct ListEffect: Equatable, Sendable {
+    public var changes: [StoreChange] = []
+    public var undo: UndoStep?
+    public var reopen: ListState.Editor?
+
+    public init(changes: [StoreChange] = [], undo: UndoStep? = nil, reopen: ListState.Editor? = nil) {
+        (self.changes, self.undo, self.reopen) = (changes, undo, reopen)
+    }
+}
+
+public extension Array where Element == TaskRecord {
+    mutating func apply(_ changes: [StoreChange]) {
+        for change in changes {
+            switch change {
+            case .insert(let r): append(r)
+            case .update(let r): if let i = firstIndex(where: { $0.id == r.id }) { self[i] = r }
+            case .delete(let id): removeAll { $0.id == id }
+            }
+        }
+    }
+}

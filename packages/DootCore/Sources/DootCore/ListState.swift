@@ -1,0 +1,485 @@
+import Foundation
+
+/// The main window's state and every task command: the view, the selection,
+/// the open card, the date popover, and the undo step each command makes.
+/// The app's `ListModel` adapts it to SwiftData and the window's
+/// `UndoManager`; the menus, the list's keys and drive all reach it there.
+///
+/// Each command takes the tasks as they are and returns a `ListEffect`: the
+/// store writes and at most one `UndoStep`. Undo and redo call `perform`,
+/// which applies the step, shows what it touched (switching view if
+/// needed) and returns the inverse as the next step.
+public struct ListState: Equatable, Sendable {
+    /// The view in the sidebar. The app opens on Today (RESEARCH Part 2, 3).
+    public private(set) var view: ViewKind = .today
+    public var selection: Set<UUID> = []
+    /// The row last selected in each view, restored on coming back.
+    private var lastSelection: [ViewKind: Set<UUID>] = [:]
+    /// The row open as a card, if any.
+    public private(set) var editor: Editor?
+    /// The row (or open card) the date popover hangs from, if it is open.
+    public var datePopoverID: UUID?
+    /// The moment the lists are drawn for: which day is "today" for every
+    /// view rule, the presets and ⌘T. Moved by `dayChanged`. Timestamps
+    /// (created, completed) take `now` from the caller.
+    public private(set) var today: Date
+    public var calendar: Calendar
+    /// Tasks marked Done from In progress today: they keep their place in
+    /// Today's In progress section until the day changes (PLAN 3.4).
+    public private(set) var keptInProgress: Set<UUID> = []
+
+    /// The open card.
+    public enum Editor: Equatable, Sendable {
+        /// An existing task's title.
+        case title(TitleDraft)
+        /// A task made by ⌘N that has not been closed yet: discarded if left
+        /// empty. Its text keeps today's rules (trimmed, no date parsing);
+        /// the next round moves it onto `CaptureDraft`.
+        case newTask(id: UUID, text: String)
+
+        public var id: UUID {
+            switch self {
+            case .title(let d): d.id
+            case .newTask(let id, _): id
+            }
+        }
+
+        public var text: String {
+            get {
+                switch self {
+                case .title(let d): d.text
+                case .newTask(_, let t): t
+                }
+            }
+            set {
+                switch self {
+                case .title(var d): d.text = newValue; self = .title(d)
+                case .newTask(let id, _): self = .newTask(id: id, text: newValue)
+                }
+            }
+        }
+
+        public var isNew: Bool {
+            if case .newTask = self { return true }
+            return false
+        }
+    }
+
+    public init(today: Date, calendar: Calendar) {
+        (self.today, self.calendar) = (today, calendar)
+    }
+
+    public var editingID: UUID? { editor?.id }
+
+    // MARK: Reading
+
+    func info(_ t: TaskRecord) -> TaskInfo {
+        TaskInfo(id: t.id, status: t.status, due: t.due?.start(in: calendar), createdAt: t.createdAt,
+                 completedAt: t.completedAt)
+    }
+
+    /// The sections of a view (this one by default), top to bottom.
+    public func sections(_ tasks: [TaskRecord], view kind: ViewKind? = nil) -> [ListSection] {
+        ViewRules.sections(kind ?? view, tasks: tasks.map(info), markedDoneFromInProgress: keptInProgress,
+                           now: today, calendar: calendar)
+    }
+
+    /// The current view's rows in display order.
+    public func rows(_ tasks: [TaskRecord]) -> [UUID] {
+        sections(tasks).flatMap(\.ids)
+    }
+
+    public func count(_ kind: ViewKind, _ tasks: [TaskRecord]) -> Int? {
+        ViewRules.count(kind, tasks: tasks.map(info), now: today, calendar: calendar)
+    }
+
+    public func hasOverdue(_ tasks: [TaskRecord]) -> Bool {
+        tasks.contains { ViewRules.isOverdue(info($0), now: today, calendar: calendar) }
+    }
+
+    public func menuState(_ tasks: [TaskRecord]) -> MenuState {
+        MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
+                  popover: datePopoverID != nil)
+    }
+
+    // MARK: Navigation and clock
+
+    /// ⌘1–⌘4, ⌘} and ⌘{, the sidebar. Selection comes back to the row last
+    /// selected in that view if it is still there, else the first row. An
+    /// open card is closed first, keeping its title.
+    public mutating func show(_ kind: ViewKind, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { $0.show(kind, &$1) }
+    }
+
+    /// J / K.
+    public mutating func moveSelection(by delta: Int, _ tasks: [TaskRecord]) {
+        if let id = ListRules.move(selection, in: rows(tasks), by: delta) { selection = [id] }
+    }
+
+    /// The list always has a selection when it has rows.
+    public mutating func ensureSelection(in order: [UUID]) {
+        let kept = ListRules.ensureSelection(selection, in: order)
+        if kept != selection { selection = kept }
+    }
+
+    /// Midnight, a clock or time zone change, coming back to the app: Done
+    /// rows leave and "today" moves. Nothing happens on the same day.
+    public mutating func dayChanged(now: Date, _ tasks: [TaskRecord]) {
+        guard !calendar.isDate(now, inSameDayAs: today) else { return }
+        today = now
+        keptInProgress = []
+        ensureSelection(in: rows(tasks))
+    }
+
+    // MARK: The card
+
+    /// ⌘N, the toolbar +, "+ New task": add a row dated to stay in this view
+    /// (PLAN 3.4) and open it. In Done it adds to the Inbox.
+    public mutating func newTask(id: UUID = UUID(), now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            s.closeEditor(&w)
+            s.datePopoverID = nil
+            if s.view == .done { s.show(.inbox, &w) }
+            let due = ViewRules.newTaskDue(s.view, now: s.today, calendar: s.calendar).map { CalendarDay($0, calendar: s.calendar) }
+            w.write(.insert(TaskRecord(id: id, title: "", due: due, createdAt: now)))
+            s.selection = [id]
+            s.editor = .newTask(id: id, text: "")
+        }
+    }
+
+    /// Return or double-click on a row: open it as a card (the selected row
+    /// when `id` is nil).
+    public mutating func openTask(_ id: UUID? = nil, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            guard let id = id ?? s.rows(w.tasks).first(where: s.selection.contains), w.record(id) != nil else { return }
+            s.closeEditor(&w)
+            guard let record = w.record(id) else { return }
+            s.selection = [id]
+            s.editor = .title(TitleDraft(id: id, original: record.title))
+        }
+    }
+
+    /// The title field's text.
+    public mutating func setDraft(_ text: String) {
+        editor?.text = text
+    }
+
+    /// The undo of a discarded new task opens its card on the next turn.
+    public mutating func reopen(_ editor: Editor) {
+        self.editor = editor
+    }
+
+    /// Return, ⌘↩, focus leaving the field, quitting, closing the window:
+    /// keep the title (Esc is `cancelEditor`). An empty new task is
+    /// discarded; an emptied existing title is left as it was.
+    public mutating func closeEditor(_ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { $0.closeEditor(&$1) }
+    }
+
+    /// Esc in the card (decided 2026-12-10, no confirmation; undo instead).
+    /// A new task is discarded; if it had text, ⌘Z ("Undo Discard New Task")
+    /// brings it back open with the text. An existing title goes back to what
+    /// it was when the card opened; if it had changed, ⌘Z ("Undo Revert
+    /// Title") puts the typed title in. With nothing typed it just closes.
+    public mutating func cancelEditor(_ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            guard let editor = s.editor, let record = w.record(editor.id) else { return s.closeEditor(&w) }
+            switch editor {
+            case .newTask(let id, let text):
+                let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                var fields = record
+                fields.title = typed
+                s.editor = .newTask(id: id, text: "")
+                s.closeEditor(&w)
+                if !typed.isEmpty { w.register("Discard New Task", .reopenNew(fields)) }
+            case .title(let draft):
+                s.editor = nil
+                guard case .revert(let typed) = draft.cancel else { return }
+                var fields = record
+                fields.title = typed
+                w.register("Revert Title", .restore([fields]))
+            }
+        }
+    }
+
+    /// ⌫ on the list, ⌘⌫, Edit > Delete, the context menu. No confirmation;
+    /// undo instead. The new task being written is discarded with no undo
+    /// step, but only when it is what is selected (review M1, should-fix 7).
+    public mutating func deleteSelection(_ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            if case .newTask(let id, _) = s.editor, s.selection == [id] {
+                s.editor?.text = ""
+                return s.closeEditor(&w)
+            }
+            let requested = s.selection
+            s.closeEditor(&w)
+            s.selection = requested
+            let ids = s.selection.intersection(s.rows(w.tasks))
+            guard !ids.isEmpty else { return }
+            s.delete(ids, name: ids.count == 1 ? "Delete Task" : "Delete \(ids.count) Tasks", &w)
+        }
+    }
+
+    // MARK: Status and dates (ids nil = the open card, else the selected rows in this view)
+
+    /// Space, ⌘K and the status circle: Done ↔ Todo. A task marked Done from
+    /// In progress today goes back to In progress, so Space twice leaves it
+    /// as it was. With a card open it marks the open task and leaves the card
+    /// open, so the title commits later as a step of its own.
+    public mutating func toggleDone(_ ids: Set<UUID>? = nil, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        let new = Status.toggledDone(targets(ids, tasks).map(\.status))
+        return run(tasks) { $0.setStatus(new, ids, now: now, restoreInProgress: true, &$1) }
+    }
+
+    /// P and ⇧⌘K: In progress ↔ Todo.
+    public mutating func toggleInProgress(_ ids: Set<UUID>? = nil, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        let new = Status.toggledInProgress(targets(ids, tasks).map(\.status))
+        return run(tasks) { $0.setStatus(new, ids, now: now, &$1) }
+    }
+
+    /// ⌥⌘K, the context menu, the status chip.
+    public mutating func setStatus(_ new: Status, _ ids: Set<UUID>? = nil, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { $0.setStatus(new, ids, now: now, &$1) }
+    }
+
+    /// ⌘T, ⇧⌘T, ⇧⌘I, the date popover.
+    public mutating func setDue(_ day: CalendarDay?, _ ids: Set<UUID>? = nil, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { $0.setDue(day, ids, &$1) }
+    }
+
+    /// ⇧⌘R and the Overdue header's Reschedule: every overdue task to today, one step.
+    public mutating func rescheduleOverdue(_ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            let day = CalendarDay(s.today, calendar: s.calendar)
+            var items = w.tasks.filter { ViewRules.isOverdue(s.info($0), now: s.today, calendar: s.calendar) }
+            guard !items.isEmpty else { return }
+            for i in items.indices { items[i].due = day }
+            s.change(items, name: "Reschedule Overdue", &w)
+        }
+    }
+
+    /// ⇧⌘D, D, the date chip, the due text: open the date popover on `id`,
+    /// else the open card, else the first selected row.
+    public mutating func openDatePopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) {
+        if let id, editingID != id { selection = [id] }
+        datePopoverID = id ?? editingID ?? rows(tasks).first { selection.contains($0) }
+    }
+
+    /// A preset, a picked day or Return in the popover: set the date of the
+    /// open card, else the selection, and close the popover.
+    public mutating func pickDate(_ day: CalendarDay?, _ tasks: [TaskRecord]) -> ListEffect {
+        let ids = editingID.map { Set([$0]) }
+        datePopoverID = nil
+        return setDue(day, ids, tasks)
+    }
+
+    // MARK: Undo and redo
+
+    /// Applies an undo or redo step, shows what it touched, and returns its
+    /// inverse as the effect's `undo`.
+    public mutating func perform(_ step: UndoStep, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            for part in step.parts.reversed() {
+                switch part {
+                case .restore(let records): s.replace(records, name: step.name, &w)
+                case .reinsert(let records): s.insert(records, name: step.name, &w)
+                case .remove(let ids): s.delete(ids, name: step.name, &w)
+                case .reopenNew(let record): s.reopenNew(record, name: step.name, &w)
+                case .discardNew(let record): s.discardNew(record, name: step.name, &w)
+                }
+            }
+            w.name = step.name
+        }
+    }
+
+    /// The capture panel's save. Undated, it lands in the Inbox (PLAN 3.4);
+    /// with a date phrase, in the views of its day. No undo step and no
+    /// selection change: the capture happens in another app, and the main
+    /// window stays as it was (RESEARCH Part 2, 3 and 7).
+    public static func capture(_ title: String, due: CalendarDay?, id: UUID = UUID(), now: Date) -> StoreChange {
+        .insert(TaskRecord(id: id, title: title, due: due, createdAt: now))
+    }
+
+    // MARK: Inside one command
+
+    /// The tasks as a command changes them, the writes so far, and the undo
+    /// parts it registered: one `UndoManager` group.
+    struct Work {
+        var tasks: [TaskRecord]
+        var changes: [StoreChange] = []
+        var parts: [UndoStep.Part] = []
+        var name = ""
+        var reopen: Editor?
+
+        func record(_ id: UUID) -> TaskRecord? { tasks.first { $0.id == id } }
+
+        mutating func write(_ change: StoreChange) {
+            changes.append(change)
+            tasks.apply([change])
+        }
+
+        /// Like `registerUndo` plus `setActionName`: the last name wins.
+        mutating func register(_ name: String, _ part: UndoStep.Part) {
+            parts.append(part)
+            self.name = name
+        }
+    }
+
+    private mutating func run(_ tasks: [TaskRecord], _ body: (inout ListState, inout Work) -> Void) -> ListEffect {
+        var w = Work(tasks: tasks)
+        body(&self, &w)
+        return ListEffect(changes: w.changes, undo: w.parts.isEmpty ? nil : UndoStep(name: w.name, parts: w.parts),
+                          reopen: w.reopen)
+    }
+
+    private mutating func show(_ kind: ViewKind, _ w: inout Work) {
+        guard kind != view else { return }
+        closeEditor(&w)
+        datePopoverID = nil
+        lastSelection[view] = selection
+        view = kind
+        selection = ListRules.ensureSelection(lastSelection[kind] ?? [], in: rows(w.tasks))
+    }
+
+    private mutating func closeEditor(_ w: inout Work) {
+        guard let editor else { return }
+        self.editor = nil
+        guard var record = w.record(editor.id) else { return }
+        switch editor {
+        case .newTask(let id, let text):
+            let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if title.isEmpty {
+                let order = rows(w.tasks)
+                w.write(.delete(id))
+                selection = ListRules.selection(afterRemoving: [id], from: order).map { [$0] } ?? []
+            } else {
+                record.title = title
+                w.write(.update(record))
+                w.register("New Task", .remove([id]))
+            }
+        case .title(let draft):
+            guard case .rename(let title) = draft.commit else { return }
+            let old = record
+            record.title = title
+            w.write(.update(record))
+            w.register("Edit Title", .restore([old]))
+        }
+    }
+
+    /// The tasks a command acts on: `ids`, else the open card, else the
+    /// selected rows that are in this view (never a task off screen).
+    private func targets(_ ids: Set<UUID>?, _ tasks: [TaskRecord]) -> [TaskRecord] {
+        if let wanted = ids ?? editingID.map({ [$0] }) {
+            return tasks.filter { wanted.contains($0.id) }
+        }
+        let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return rows(tasks).filter(selection.contains).compactMap { byID[$0] }
+    }
+
+    private mutating func setStatus(_ new: Status, _ ids: Set<UUID>?, now: Date, restoreInProgress: Bool = false,
+                                    _ w: inout Work) {
+        var items = targets(ids, w.tasks).filter { $0.status != new }
+        guard !items.isEmpty else { return }
+        let name = switch new {
+        case .done: "Mark as Done"
+        case .inProgress: "Mark as In Progress"
+        case .todo: "Mark as Todo"
+        }
+        for i in items.indices {
+            let id = items[i].id
+            if new == .done, items[i].status == .inProgress { keptInProgress.insert(id) }
+            let back = restoreInProgress && new == .todo && keptInProgress.contains(id)
+            if new != .done { keptInProgress.remove(id) }
+            items[i].setStatus(back ? .inProgress : new, now: now)
+        }
+        change(items, name: name, &w)
+    }
+
+    private mutating func setDue(_ day: CalendarDay?, _ ids: Set<UUID>?, _ w: inout Work) {
+        var items = targets(ids, w.tasks).filter { $0.due != day }
+        guard !items.isEmpty else { return }
+        for i in items.indices { items[i].due = day }
+        change(items, name: day == nil ? "Clear Date" : "Set Date", &w)
+    }
+
+    /// One undoable change to some tasks (`updated` are their new fields). A
+    /// row that leaves the view hands the selection to its neighbour
+    /// (RESEARCH Part 2, 3); an open card whose row leaves is closed, its
+    /// title committing in this step, which keeps this name.
+    private mutating func change(_ updated: [TaskRecord], name: String, _ w: inout Work) {
+        let order = rows(w.tasks)
+        let old = updated.compactMap { w.record($0.id) }
+        updated.forEach { w.write(.update($0)) }
+        w.register(name, .restore(old))
+        let visible = Set(rows(w.tasks))
+        if let id = editingID, !visible.contains(id) {
+            closeEditor(&w)
+            w.name = name
+        }
+        if !selection.isEmpty, selection.isDisjoint(with: visible) {
+            selection = ListRules.selection(afterRemoving: selection, from: order).map { [$0] } ?? []
+        }
+    }
+
+    // MARK: Undoable primitives (each registers its own inverse)
+
+    private mutating func delete(_ ids: Set<UUID>, name: String, _ w: inout Work) {
+        let order = rows(w.tasks)
+        let gone = ids.compactMap(w.record)
+        gone.forEach { w.write(.delete($0.id)) }
+        // Only when the selection lost rows: undo in another view leaves it be.
+        if !selection.isDisjoint(with: ids) {
+            selection = ListRules.selection(afterRemoving: ids, from: order).map { [$0] } ?? []
+        }
+        w.register(name, .reinsert(gone))
+    }
+
+    private mutating func insert(_ records: [TaskRecord], name: String, _ w: inout Work) {
+        records.forEach { w.write(.insert($0)) }
+        let ids = Set(records.map(\.id))
+        reveal(ids, &w)
+        w.register(name, .remove(ids))
+    }
+
+    private mutating func replace(_ records: [TaskRecord], name: String, _ w: inout Work) {
+        let found = records.filter { w.record($0.id) != nil }
+        let current = found.compactMap { w.record($0.id) }
+        found.forEach { w.write(.update($0)) }
+        reveal(Set(found.map(\.id)), &w)
+        w.register(name, .restore(current))
+    }
+
+    /// Back, open with its text, still new (so Esc discards it again and
+    /// Return saves it as "New Task"). The card opens on the next turn.
+    private mutating func reopenNew(_ record: TaskRecord, name: String, _ w: inout Work) {
+        closeEditor(&w)
+        var stored = record
+        stored.title = ""
+        w.write(.insert(stored))
+        reveal([record.id], &w)
+        selection = [record.id]
+        w.reopen = .newTask(id: record.id, text: record.title)
+        w.register(name, .discardNew(record))
+    }
+
+    private mutating func discardNew(_ record: TaskRecord, name: String, _ w: inout Work) {
+        editor?.text = ""
+        closeEditor(&w)
+        w.register(name, .reopenNew(record))
+    }
+
+    /// Undo and redo select what they restored or changed. When none of it is
+    /// in this view, switch to the first view that shows it (RESEARCH Part 3,
+    /// 11), so the result is on screen. Every open task has one home, so it
+    /// is always found (RESEARCH Part 6).
+    private mutating func reveal(_ ids: Set<UUID>, _ w: inout Work) {
+        var visible = ids.intersection(rows(w.tasks))
+        if visible.isEmpty, let kind = ViewRules.view(showing: ids, tasks: w.tasks.map(info),
+                                                      markedDoneFromInProgress: keptInProgress,
+                                                      now: today, calendar: calendar) {
+            show(kind, &w)
+            visible = ids.intersection(rows(w.tasks))
+        }
+        if !visible.isEmpty { selection = visible }
+    }
+}
