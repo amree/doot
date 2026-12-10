@@ -3,7 +3,7 @@ import Foundation
 
 /// The canvas's sample tasks, as the app's `SampleData.seed` makes them:
 /// Inbox 3, Today 4 open (plus Book dentist, done today), Upcoming 10.
-func sampleTasks(_ cal: Calendar, now: Date) -> [TaskRecord] {
+nonisolated func sampleTasks(_ cal: Calendar, now: Date) -> [TaskRecord] {
     func day(_ d: Int, _ m: Int = 12) -> CalendarDay { CalendarDay(year: m == 12 ? 2026 : 2027, month: m, day: d) }
     let done = { (d: Int) in cal.date(byAdding: .hour, value: 8, to: day(d).start(in: cal))! }
     let url = { (s: String) in URL(string: s) }
@@ -39,6 +39,7 @@ func sampleTasks(_ cal: Calendar, now: Date) -> [TaskRecord] {
 /// window's undo and redo stacks (a new step clears redo, as `UndoManager`
 /// does), the list view's "always a selection" fix after each command, and
 /// the card opened on the next turn. Commands are named for their keys.
+@MainActor
 struct Harness {
     let cal = calendar()
     var clock: Date

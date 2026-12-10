@@ -6,7 +6,7 @@ import Testing
 // scripts used to check them in the app (scripts/check, before the M4.5
 // test refactor). "Seed" is the canvas's sample tasks, today Thursday 10 Dec.
 
-@Suite struct ListStateNavigationTests {
+@MainActor @Suite struct ListStateNavigationTests {
     @Test func startsInTodayWithTheFirstRowSelected() {
         let h = Harness()
         #expect(h.state.view == .today)
@@ -133,7 +133,7 @@ import Testing
     }
 }
 
-@Suite struct ListStateNewTaskTests {
+@MainActor @Suite struct ListStateNewTaskTests {
     @Test func newTaskDueTodayInToday() {
         var h = Harness()
         h.newTask()
@@ -258,7 +258,7 @@ import Testing
     }
 }
 
-@Suite struct ListStateEditorTests {
+@MainActor @Suite struct ListStateEditorTests {
     @Test func returnOnUnchangedTitleAddsNoUndo() {
         var h = Harness()
         h.open()
@@ -490,7 +490,7 @@ import Testing
     }
 }
 
-@Suite struct ListStateDeleteTests {
+@MainActor @Suite struct ListStateDeleteTests {
     @Test func deleteSelectsNextThenPreviousNamedDeleteTask() {
         var h = Harness()
         h.show(.inbox)
@@ -586,7 +586,7 @@ import Testing
     }
 }
 
-@Suite struct ListStateStatusTests {
+@MainActor @Suite struct ListStateStatusTests {
     @Test func pTogglesInProgressAndUndoRedoSelect() {
         var h = Harness()
         h.down()
@@ -787,6 +787,23 @@ import Testing
         #expect(h.section(of: "Follow up on API thread") == .inProgress)
     }
 
+    @Test func keptFlagClearsWhenTaskLeavesDone() {
+        var h = startedFollowUpInToday()
+        h.space()
+        #expect(h.state.keptInProgress == [h.id("Follow up on API thread")])
+        h.status(.todo)
+        #expect(h.state.keptInProgress.isEmpty)
+        #expect(h.statusOf("Follow up on API thread") == .todo)
+    }
+
+    @Test func commandsIgnoreSelectedTasksOutsideTheView() {
+        var h = Harness()
+        h.state.selection = [h.id("Call the bank"), h.id("Send November invoice")]
+        h.space()
+        #expect(h.statusOf("Call the bank") == .todo)
+        #expect(h.statusOf("Send November invoice") == .done)
+    }
+
     @Test func toggleDoneWithCardOpenKeepsCardAndMakesTwoSteps() {
         var h = Harness()
         h.show(.inbox)
@@ -840,7 +857,7 @@ import Testing
     }
 }
 
-@Suite struct ListStateDateTests {
+@MainActor @Suite struct ListStateDateTests {
     @Test func dueTodayFromInboxLeavesViewAndSelectsNext() {
         var h = Harness()
         h.show(.inbox)
@@ -1046,7 +1063,7 @@ import Testing
     }
 }
 
-@Suite struct ListStateCaptureTests {
+@MainActor @Suite struct ListStateCaptureTests {
     @Test func captureLeavesViewSelectionAndUndoAlone() {
         var h = Harness()
         let before = h.state

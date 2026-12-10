@@ -9,6 +9,7 @@ import Foundation
 /// store writes and at most one `UndoStep`. Undo and redo call `perform`,
 /// which applies the step, shows what it touched (switching view if
 /// needed) and returns the inverse as the next step.
+@MainActor
 public struct ListState: Equatable, Sendable {
     /// The view in the sidebar. The app opens on Today (RESEARCH Part 2, 3).
     public private(set) var view: ViewKind = .today
@@ -274,9 +275,8 @@ public struct ListState: Equatable, Sendable {
     /// A preset, a picked day or Return in the popover: set the date of the
     /// open card, else the selection, and close the popover.
     public mutating func pickDate(_ day: CalendarDay?, _ tasks: [TaskRecord]) -> ListEffect {
-        let ids = editingID.map { Set([$0]) }
         datePopoverID = nil
-        return setDue(day, ids, tasks)
+        return setDue(day, nil, tasks)
     }
 
     // MARK: Undo and redo
@@ -295,7 +295,6 @@ public struct ListState: Equatable, Sendable {
                 case .discardNew(let record): s.discardNew(record, name: step.name, &w)
                 }
             }
-            w.name = step.name
         }
     }
 

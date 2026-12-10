@@ -79,3 +79,29 @@ import Testing
         #expect(ListRules.linkChipLabel(nil) == nil)
     }
 }
+
+/// Moved from the row view (refactor review should-fix 4).
+@Suite struct RowTextTests {
+    let cal = calendar()
+    var now: Date { cal.at(2026, 12, 10, 9) }
+
+    @Test func headerSaysTheDateUnderTodayAndDoneDays() {
+        let today = cal.at(2026, 12, 10)
+        #expect(DateRules.rowDueText(today, status: .todo, section: .today, view: .today, now: now, calendar: cal) == nil)
+        #expect(DateRules.rowDueText(cal.at(2026, 12, 14), status: .inProgress, section: .inProgress, view: .today, now: now,
+                                     calendar: cal)?.text == "Mon 14")
+        #expect(DateRules.rowDueText(cal.at(2026, 12, 8), status: .todo, section: .overdue, view: .today, now: now,
+                                     calendar: cal)! == ("2d late", true))
+        #expect(DateRules.rowDueText(cal.at(2026, 12, 11), status: .todo, section: .upcoming(.thisWeek), view: .upcoming,
+                                     now: now, calendar: cal)?.text == "Fri")
+        #expect(DateRules.rowDueText(today, status: .done, section: .day(today), view: .done, now: now, calendar: cal) == nil)
+    }
+
+    @Test func voiceOverLabel() {
+        #expect(RowLabel.text(title: "Call the bank", status: .todo, due: "Today", hasLink: true)
+            == "Call the bank, to do, due today, has link")
+        #expect(RowLabel.text(title: "Reply", status: .todo, due: "2d late", hasLink: false) == "Reply, to do, 2 days late")
+        #expect(RowLabel.text(title: "ENG-482", status: .inProgress, due: "No date", hasLink: false) == "ENG-482, in progress, no date")
+        #expect(RowLabel.text(title: "Book dentist", status: .done, due: nil, hasLink: false) == "Book dentist, done")
+    }
+}

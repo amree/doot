@@ -103,4 +103,33 @@ public enum DateRules {
         let weekday = format(day, "EEEE", cal)
         return (format(day, "d", cal), cal.isDate(day, inSameDayAs: now) ? "Today · \(weekday)" : weekday)
     }
+
+    /// The due text a row shows in a view (nil in Done, which has none):
+    /// under a Done day or Today header the header already says the date.
+    public static func rowDueText(_ due: Date?, status: Status, section: ListSection.Kind, view: ViewKind, now: Date,
+                                  calendar cal: Calendar) -> (text: String, overdue: Bool)? {
+        guard view != .done else { return nil }
+        let headerSaysDate = switch section {
+        case .day, .today: true
+        default: false
+        }
+        return dueText(due, status: status, headerSaysDate: headerSaysDate, inToday: view == .today, now: now, calendar: cal)
+    }
+}
+
+/// What VoiceOver reads for a closed row: "Call the bank, to do, due today,
+/// has link"; "2d late" is said as "2 days late".
+public enum RowLabel {
+    public static func text(title: String, status: Status, due: String?, hasLink: Bool) -> String {
+        let word = switch status {
+        case .done: "done"
+        case .inProgress: "in progress"
+        case .todo: "to do"
+        }
+        let dueLabel = due.map { d in
+            d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
+                : d == "No date" ? ", no date" : ", due \(d.lowercased())"
+        } ?? ""
+        return "\(title), \(word)\(dueLabel)\(hasLink ? ", has link" : "")"
+    }
 }

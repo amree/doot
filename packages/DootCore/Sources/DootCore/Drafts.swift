@@ -9,7 +9,7 @@ import Foundation
 /// a chip and taken out of the title on save. Removing the chip leaves the
 /// words in the title, not read as a date again where they stand.
 @MainActor
-public struct CaptureDraft {
+public struct CaptureDraft: Equatable {
     public private(set) var text = ""
     /// The date phrase the draft will save as its due day.
     public private(set) var match: DateParser.Match?

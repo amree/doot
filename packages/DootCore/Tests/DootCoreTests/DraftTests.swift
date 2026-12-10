@@ -131,6 +131,15 @@ import Testing
         #expect(d.save(keepOpen: false) == .save(title: "Friday standup notes v", due: nil, close: true))
     }
 
+    @Test func removedRangeMovesWhenTextIsTypedBeforeIt() {
+        var d = draft("Call fri")
+        d.removeDate()
+        d.setText("Do Call fri")
+        #expect(d.match == nil)
+        d.type(" fri")
+        #expect(d.match?.range == NSRange(location: 12, length: 3))
+    }
+
     @Test func removedFriStaysRemovedAfterTyping3pm() {
         var d = draft("Call fri")
         d.removeDate()

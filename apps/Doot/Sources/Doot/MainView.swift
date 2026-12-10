@@ -317,13 +317,8 @@ struct TaskRow: View {
     }
 
     private var dueText: (text: String, overdue: Bool)? {
-        guard model.view != .done else { return nil }
-        let headerSaysDate = switch section {
-        case .day, .today: true
-        default: false
-        }
-        return DateRules.dueText(model.due(item), status: item.status, headerSaysDate: headerSaysDate,
-                                 inToday: model.view == .today, now: model.today, calendar: model.calendar)
+        DateRules.rowDueText(model.due(item), status: item.status, section: section, view: model.view, now: model.today,
+                             calendar: model.calendar)
     }
 
     private var glyph: some View {
@@ -539,14 +534,9 @@ private struct RowAccessibility: ViewModifier {
             content
         } else {
             let done = item.status == .done
-            let status = done ? "done" : item.status == .inProgress ? "in progress" : "to do"
-            let dueLabel = due.map { d in
-                d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
-                    : d == "No date" ? ", no date" : ", due \(d.lowercased())"
-            } ?? ""
             content
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(item.title), \(status)\(dueLabel)\(item.url == nil ? "" : ", has link")")
+                .accessibilityLabel(RowLabel.text(title: item.title, status: item.status, due: due, hasLink: item.url != nil))
                 .accessibilityAction(named: done ? "Mark as todo" : "Mark as done") { model.toggleDone([item.id]) }
                 .accessibilityAction(named: "Mark in progress") { model.toggleInProgress([item.id]) }
                 .accessibilityAction(named: "Set date") { model.openDatePopover(item.id) }
