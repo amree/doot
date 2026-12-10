@@ -29,7 +29,6 @@ make install                                     # same, copied to /Applications
 ## Still needs a human
 
 **To ship (in order)**
-1. [ ] Re-sign every unsigned commit after 445fd24 (tonight's builds were made with signing off): `git rebase --rebase-merges --exec 'git commit --amend --no-edit -S' 445fd24`
 2. [ ] The final icon in Icon Composer, following [docs/ICON.md](docs/ICON.md); then check it in the Dock (light, dark, clear, tinted).
 3. [ ] Reserve the name: register `dev.amree.doot.mac`, create the app record, put the App Apple ID in docs/RELEASE.md.
 4. [ ] Real signing with team X39HY3TPLT and a TestFlight smoke test (`make archive` / `make upload` still to be added from WorkedEnough).
@@ -56,9 +55,8 @@ The full lists, by milestone: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Next release steps
 
-Re-sign, final icon, name and app record, add `archive`/`upload` (WorkedEnough's Makefile) and upload to TestFlight, `make site`, the App Store Connect metadata and recording, then Submit for Review. For updates, follow the Playbook in WorkedEnough's docs/RELEASE.md (PLAN 12.1).
+Final icon, name and app record, add `archive`/`upload` (WorkedEnough's Makefile) and upload to TestFlight, `make site`, the App Store Connect metadata and recording, then Submit for Review. For updates, follow the Playbook in WorkedEnough's docs/RELEASE.md (PLAN 12.1).
 
 ## Left open after the final review (docs/reviews/release.md)
 - The dark ⌘N card still draws a darker box behind the title (it shows in store shot 5). Fix it, then re-run `make store-shots`.
 - Decisions made for you overnight: grep `docs/DECISIONS.md` for "decided by Claude overnight" (the newest: the 2026-12-10 user requests, Recently Deleted keys, its sheets and search scope; before them ↓/↑ between title and note with a "↓ Note" hint, the narrow-window search button at 520 pt of list, the 660 pt minimum window) and confirm or change each one.
-- Re-signing rewrites every hash, so hashes cited in docs/reviews and DECISIONS will stop resolving.

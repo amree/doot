@@ -224,7 +224,7 @@ No feature changed. The main window's commands and undo (`ListState`), the captu
 
 ### Still needs a human
 
-- [ ] **Re-sign the M3 commits** (including the review fixes). 1Password could not sign (locked), so the M3 commits were made with `commit.gpgsign=false`. Unlock it and re-sign, e.g. `git rebase --exec 'git commit --amend --no-edit -S' 445fd24`.
+- [x] ~~Re-sign the unsigned commits~~: not needed, the user decided on 2026-12-10 to keep them unsigned.
 - [ ] **Relaunch with the main window closed**: quitting with only the capture panel's app running (main window closed) relaunches with no window, as macOS restores the last windows. Decide whether Doot should always open its window at launch.
 - [ ] **The hotkey pressed from another app in the sandboxed build** (the only check that a real press reaches the panel; drive checks the handler is registered and the shortcut held, not a press) (`make open`, then ⌥Space in Safari or Finder): the panel opens over that app, typing goes in, Return saves, focus goes back to the app. Pressing it again closes the panel. Drive only calls the hotkey's handler.
 - [ ] **The ⌃⌥Space clash, by hand.** With only U.S. installed, ⌃⌥Space may do nothing system-wide; with a second input source it switches layouts. Decide whether ⌥Space (which then no longer types a non-breaking space in any app while Doot runs) is the default you want; record ⌃⌥Space in Settings to compare (the recorder warns about the system shortcut).
