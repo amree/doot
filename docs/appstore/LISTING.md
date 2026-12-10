@@ -22,7 +22,7 @@ renders [shots.html](shots.html) from real window captures of the demo store). R
 | Bundle ID | dev.amree.doot.mac |
 | Minimum macOS | 27.0 |
 
-Counts: name 4 (fallback 16), subtitle 27, keywords 100, promotional text 139, description 2236.
+Counts: name 4 (fallback 16), subtitle 27, keywords 100, promotional text 139, description 2236, What's New 388.
 
 ## Promotional text [170]
 
@@ -68,9 +68,18 @@ To read the title of a link you add (pasted or typed), Doot downloads only that 
 
 Requires macOS 27 or later.
 
-## What's New (1.0.0)
+## What's New (1.0.0) [4000]
 
-First release.
+App Store Connect may not show this field for an app's first version; if it
+does not, skip it (CHANGELOG.md keeps the list). 388 characters.
+
+Doot's first release: a to-do list you can reach from any app.
+• Press ⌥Space anywhere, type a task, press Return.
+• Type dates in plain words: "fri", "tomorrow", "dec 20".
+• Paste a link and get the page's title.
+• Inbox, Today, Upcoming, Done and Recently Deleted, each task in exactly one.
+• Notes, search, and a shortcut for nearly everything.
+Your tasks stay on your Mac. No account.
 
 ## App Privacy
 
