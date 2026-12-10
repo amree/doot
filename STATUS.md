@@ -8,7 +8,7 @@ v1 (milestones 0 to 6) is built. The local parts of M7 (icon) and M8 (App Store 
 - **Dates in plain words**: "fri", "tomorrow", "next week", "dec 20" become the due date, shown as a removable chip; the date popover (⇧⌘D) has presets, a typed date and a calendar.
 - **Links**: paste a link to get the page's title (from the clipboard, or one HTML-only fetch from the link's own site; local addresses are never fetched); a link chip, ⌘O opens it; a switch turns fetching off.
 - **Views**: Inbox, Today (In progress, Overdue with Reschedule, Today), Upcoming (this week to later), Done; each task lives in exactly one, with sidebar counts; ⌘1 to ⌘4, ⌘0.
-- **Tasks**: three statuses (⌘K done, ⇧⌘K in progress), one plain-text note, open as a card (Return), undo and redo for everything.
+- **Tasks**: three statuses (⌘K done, ⇧⌘K in progress), one plain-text note, open as a card (Return), undo and redo for every main-window change.
 - **Search** (⌘F) over titles, notes and links, finished tasks included.
 - **Mac basics**: every command in the menu bar, a shortcuts window (⌘/), Settings (shortcut, Launch at Login, Fetch Link Titles, Light / Dark / System), sandboxed, local only, no account.
 
@@ -23,12 +23,12 @@ make install                                     # same, copied to /Applications
 
 ## Tests
 
-422 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`). `make check` passes: those tests plus 25 drive scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
+422 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`). `make check` passes: those tests plus 24 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
 
 ## Still needs a human
 
 **To ship (in order)**
-1. [ ] Re-sign every unsigned commit after 445fd24 (tonight's builds were made with signing off): `git rebase --exec 'git commit --amend --no-edit -S' 445fd24`
+1. [ ] Re-sign every unsigned commit after 445fd24 (tonight's builds were made with signing off): `git rebase --rebase-merges --exec 'git commit --amend --no-edit -S' 445fd24`
 2. [ ] The final icon in Icon Composer, following [docs/ICON.md](docs/ICON.md); then check it in the Dock (light, dark, clear, tinted).
 3. [ ] Reserve the name: register `dev.amree.doot.mac`, create the app record, put the App Apple ID in docs/RELEASE.md.
 4. [ ] Real signing with team X39HY3TPLT and a TestFlight smoke test (`make archive` / `make upload` still to be added from WorkedEnough).
@@ -52,3 +52,8 @@ The full lists, by milestone: [docs/RELEASE.md](docs/RELEASE.md).
 ## Next release steps
 
 Re-sign, final icon, name and app record, add `archive`/`upload` (WorkedEnough's Makefile) and upload to TestFlight, `make site`, the App Store Connect metadata and recording, then Submit for Review. For updates, follow the Playbook in WorkedEnough's docs/RELEASE.md (PLAN 12.1).
+
+## Left open after the final review (docs/reviews/release.md)
+- The dark ⌘N card still draws a darker box behind the title (it shows in store shot 5). Fix it, then re-run `make store-shots`.
+- Decisions made for you overnight: grep `docs/DECISIONS.md` for "decided by Claude overnight" (11 entries) and confirm or change each one.
+- Re-signing rewrites every hash, so hashes cited in docs/reviews and DECISIONS will stop resolving.
