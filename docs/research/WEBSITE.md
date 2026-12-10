@@ -5,10 +5,10 @@ Written 2026-12-11. Mockups: [Doot – website mockups](https://claude.ai/artifa
 How to read the evidence:
 
 - **Mobbin** links are website sections I looked at. Each row says what the section shows, not what the product is known for.
-- Searches for **Things, Raycast, Bear, Notion Calendar (Cron) and CleanShot** returned other sites, on two pages for Things and Raycast. No section is cited for them, and nothing below describes their sites from memory. **Superhuman** returned blog pages only.
+- Searches for **Things, Raycast, Bear and CleanShot** returned other sites (two pages each for Things and Raycast, one for the others). No section is cited for them, and nothing below describes their sites from memory. **Notion Calendar** is on Mobbin under its old name, Cron. **Superhuman** returned blog pages only.
 - The mockups use the raw window captures in `docs/appstore/src/` (1800×1200, light and dark), not the composed store shots in `docs/appstore/screenshots/`, which have a headline baked in.
 - Copy comes from `docs/appstore/LISTING.md`, `STATUS.md` and the current `web/` pages. The shortcut list is `packages/DootCore/Sources/DootCore/ShortcutMap.swift`, word for word, except that "This window" reads "The shortcuts window".
-- The frames were rendered twice: as plain HTML in headless Chrome at 1440 and 390 wide (every frame read in full), and on the canvas itself in Chrome (all eight frames present, images loaded, nothing clipped).
+- The frames were rendered twice: as plain HTML in headless Chrome at 1440 and 390 wide (all eight looked at; light desktop and light mobile Home in full, the dark ones in large part), and on the canvas itself in Chrome (all eight frames present, images loaded, footers visible at the bottom of each). The canvas's sticky notes were seen in place but not read at full size.
 
 ## The constraints that decide most of it
 
@@ -25,7 +25,7 @@ The site is static HTML and CSS at doot.amree.dev. `web/_headers` sets `script-s
 
 | Seen | Site | Doot |
 |---|---|---|
-| Centred headline, one line of support, a button, then a wide product window underneath | [Linear](https://mobbin.com/sites/sections/40a46191-a57a-4bab-9a92-94fc14cad817?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Sketch](https://mobbin.com/sites/sections/911d63f6-cba8-4a11-bc77-0f06b4a648c6?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Adopt.** Doot's window is 3:2 and its text is small. It needs the full column width to be readable. |
+| Centred headline, one line of support, a button, then a wide product window underneath | [Cron](https://mobbin.com/sites/sections/393edf33-5e37-478c-95f3-ffe6c0100809?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Linear](https://mobbin.com/sites/sections/40a46191-a57a-4bab-9a92-94fc14cad817?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Sketch](https://mobbin.com/sites/sections/911d63f6-cba8-4a11-bc77-0f06b4a648c6?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Adopt.** Doot's window is 3:2 and its text is small. It needs the full column width to be readable. |
 | Split hero: text on the left, a small window on the right | [Harvest for Mac](https://mobbin.com/sites/sections/acbf96de-3fd2-4719-b533-939d6dff0b2e?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Notion desktop](https://mobbin.com/sites/sections/35ebbbe6-a636-4e4d-b1fc-fe494ff2b3f7?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [ClickUp](https://mobbin.com/sites/sections/bfe2a759-6322-49ef-bb82-c3c344d7ed87?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Reject** for the hero: at half width the window's text is too small to read. WorkedEnough uses a split hero, but its screenshots are small menus that read at that size. Used lower down for the feature rows. |
 | Illustration or a coloured backdrop instead of the product | [Craft](https://mobbin.com/sites/sections/f34cc0b7-ec0f-44e7-b188-b2df2f260b92?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Cursor](https://mobbin.com/sites/sections/a7f2c059-5d26-466d-9337-33ab8583c3d4?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Reject.** The app is the picture. A flat indigo tint behind the window is the only backdrop. |
 | A black "Download on the Mac App Store" button as the one action | [Harvest for Mac](https://mobbin.com/sites/sections/acbf96de-3fd2-4719-b533-939d6dff0b2e?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Adopt at launch.** Not before: the app is not on the store, and Apple's badge is for released apps. |
@@ -35,6 +35,7 @@ The site is static HTML and CSS at doot.amree.dev. `web/_headers` sets `script-s
 
 | Seen | Site | Doot |
 |---|---|---|
+| An email field with "Request access" under the headline | [Cron](https://mobbin.com/sites/sections/393edf33-5e37-478c-95f3-ffe6c0100809?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Reject**, for the reasons in the next row. |
 | "Join waitlist" as the hero button | [Poly](https://mobbin.com/sites/sections/0d05a504-60e0-42f4-9382-bec0b893208a?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Pally](https://mobbin.com/sites/sections/a23938b7-a014-4c7d-a31e-b36925fa8b4b?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Reject.** It needs a form (the CSP forbids one) and an email list, on a site whose pitch is "no account, no sign-up". |
 
 Doot shows a **status pill**: a tinted, non-clickable "Coming soon to the Mac App Store" with a small dot, and "Free. No account. Requires macOS 27 or later." under it. The current draft styles the same words as a solid button, which looks clickable and is not. At launch the pill becomes the solid button and nothing else on the page moves.
@@ -68,7 +69,7 @@ No site in the results had a full shortcut reference as a marketing page. Doot g
 | "Last modified" in a left rail beside the text | [OpenAI](https://mobbin.com/sites/sections/ce7147fe-721f-4130-9a24-3ecc4d74b829?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Adopt the rail**: the date and an "On this page" list of anchor links. Its legal register is rejected. |
 | Unbroken legal text, numbered clauses, defined terms | [Figma](https://mobbin.com/sites/sections/7ce3cd87-d6da-4661-8f9a-c17c8ba5f8bc?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Cake Equity](https://mobbin.com/sites/sections/e9d91524-7c45-425d-8601-5a99670b5a99?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Deel](https://mobbin.com/sites/sections/f88179b1-7922-439f-a069-0e14958eb2e1?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Reject.** Doot's page is short because there is little to say. |
 
-Added on top: a four-fact "short version" box before the detail (data collected: none; no account; stored on your Mac; one network request you can turn off). The body text is the current `web/privacy.html`, unchanged: it was reviewed already (DECISIONS, the link-fetch entries).
+Added on top: a four-fact "short version" box before the detail (data collected: none; no account; stored on your Mac; one network request you can turn off). The body text is the current `web/privacy.html`: it was reviewed already (DECISIONS, the link-fetch entries). One sentence changes, because the date moves from the foot of the page to the rail: "the date below" becomes "the date at the top of this page".
 
 ### Support and FAQ
 
@@ -83,6 +84,7 @@ Added on top: a four-fact "short version" box before the detail (data collected:
 | Seen | Site | Doot |
 |---|---|---|
 | A closing call to action, then a small footer | [Cycle](https://mobbin.com/sites/sections/60044a93-0808-4d2c-903b-136e2289d709?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Adopt**: the "Free." block, then one row. |
+| One quiet row of four links and nothing else | [Cron](https://mobbin.com/sites/sections/70860eac-7868-47fe-8c45-300f911ef622?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Adopt.** |
 | Four or five columns of links | [ToDesktop](https://mobbin.com/sites/sections/e182cf94-4363-4964-ae63-16b5b7791961?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [Monologue](https://mobbin.com/sites/sections/bd6f7404-a506-44ad-ae32-b3ac1991252b?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | **Reject.** Doot has three links. One row: the name, Shortcuts, Privacy, Support, "No analytics on this site. Nothing to consent to.", the copyright line. |
 
 ### Dark mode
