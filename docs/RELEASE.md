@@ -17,6 +17,19 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 7. App icon | Local part done: the placeholder `Doot.icon` renders crisply at every size in the built app; [ICON.md](ICON.md) has the Icon Composer steps. The final layered icon is a person's job. |
 | 8. App Store preparation | Local part done: privacy manifest in both builds, `make store-shots` and `make site`, seven real screenshots, listing, review notes, site files. Signing, the site deploy, App Store Connect and the submission are a person's (below). |
 
+## Trash review fixes (docs/reviews/trash.md, 2026-12-10)
+
+### Verified
+
+- [x] `make test`: 463 core tests (new: the sheet's pending ids, commands and menus off under it, `purgeDue`, the purge keeping what undo names, search labels, the clamp). `make check`: 29 drive scripts (new: `confirm-sheet`, the review's two sequences; `recently-deleted`'s purge part rewritten) and 5 relaunch scripts.
+- [x] Under a sheet the menus read disabled (drive `menu` step): New Task, Delete, Delete Immediately, Empty, the views, the Task menu.
+- [x] Panel chips at the title's text; store screenshots 1–7 re-taken with the Recently Deleted sidebar row and looked at.
+
+### Still needs a human
+
+- [ ] A real midnight (or wake past it) purging, and a manual clock change not purging.
+- [ ] The sheet when the main window is closed and Settings or Keyboard Shortcuts is in front (review "Unverified").
+
 ## User requests: note alignment, Recently Deleted, ⌘⌫ in a card (2026-12-10)
 
 ### Verified
