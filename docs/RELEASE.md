@@ -17,6 +17,21 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 7. App icon | Local part done: the placeholder `Doot.icon` renders crisply at every size in the built app; [ICON.md](ICON.md) has the Icon Composer steps. The final layered icon is a person's job. |
 | 8. App Store preparation | Local part done: privacy manifest in both builds, `make store-shots` and `make site`, seven real screenshots, listing, review notes, site files. Signing, the site deploy, App Store Connect and the submission are a person's (below). |
 
+## User report: narrow toolbar, title to note, card title box (2026-12-10)
+
+### Verified
+
+- [x] `make test`: 428 core tests (new: `DraftKeys`, `SearchToolbar`, `hintsByWidth`, the `size` drive step), 2 app tests. `make check` passes with 26 drive scripts (new: `note-arrows`, `search-widths`) and 5 relaunch scripts.
+- [x] **Narrow window**: below 520 pt of list width the search field is a magnifying-glass button beside +, both trailing; ⌘F expands it to a 150 pt field with focus, ↓ and Return reach the results, Esc with nothing typed collapses it, and a search ended from the results collapses it too. Minimum window 660 pt. Screenshots at the minimum (collapsed and expanded), 900 and 1400, light and dark: `.build/drive/toolbar-*.png` (`scripts/toolbar-screenshots.drive`). The ⌘N card's footer drops hints instead of wrapping at the minimum.
+- [x] **↓ / ↑ between title and note** in an open card, the ⌘N card and the panel, cursor at the note's start and the title's end; ↑ on a note's second line stays in the note. "↓ Note" in the footer of the panel and the ⌘N card.
+- [x] **The dark box behind the ⌘N card's title is gone** (drive shot in dark; store shot 5 re-taken from new sources with `store-shots.drive` on the Xcode debug build, then `make store-shots`; all seven looked at).
+- [x] `make build`, `make xcbuild`, and `make app` to a scratch path: no `--drive`, `--snapshots` or `DOOT_STORE` in the release binary.
+
+### Still needs a human
+
+- [ ] **Click the magnifying glass** in a narrow window (drive presses ⌘F, which calls the same `beginSearch`), and drag the window narrower and wider with a search typed.
+- [ ] Flaky once in four `make check` runs: `capture-over-card.drive` (passed alone twice and in the next full run); the 452 pt saved window height that broke `card.drive` is fixed (drive now starts at 900 x 600).
+
 ## Release prep, local part of M7 and M8 (2026-12-10)
 
 ### Verified
