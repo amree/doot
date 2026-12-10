@@ -1,9 +1,13 @@
 #!/bin/bash
 # Release preflight: checks a built Doot.app before it goes to App Store Connect.
-# Usage: scripts/preflight.sh [path/to/Doot.app]   (default: make app's output)
+# Usage: scripts/preflight.sh [--store] [path/to/Doot.app]   (default: make app's output)
+#   --store: the app App Store Connect gets (make archive, on the exported .pkg's
+#   app). Also requires the team's identifier entitlements, a distribution
+#   signer and embedded.provisionprofile, which an ad-hoc make app build lacks.
 # Prints ✓/✗ per check; exits 1 if any check fails.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+STORE=0; [ "${1-}" = "--store" ] && { STORE=1; shift; }
 APP="${1-$ROOT/apps/Doot/.build/Doot.app}"   # an empty argument fails, never falls back
 PLIST="$APP/Contents/Info.plist"
 BIN="$APP/Contents/MacOS/Doot"
@@ -13,24 +17,42 @@ ok()  { echo "✓ $1"; }
 bad() { echo "✗ $1"; fails=$((fails + 1)); }
 check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi; }
 key() { /usr/libexec/PlistBuddy -c "Print :$1" "$PLIST" 2>/dev/null; }
+yml() { sed -n "s/^ *$1: *\"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" "$ROOT/project.yml" | head -1; }
+TEAM="$(yml DEVELOPMENT_TEAM)"; WANT_ID="$(yml PRODUCT_BUNDLE_IDENTIFIER)"
 
 [ -d "$APP" ] || { echo "✗ no app at $APP"; exit 1; }
-echo "Preflight: $APP"
+echo "Preflight$([ $STORE = 1 ] && echo ' (store)'): $APP"
 
-# Entitlements: sandbox and network.client, both true. A team-signed archive
-# also carries the application and team identifiers; anything else fails.
+# Entitlements: sandbox and network.client, both true. A store export also
+# carries the application and team identifiers: allowed by default, required
+# (with the team's values) under --store. Anything else fails.
 ents="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
-keys="$(printf '%s' "$ents" | plutil -convert json -o - - 2>/dev/null | /usr/bin/python3 -c '
-import json, sys
+keys="$(printf '%s' "$ents" | plutil -convert json -o - - 2>/dev/null | \
+  STORE=$STORE TEAM="$TEAM" WANT_ID="$WANT_ID" /usr/bin/python3 -c '
+import json, os, sys
 d = json.load(sys.stdin)
-allowed = {"com.apple.application-identifier", "com.apple.developer.team-identifier"}
-need = ["com.apple.security.app-sandbox", "com.apple.security.network.client"]
-extra = sorted(set(d) - set(need) - allowed)
-missing = [k for k in need if d.get(k) is not True]
+ids = {"com.apple.application-identifier": os.environ["TEAM"] + "." + os.environ["WANT_ID"],
+       "com.apple.developer.team-identifier": os.environ["TEAM"]}
+need = {"com.apple.security.app-sandbox": True, "com.apple.security.network.client": True}
+if os.environ["STORE"] == "1": need.update(ids)
+extra = sorted(set(d) - set(need) - set(ids))
+missing = [k for k, v in need.items() if d.get(k) != v]
 print(" ".join(["missing:" + k for k in missing] + ["extra:" + k for k in extra]) or "ok")
 ' 2>/dev/null)"
-if [ "$keys" = "ok" ]; then ok "entitlements: app-sandbox and network.client only"
+if [ "$keys" = "ok" ]; then
+  [ $STORE = 1 ] && ok "entitlements: app-sandbox, network.client and team $TEAM's identifiers" \
+                 || ok "entitlements: app-sandbox and network.client only"
 else bad "entitlements: ${keys:-unsigned or unreadable}"; fi
+
+if [ $STORE = 1 ]; then
+  check "signature verifies (codesign --verify --strict)" codesign --verify --deep --strict "$APP"
+  signer="$(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
+  case "$signer" in
+    "Apple Distribution: "*"($TEAM)"|"3rd Party Mac Developer Application: "*"($TEAM)") ok "signer: $signer" ;;
+    *) bad "signer '${signer:-none}', want Apple Distribution for team $TEAM" ;;
+  esac
+  check "embedded.provisionprofile present" test -f "$APP/Contents/embedded.provisionprofile"
+fi
 
 # Hardened runtime: the code signature's runtime flag.
 check "hardened runtime" sh -c "codesign -dv '$APP' 2>&1 | grep -q 'flags=.*runtime'"
@@ -38,12 +60,15 @@ check "hardened runtime" sh -c "codesign -dv '$APP' 2>&1 | grep -q 'flags=.*runt
 check "PrivacyInfo.xcprivacy present and a valid plist" plutil -lint "$APP/Contents/Resources/PrivacyInfo.xcprivacy"
 
 # Info.plist keys.
-want_id="$(sed -n 's/^ *PRODUCT_BUNDLE_IDENTIFIER: *//p' "$ROOT/project.yml" | head -1)"
 id="$(key CFBundleIdentifier)"
-[ "$id" = "dev.amree.doot.mac" ] && ok "CFBundleIdentifier $id" || bad "CFBundleIdentifier '$id', want dev.amree.doot.mac"
-[ -n "$want_id" ] && [ "$id" = "$want_id" ] && ok "bundle ID matches project.yml ($want_id)" || bad "bundle ID '$id' vs project.yml '$want_id'"
-v="$(key CFBundleShortVersionString)"
-[[ "$v" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && ok "CFBundleShortVersionString $v" || bad "CFBundleShortVersionString '$v'"
+[ -n "$WANT_ID" ] && [ "$id" = "$WANT_ID" ] && ok "CFBundleIdentifier $id, as in project.yml" || bad "CFBundleIdentifier '$id' vs project.yml '$WANT_ID'"
+# The version: Info.plist is the source; project.yml's MARKETING_VERSION and
+# CHANGELOG.md's newest heading must say the same (DECISIONS 2026-12-11).
+v="$(key CFBundleShortVersionString)"; mv="$(yml MARKETING_VERSION)"
+cv="$(sed -n 's/^## \([0-9][0-9.]*\).*/\1/p' "$ROOT/CHANGELOG.md" 2>/dev/null | head -1)"
+if [[ "$v" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] && [ "$v" = "$mv" ] && [ "$v" = "$cv" ]; then
+  ok "CFBundleShortVersionString $v = project.yml MARKETING_VERSION = CHANGELOG"
+else bad "version: Info.plist '$v', project.yml '$mv', CHANGELOG '$cv' must match"; fi
 b="$(key CFBundleVersion)"
 [[ "$b" =~ ^[0-9]+$ ]] && ok "CFBundleVersion $b (numeric)" || bad "CFBundleVersion '$b' is not numeric"
 c="$(key LSApplicationCategoryType)"
@@ -56,6 +81,7 @@ m="$(key LSMinimumSystemVersion)"
 [ -n "$m" ] && ok "LSMinimumSystemVersion $m" || bad "LSMinimumSystemVersion missing"
 
 # App icon: CFBundleIconName names an icon inside Assets.car, or CFBundleIconFile an icns.
+# Present and named, not every size: fine while one Doot.icon makes them all.
 icon="$(key CFBundleIconName)"; icns="$(key CFBundleIconFile)"
 car="$APP/Contents/Resources/Assets.car"
 if [ -n "$icon" ] && [ -f "$car" ] && assetutil --info "$car" 2>/dev/null | grep -q "\"Name\" : \"$icon\""; then

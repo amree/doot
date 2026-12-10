@@ -22,13 +22,15 @@ Doot is not released. This file tracks what is built, what a person still has to
 ### Verified
 
 - [x] `make preflight` (`scripts/preflight.sh`): every check passes on `make app`'s output (sandbox and network.client only, hardened runtime, privacy manifest, Info.plist keys, icon in `Assets.car`, no debug strings, no quarantine, bundle ID as in `project.yml`). On the unsigned Xcode Debug build it fails on entitlements, runtime and the debug strings, as it should.
-- [x] `make archive` and `make upload` in the Makefile (WorkedEnough's, plus preflight on the exported app). `make -n` only; neither was run.
+- [x] `make archive` and `make upload` in the Makefile (WorkedEnough's, plus `preflight --store` on the exported app). `make -n` only; neither was run, and `make -n upload` no longer calls `op`.
+- [x] `--store` (docs/reviews/release-tooling.md): fails `make app`'s ad-hoc build on the identifiers, the signer and the profile; on WorkedEnough's real export the signer, profile and `codesign --verify --strict` checks pass.
+- [x] One version: preflight fails when Info.plist, `project.yml` `MARKETING_VERSION` and CHANGELOG's top entry differ (tried with each one changed).
 - [x] Icon beads at 344 / 680 in every SVG and the favicon; the compiled `Doot.icns` shows two shapes at 32 px.
 - [x] 1.0.0 in Info.plist, `project.yml` and LISTING.md; `CHANGELOG.md`; What's New in LISTING.md (388 characters).
 
 ### Still needs a human
 
-- [ ] **`make upload`**: the first team-signed archive. Check preflight passes on the exported app; a ✗ on entitlements means Xcode added a key beyond the two the script allows.
+- [ ] **`make upload`**: the first team-signed archive. Check `preflight --store` passes on the exported app (Playbook).
 
 ## Trash review fixes (docs/reviews/trash.md, 2026-12-10)
 
@@ -335,33 +337,40 @@ record exists. Agents never run `make archive`, `make upload` or `make site`.
 - **Upload** uses the App Store Connect **team** key, role App Manager (the one
   WorkedEnough uses): `.p8` in `~/.appstoreconnect/private_keys/AuthKey_<id>.p8`,
   Key ID and Issuer ID in 1Password.
-  `make upload` reads them with `op`, so 1Password must be unlocked. Pass
-  `ASC_KEY_ID=… ASC_ISSUER=…` to skip `op`.
+  `make upload` reads them with `op` in its recipe shell, so 1Password must be
+  unlocked. Pass `ASC_KEY_ID=… ASC_ISSUER=…` to skip `op`. `make -n upload`
+  only prints the `op` calls; it never runs them.
 
 ### Steps
 
 1. Set `CFBundleShortVersionString` in `apps/Doot/Sources/Doot/Resources/Info.plist`
-   and `MARKETING_VERSION` in `project.yml` (keep them equal), add the version to
-   `CHANGELOG.md` and its What's New to [appstore/LISTING.md](appstore/LISTING.md).
+   (the source), the same in `MARKETING_VERSION` in `project.yml`, and a new top
+   `## x.y.z` entry in `CHANGELOG.md`; preflight fails if the three differ. Put
+   its What's New in [appstore/LISTING.md](appstore/LISTING.md).
    **Commit first**: the build number is `git rev-list --count HEAD`, and App Store
    Connect rejects a build number it has already seen.
 2. Optional, local: `make app APP=/tmp/doot-rc/Doot.app && make preflight APP=/tmp/doot-rc/Doot.app`.
+   Always give `APP=` a scratch path: plain `make app` deletes and rebuilds
+   `apps/Doot/.build/Doot.app`, which may be the copy you are running.
 3. `make upload`: strips `com.apple.quarantine` from the sources (ITMS-91109
    otherwise, by email only), archives a team-signed Release build into
    `.build/Doot.xcarchive`, exports a signed `.pkg` to `.build/export` with
    `ExportOptions.plist` (app-store-connect, team X39HY3TPLT), expands it and
-   runs `scripts/preflight.sh` on the app inside (stops on any ✗), then uploads.
-   Preflight looks at the exported app, not the archive's copy: the archive is
-   signed for development and carries `get-task-allow`, which export removes.
+   runs `scripts/preflight.sh --store` on the app inside (stops on any ✗), then
+   uploads. Preflight looks at the exported app, the one App Store Connect gets:
+   the archive's own copy has no team identifier entitlements and no
+   `embedded.provisionprofile`; export adds them and re-signs it Apple
+   Distribution. `--store` requires all three (seen on WorkedEnough's export).
    `make archive` alone stops before the upload.
 4. Wait for processing (~5–15 min), then smoke-test on TestFlight for macOS.
 5. In App Store Connect: the version, its text from LISTING.md (What's New on
    every update), the build, screenshots if the UI changed (`make store-shots`).
 6. **Submit for Review**: a human click. Agents stop before it.
 
-If preflight fails on a team-signed archive because of an entitlement Xcode
-added that is not in its allow list (see DECISIONS 2026-12-11), check the key
-is expected before adding it to `scripts/preflight.sh`.
+If `--store` fails on an entitlement beyond the two identifiers, or on the
+signer (it expects Apple Distribution or 3rd Party Mac Developer Application
+for team X39HY3TPLT), check the export is what you meant before changing
+`scripts/preflight.sh` (DECISIONS 2026-12-11).
 
 ## App Store release checklist (prepared 2026-12-10)
 

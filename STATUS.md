@@ -29,10 +29,10 @@ make install                                     # same, copied to /Applications
 ## Still needs a human
 
 **To ship (in order)**
-1. [x] Release tooling: `make preflight` passes on `make app`'s output; `make archive` (preflight on the app inside the exported .pkg) and `make upload` added from WorkedEnough, not run. Playbook in [docs/RELEASE.md](docs/RELEASE.md).
+1. [x] Release tooling: `make preflight` passes on `make app APP=<scratch>`'s output (agents never build the default bundle you run); `make archive` (`preflight --store` on the app inside the exported .pkg) and `make upload` added from WorkedEnough, not run. Playbook in [docs/RELEASE.md](docs/RELEASE.md).
 2. [ ] The final icon in Icon Composer, following [docs/ICON.md](docs/ICON.md) (the beads are already moved apart to 344 / 680); then check it in the Dock (light, dark, clear, tinted).
 3. [ ] Reserve the name: register `dev.amree.doot.mac`, create the app record, put the App Apple ID in docs/RELEASE.md.
-4. [ ] `make upload` (1Password unlocked, Xcode signed in): the first team-signed archive, then a TestFlight smoke test. If preflight stops on an entitlement Xcode added, see the Playbook.
+4. [ ] `make upload` (1Password unlocked, Xcode signed in): the first team-signed archive, then a TestFlight smoke test. If `preflight --store` stops it, see the Playbook.
 5. [ ] `make site`, the first deploy (it creates the DNS record); check `/`, `/privacy` and `/support` return 200.
 6. [ ] App Store Connect: listing, screenshots (look at all seven first), review contact with a phone number, App Privacy set to Data Not Collected; then the screen recording (docs/appstore/REVIEW_NOTES.md) and Submit.
 

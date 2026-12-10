@@ -105,7 +105,7 @@ make test      # core tests, then the app's mapping tests
 make build     # debug build of the app
 make run       # debug build, unbundled and unsandboxed, on a throwaway store; Ctrl-C quits
 make app       # sandboxed, ad-hoc signed apps/Doot/.build/Doot.app
-make preflight # release checks on a built .app (APP=path, default make app's output)
+make preflight # release checks on a built .app (APP=path; --store checks via make archive)
 make open      # make app, then launch it
 make install   # make app, copy to /Applications, relaunch
 make xcbuild   # regenerate Doot.xcodeproj and build it unsigned: checks project.yml
@@ -114,10 +114,15 @@ make snapshots # render each screen, light and dark, to .build/snapshots/
 make drive     # run scripts/screenshots.drive inside the app; prints state, saves screenshots
 make store-shots # render docs/appstore/shots.html to the 2880x1800 App Store screenshots
 make site      # deploy web/ to doot.amree.dev (a person runs it; agents never do)
-make archive   # team-signed Release archive, preflight on it, export the .pkg to .build/export (a person runs it)
+make archive   # team-signed Release archive, export the .pkg to .build/export, preflight --store on its app (a person runs it)
 make upload    # make archive, then send the .pkg to App Store Connect; reads the API key with op (a person runs it)
 make clean
 ```
+
+**Agents:** never run `make site`, `make archive` or `make upload`. Build the bundle with
+`make app APP=<scratch>/Doot.app` (then `make preflight APP=<same>`), never plain `make app`,
+`make open` or `make install`: they replace `apps/Doot/.build/Doot.app` or `/Applications/Doot.app`,
+which the user may be running.
 
 ## Test tools
 
@@ -225,7 +230,7 @@ Needs Xcode 27 and, for `make xcodeproj` and `make xcbuild`, [XcodeGen](https://
 - **Two build paths, one set of inputs.** `make app` assembles the bundle by hand from `swift build` output; the store build goes through `project.yml` and Xcode. Both read the same `Info.plist`, asset catalog, `Doot.icon` and sources. A new resource has to be added to both: the `app` target in the Makefile and, if it is not under `Sources/Doot`, `project.yml`. Run `make xcbuild` after either changes.
 - **SwiftPM resource bundles go in `Contents/Resources`.** `KeyboardShortcuts` loads its strings from `KeyboardShortcuts_KeyboardShortcuts.bundle` there and crashes on first use if the bundle is missing. `make app` copies every `*.bundle` from the build output.
 - **The dependency pin and the default isolation are stated twice**, in `apps/Doot/Package.swift` and in `project.yml`. Change both.
-- **`DOOT_STORE`, `--snapshots` and `--drive` are compiled out of release builds.** Nothing outside the sandbox container may redirect a shipped build's data. `make app` then `strings` on the binary should find none of the three.
+- **`DOOT_STORE`, `--snapshots` and `--drive` are compiled out of release builds.** Nothing outside the sandbox container may redirect a shipped build's data. `make preflight` checks it, but optimised Swift keeps strings of 15 bytes or less inline, so the three names alone prove nothing in a release binary; it also looks for two long literals from `Debug/` (see `scripts/preflight.sh`).
 - **Behaviour lives in DootCore, with unit tests** (user rule, 2026-12-10). The app adapts it: `ListModel` writes `ListState`'s effects to SwiftData and registers its undo steps; the views keep focus, scrolling and the panel. A drive script is for what only a real window shows.
 - **Every command is a menu item, and the list and menus call the same `ListModel` methods.** Bare keys (Space, ⌫, Return, J, K, P, T, D) are handled on the list only and never become menu key equivalents, so a text field always gets its letters.
 - **Undo is `ListState`'s, registered by `ListModel`, not SwiftData.** Each command returns one named `UndoStep`; `perform` returns its inverse. Do not also turn on `isUndoEnabled`.

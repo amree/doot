@@ -71,7 +71,7 @@ app: ## assemble sandboxed, ad-hoc signed Doot.app
 	codesign --verify --deep --strict $(APP)
 	@echo "Built $(APP)"
 
-preflight: ## release checks on a built .app (APP=..., default make app's output); run make app first
+preflight: ## release checks on a built .app: make app APP=<scratch> && make preflight APP=<scratch>
 	scripts/preflight.sh $(APP)
 
 open: app ## build the .app, quit a running copy, and launch the new build
@@ -95,10 +95,9 @@ xcbuild: xcodeproj ## unsigned Debug build through Xcode: checks that project.ym
 
 # Signing uses the Apple ID signed in to Xcode (Settings → Apple Accounts).
 # Upload uses an App Manager API key: the .p8 in ~/.appstoreconnect/private_keys,
-# its IDs in 1Password. `?=` keeps op lazy: only upload reads them.
+# its IDs in 1Password, read by upload's recipe shell, so `make -n
+# upload` never calls op. Set ASC_KEY_ID / ASC_ISSUER (env or command line) to skip op.
 # Not run by agents: both reach Apple (docs/RELEASE.md, Playbook).
-ASC_KEY_ID ?= $(shell op read "op://<vault>/<item>/Key ID")
-ASC_ISSUER ?= $(shell op read "op://<vault>/<item>/Issuer ID")
 ARCHIVE := .build/Doot.xcarchive
 
 archive: xcodeproj ## build a signed Mac App Store .pkg into .build/export, then preflight the app inside it
@@ -111,14 +110,16 @@ archive: xcodeproj ## build a signed Mac App Store .pkg into .build/export, then
 	rm -rf .build/export
 	xcodebuild -exportArchive -archivePath $(ARCHIVE) \
 	  -exportOptionsPlist ExportOptions.plist -exportPath .build/export -allowProvisioningUpdates
-	# Preflight the app inside the exported .pkg: the archive's own copy carries
-	# the development signature (get-task-allow); export re-signs it for the store.
+	# Preflight the app inside the exported .pkg, the one App Store Connect gets:
+	# the archive's own copy has no team identifiers and no provisioning profile;
+	# export adds them and re-signs it for distribution, which --store requires.
 	pkgutil --expand-full .build/export/*.pkg .build/export/pkg
-	scripts/preflight.sh "$$(find .build/export/pkg -name Doot.app -type d -prune | head -1)"
+	scripts/preflight.sh --store "$$(find .build/export/pkg -name Doot.app -type d -prune | head -1)"
 
 upload: archive ## send the .pkg to App Store Connect (TestFlight)
 	xcrun altool --upload-app -t macos -f .build/export/*.pkg \
-	  --apiKey $(ASC_KEY_ID) --apiIssuer $(ASC_ISSUER)
+	  --apiKey "$${ASC_KEY_ID:-$$(op read 'op://<vault>/<item>/Key ID')}" \
+	  --apiIssuer "$${ASC_ISSUER:-$$(op read 'op://<vault>/<item>/Issuer ID')}"
 
 # Not run by agents: the first deploy creates the doot.amree.dev DNS record (RELEASE).
 site: ## deploy web/ to Cloudflare (wrangler.jsonc)
