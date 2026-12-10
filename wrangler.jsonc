@@ -1,6 +1,5 @@
 // doot.amree.dev: the static site in web/, served as Worker assets.
-// No Makefile target yet; deploy with `npx wrangler deploy` (a person runs the
-// first deploy: it creates the custom domain's DNS record).
+// Deploy with `make site` (docs/SITE.md).
 {
   "name": "doot",
   "compatibility_date": "2026-12-10",

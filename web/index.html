@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Doot — a to-do list you can reach from any app</title>
 <meta name="description" content="A small macOS to-do list. Press ⌥Space in any app, type the task, press Return. Dates in plain words, links become titles. Local only, no account. Free.">
 <link rel="icon" href="/favicon.png" type="image/png">
@@ -15,121 +16,188 @@
 <meta property="og:url" content="https://doot.amree.dev/">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 
-<header class="wrap">
-<nav class="nav" aria-label="Main">
+<header class="site-header">
+<nav class="nav wrap" aria-label="Main">
 <a class="brand" href="/"><img src="/img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
-<div class="links">
-<a href="/privacy">Privacy</a>
-<a href="/support">Support</a>
-</div>
+<div class="nav-links"><a href="/shortcuts">Shortcuts</a><a href="/privacy">Privacy</a><a href="/support">Support</a></div>
 </nav>
 </header>
 
-<main>
+<main id="main">
 
-<section class="wrap hero">
-<div>
+<section class="hero" aria-labelledby="hero-h">
+<div class="wrap">
 <p class="eyebrow">A to-do list for Mac</p>
-<h1>Write it down without leaving what you’re doing.</h1>
-<p class="lede">Press <kbd>⌥</kbd> <kbd>Space</kbd> in any app, type the task, press Return. You’re back where you were, and the task is in Doot.</p>
-<div class="actions">
-<span class="btn">Coming soon to the Mac App Store</span>
+<h1 id="hero-h">Write it down without leaving what you’re doing.</h1>
+<p class="lede">Press <span class="keys"><kbd>⌥</kbd><kbd>Space</kbd></span> in any app, type the task, press <span class="keys"><kbd>Return</kbd></span>. You’re back where you were, and the task is in Doot.</p>
+<div class="status">
+<p class="pill">Coming soon to the Mac App Store</p>
+<p class="small">Free. No account. Requires macOS 27 or later.</p>
 </div>
-<p class="small muted">Free. No account. Requires macOS 27 or later.</p>
+<figure>
+<div class="stage">
+<picture>
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="/img/dark-capture-phone.png" width="800" height="203">
+<source media="(max-width: 600px)" srcset="/img/light-capture-phone.png" width="800" height="203">
+<source media="(prefers-color-scheme: dark)" srcset="/img/dark-capture.png">
+<img src="/img/light-capture.png" width="1600" height="1067" alt="The capture panel over the Today list: “Call the plumber about the boiler fri”, with a Fri 11 Dec date chip under the field.">
+</picture>
 </div>
-<div class="stage" role="img" aria-label="The capture panel: a task being typed, with its due date and link shown underneath.">
-<div class="panel">
-<div class="field"><span class="circle"></span><span>Review the launch checklist <span class="date">fri</span><span class="caret"></span></span></div>
-<div class="chips"><span class="chip">Fri 11 Dec ×</span><span class="chip">example.com/launch ×</span></div>
-<div class="hints"><span>⌘← ⌫ Remove date</span><span>↩ Save</span><span>⇧↩ Save and add another</span><span>esc Discard</span></div>
-</div>
-<p class="note">The capture panel opens over whatever app you’re in.</p>
+<figcaption class="small">The capture panel opens over whatever you are doing.</figcaption>
+</figure>
 </div>
 </section>
 
-<section aria-labelledby="feat-h">
+<section class="sec flush" aria-label="How it works">
+<ol class="steps wrap">
+<li>
+<div class="step-head"><span class="step-n">1</span><span class="step-keys keys"><kbd>⌥</kbd><kbd>Space</kbd></span></div>
+<h3>Open the panel</h3>
+<p>One shortcut, from any app. Pick your own in Settings.</p>
+</li>
+<li>
+<div class="step-head"><span class="step-n">2</span><span class="typed">call the bank <span>fri</span></span></div>
+<h3>Type the task</h3>
+<p>“fri” becomes Friday’s date. It shows under the field before you save, and you can remove it.</p>
+</li>
+<li>
+<div class="step-head"><span class="step-n">3</span><span class="step-keys keys"><kbd>Return</kbd></span></div>
+<h3>Press Return</h3>
+<p>Saved, and the panel is gone. <span class="keys"><kbd>⇧</kbd><kbd>Return</kbd></span> saves and keeps it open for the next one. <span class="keys"><kbd>Esc</kbd></span> throws it away.</p>
+</li>
+</ol>
+</section>
+
+<section class="sec" aria-labelledby="today-h">
+<div class="wrap feature">
+<div class="feature-text">
+<p class="eyebrow">Today</p>
+<h2 class="big" id="today-h">Due, late, and started. In one list.</h2>
+<p class="lede">What you are working on stays on top. Late tasks wait above today’s, with Reschedule a shortcut away.</p>
+<ul class="hints">
+<li><span class="keys"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>K</kbd></span><span>In progress or not</span></li>
+<li><span class="keys"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>R</kbd></span><span>Reschedule overdue to today</span></li>
+</ul>
+</div>
+<div class="feature-shot stage">
+<picture>
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="/img/dark-today-phone.png" width="800" height="533">
+<source media="(max-width: 600px)" srcset="/img/light-today-phone.png" width="800" height="533">
+<source media="(prefers-color-scheme: dark)" srcset="/img/dark-today.png">
+<img src="/img/light-today.png" width="1200" height="800" loading="lazy" alt="The Today view: an In progress section, an Overdue section with Reschedule, then today’s tasks.">
+</picture>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="dates-h">
+<div class="wrap feature flip">
+<div class="feature-text">
+<p class="eyebrow">Dates in plain words</p>
+<h2 class="big" id="dates-h">Type “fri”. Get Friday.</h2>
+<p class="lede">Type “fri”, “tomorrow”, “next week” or “dec 20” as part of the task and Doot reads it as the due date. Upcoming keeps the rest by week and month, starting tomorrow.</p>
+<ul class="hints">
+<li><span class="keys"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>D</kbd></span><span>Set date…</span></li>
+<li><span class="keys"><kbd>⌘</kbd><kbd>T</kbd></span><span>Due today</span></li>
+</ul>
+</div>
+<div class="feature-shot stage">
+<picture>
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="/img/dark-upcoming-phone.png" width="800" height="533">
+<source media="(max-width: 600px)" srcset="/img/light-upcoming-phone.png" width="800" height="533">
+<source media="(prefers-color-scheme: dark)" srcset="/img/dark-upcoming.png">
+<img src="/img/light-upcoming.png" width="1200" height="800" loading="lazy" alt="The Upcoming view, grouped into This Week, Next Week, This Month, Next Month and Later.">
+</picture>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="links-h">
+<div class="wrap feature">
+<div class="feature-text">
+<p class="eyebrow">Links</p>
+<h2 class="big" id="links-h">Paste a link, get a title.</h2>
+<p class="lede">Copy a link from your browser, chat or issue tracker and paste it into Doot. The task gets the page’s title instead of a long address, and the link stays attached so you can open it later.</p>
+<ul class="hints">
+<li><span class="keys"><kbd>⌘</kbd><kbd>O</kbd></span><span>Open the link</span></li>
+</ul>
+</div>
+<div class="feature-shot stage">
+<picture>
+<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="/img/dark-card-link-phone.png" width="800" height="533">
+<source media="(max-width: 600px)" srcset="/img/light-card-link-phone.png" width="800" height="533">
+<source media="(prefers-color-scheme: dark)" srcset="/img/dark-card-link.png">
+<img src="/img/light-card-link.png" width="1200" height="800" loading="lazy" alt="A new task in the Inbox titled “Doot: capture todos from anywhere”, with a doot.amree.dev link chip.">
+</picture>
+</div>
+</div>
+</section>
+
+<section class="sec" aria-labelledby="views-h">
 <div class="wrap">
-<h2 id="feat-h">Fast to fill, quiet to read.</h2>
-<div class="grid">
+<div class="views">
+<div class="views-text">
+<p class="eyebrow">One home per task</p>
+<h2 class="big" id="views-h">One place for every task.</h2>
+<p class="lede">Every open task lives in exactly one of them, so nothing shows up twice.</p>
+</div>
+<ul class="view-list">
+<li><b>Inbox</b><span>Everything without a date.</span><span class="keys"><kbd>⌘</kbd><kbd>1</kbd></span></li>
+<li><b>Today</b><span>What is due, what is late, and what you have started.</span><span class="keys"><kbd>⌘</kbd><kbd>2</kbd></span></li>
+<li><b>Upcoming</b><span>The rest, by week and month, starting tomorrow.</span><span class="keys"><kbd>⌘</kbd><kbd>3</kbd></span></li>
+<li><b>Done</b><span>What you finished.</span><span class="keys"><kbd>⌘</kbd><kbd>4</kbd></span></li>
+<li><b>Recently Deleted</b><span>Deleted tasks wait here for 30 days, so you can put one back.</span><span class="keys"><kbd>⌘</kbd><kbd>5</kbd></span></li>
+</ul>
+</div>
+<div class="cards">
 <article class="card">
-<h3>Capture from anywhere</h3>
-<p>One shortcut, from any app. ⇧↩ saves and keeps the panel open for the next task. Pick your own shortcut in Settings.</p>
-</article>
-<article class="card">
-<h3>Dates in plain words</h3>
-<p>Type “fri”, “tomorrow”, “next week” or “dec 20” and it becomes the due date. You see the date before you save, and you can remove it.</p>
-</article>
-<article class="card">
-<h3>Paste a link, get a title</h3>
-<p>Copy a link from a browser, chat or issue tracker and paste it. The task gets the page’s title, and the link stays attached.</p>
+<div class="dots" aria-hidden="true"><span class="dot"></span><span class="dot prog"></span><span class="dot done"></span></div>
+<h3>Todo, in progress, done</h3>
+<p>Three states and no more. Mark what you are working on, and it stays at the top of Today until it is done.</p>
 </article>
 <article class="card">
 <h3>A note on every task</h3>
-<p>Keep the details with the task: a note that’s there when you open it and out of the way when you don’t.</p>
+<p>Add a note to any task. It is there when you open the task as a card, and out of the way when you don’t.</p>
 </article>
 <article class="card">
 <h3>Search everything</h3>
-<p>⌘F finds any task by its title, note or link, finished ones too, and shows each one’s date.</p>
-</article>
-<article class="card">
-<h3>Light, dark, or the system’s</h3>
-<p>Doot follows your Mac’s appearance, or stays light or dark if you prefer.</p>
+<p><span class="keys"><kbd>⌘</kbd><kbd>F</kbd></span> finds any task by its title, note or link, including finished ones, and shows each one’s date.</p>
 </article>
 </div>
 </div>
 </section>
 
-<section aria-labelledby="views-h">
-<div class="wrap split">
-<div>
-<p class="eyebrow">One home per task</p>
-<h2 id="views-h">Four places. Every task in one of them.</h2>
-<p class="lede">Nothing shows up twice, so the list you are looking at is the whole story.</p>
-</div>
-<div>
-<ul class="rows">
-<li><b>Inbox</b><span>Everything without a date.</span></li>
-<li><b>Today</b><span>What’s due, what’s late, and what you’ve started.</span></li>
-<li><b>Upcoming</b><span>The rest, by week and month, from tomorrow on.</span></li>
-<li><b>Done</b><span>What you finished.</span></li>
-</ul>
-<ul class="rows gap">
-<li><i class="dot"></i><b>Todo</b><span>Not started.</span></li>
-<li><i class="dot prog"></i><b>In progress</b><span>Stays at the top of Today until it’s done.</span></li>
-<li><i class="dot done"></i><b>Done</b><span>Checked off, with Undo if you didn’t mean it.</span></li>
-</ul>
-</div>
-</div>
-</section>
-
-<section aria-labelledby="keys-h">
-<div class="wrap narrow">
+<section class="sec" aria-labelledby="keys-h">
+<div class="wrap keyboard">
 <p class="eyebrow">Made for the keyboard</p>
-<h2 id="keys-h">Never reach for the mouse.</h2>
-<p class="lede">Every command is in the menu bar, and nearly all have a shortcut. A few of them:</p>
-<ul class="keys">
-<li><span>Capture from any app</span><span><kbd>⌥</kbd> <kbd>Space</kbd></span></li>
-<li><span>New task</span><span><kbd>⌘</kbd> <kbd>N</kbd></span></li>
-<li><span>Inbox, Today, Upcoming, Done</span><span><kbd>⌘</kbd> <kbd>1</kbd>–<kbd>4</kbd></span></li>
-<li><span>Search</span><span><kbd>⌘</kbd> <kbd>F</kbd></span></li>
-<li><span>Mark as done</span><span><kbd>⌘</kbd> <kbd>K</kbd></span></li>
-<li><span>Mark as in progress</span><span><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd></span></li>
-<li><span>Set date</span><span><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>D</kbd></span></li>
-<li><span>Due today</span><span><kbd>⌘</kbd> <kbd>T</kbd></span></li>
+<h2 class="big" id="keys-h">Never reach for the mouse.</h2>
+<p class="lede">Every command is in the menu bar, and nearly all have a shortcut. Move with the arrow keys, change a status with one key, set a date without touching the mouse.</p>
+<ul class="key-list">
+<li><span>Capture from any app</span><span class="keys"><kbd>⌥</kbd><kbd>Space</kbd></span></li>
+<li><span>New task</span><span class="keys"><kbd>⌘</kbd><kbd>N</kbd></span></li>
+<li><span>Search all tasks</span><span class="keys"><kbd>⌘</kbd><kbd>F</kbd></span></li>
+<li><span>Open the task as a card</span><span class="keys"><kbd>Return</kbd></span></li>
+<li><span>Done or not done</span><span class="keys"><kbd>⌘</kbd><kbd>K</kbd></span></li>
+<li><span>In progress or not</span><span class="keys"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>K</kbd></span></li>
+<li><span>Set date…</span><span class="keys"><kbd>⇧</kbd><kbd>⌘</kbd><kbd>D</kbd></span></li>
+<li><span>Due today</span><span class="keys"><kbd>⌘</kbd><kbd>T</kbd></span></li>
 </ul>
+<p><a class="more" href="/shortcuts">All keyboard shortcuts →</a></p>
 </div>
 </section>
 
-<section class="band" aria-labelledby="priv-h">
-<div class="wrap split">
-<div>
+<section class="sec band" aria-labelledby="priv-h">
+<div class="wrap privacy">
+<div class="privacy-text">
 <p class="eyebrow">Yours alone</p>
-<h2 id="priv-h">Your tasks stay on your Mac.</h2>
-<p>No account, no server, no sync. When you add a link, Doot downloads just that page’s HTML from the link’s website to read its title: no cookies, no images, nothing sent to us. If your browser copied the title with the link, Doot needs no network at all. Turn off <b>Fetch Link Titles</b> in Settings and Doot fetches nothing.</p>
-<p><a href="/privacy">Read the privacy page</a></p>
+<h2 class="big" id="priv-h">Your tasks stay on your Mac.</h2>
+<p class="lede">No account, no sign-up, no analytics, no tracking. Tasks are stored on your Mac and nowhere else.</p>
+<p class="muted">When you add a link, Doot downloads just that page’s HTML from the link’s website to read its title: no cookies, no images, nothing sent to us. If your browser copied the title with the link, Doot needs no network at all. Turn off <b>Fetch Link Titles</b> in Settings and Doot fetches nothing.</p>
+<p><a class="more" href="/privacy">Read the privacy page →</a></p>
 </div>
-<ul class="checks">
+<ul class="facts">
 <li>No account</li>
 <li>No server of ours</li>
 <li>No sync</li>
@@ -140,20 +208,21 @@
 </div>
 </section>
 
-<section class="cta" aria-labelledby="free-h">
-<div class="wrap narrow">
+<section class="sec" aria-labelledby="free-h">
+<div class="wrap closing">
 <img src="/img/icon.svg" alt="The Doot app icon: two indigo beads." width="96" height="96">
 <h2 id="free-h">Free.</h2>
-<p class="lede">No trial, no subscription, no in-app purchase.</p>
-<span class="btn">Coming soon to the Mac App Store</span>
+<p class="lede">No account, no sign-up. Your tasks stay on your Mac.</p>
+<p class="pill">Coming soon to the Mac App Store</p>
+<p class="small">Requires macOS 27 or later.</p>
 </div>
 </section>
 
 </main>
 
-<footer>
+<footer class="site-footer">
 <div class="wrap">
-<div class="links"><a href="/privacy">Privacy</a><a href="/support">Support</a></div>
+<nav class="foot-links" aria-label="Footer"><a class="brand" href="/"><img src="/img/icon.svg" alt="" width="22" height="22"><span>Doot</span></a><a href="/shortcuts">Shortcuts</a><a href="/privacy">Privacy</a><a href="/support">Support</a></nav>
 <p>No analytics on this site. Nothing to consent to.</p>
 <p>© 2026 Amree Zaid</p>
 </div>

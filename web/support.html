@@ -3,48 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Support — Doot</title>
-<meta name="description" content="Help with Doot: the capture shortcut, link titles, and deleting your data.">
+<meta name="description" content="Help with Doot, and an email address that one person reads.">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/favicon.png">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 
-<header class="wrap narrow">
-<nav class="nav" aria-label="Main">
+<header class="site-header">
+<nav class="nav wrap" aria-label="Main">
 <a class="brand" href="/"><img src="/img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
-<div class="links"><a href="/privacy">Privacy</a></div>
+<div class="nav-links"><a href="/shortcuts">Shortcuts</a><a href="/privacy">Privacy</a><a href="/support" aria-current="page">Support</a></div>
 </nav>
 </header>
 
-<main class="wrap narrow doc">
-<h1>Support</h1>
-<p class="lede">Email <a href="mailto:support@amree.dev">support@amree.dev</a>. One person reads it, usually within a couple of days.</p>
+<main id="main" class="page">
+<div class="wrap with-rail">
+<aside class="rail">
+<div class="contact">
+<span class="eyebrow">Email</span>
+<a href="mailto:support@amree.dev">support@amree.dev</a>
+<span>One person reads it, usually within a couple of days.</span>
+</div>
+<nav aria-label="On this page">
+<span class="rail-title">Common questions</span>
+<a href="#shortcut">The shortcut does nothing</a>
+<a href="#title">A link got the wrong title</a>
+<a href="#deleted">I deleted a task by mistake</a>
+<a href="#keys">Where is the list of shortcuts?</a>
+<a href="#sync">Is there sync, or an iPhone app?</a>
+<a href="#data">Deleting your data</a>
+</nav>
+</aside>
+<article class="doc">
+<div class="page-head">
+<p class="eyebrow">Support</p>
+<h1>Help with Doot</h1>
+<p class="lede">Email <a href="mailto:support@amree.dev">support@amree.dev</a>, or find your question below. Every answer is on this page.</p>
+</div>
 
+<section id="report">
 <h2>Reporting a problem</h2>
 <p>Include your macOS version, the app version (<b>Doot → About Doot</b>), and what you were doing when it went wrong. For a date that was read wrongly, send the exact words you typed and the date you expected.</p>
+</section>
 
+<section id="shortcut">
 <h2>The shortcut does nothing</h2>
-<p>The default is <kbd>⌥</kbd> <kbd>Space</kbd>. Another app may already use it. Open <b>Doot → Settings…</b> (<kbd>⌘</kbd> <kbd>,</kbd>) and record a different shortcut. Doot must be running for the shortcut to work; closing its window is fine, quitting is not. To have it ready after a restart, turn on <b>Launch at Login</b>.</p>
+<p>The default is <span class="keys"><kbd>⌥</kbd><kbd>Space</kbd></span>. Another app may already use it. Open <b>Doot → Settings…</b> <span class="nw">(<span class="keys"><kbd>⌘</kbd><kbd>,</kbd></span>)</span> and record a different shortcut.</p>
+<p>Doot must be running for the shortcut to work; closing its window is fine, quitting is not. To have it ready after a restart, turn on <b>Launch at Login</b>.</p>
+</section>
 
+<section id="title">
 <h2>A link got the wrong title</h2>
 <p>Pages behind a login (chat, issue trackers, shared documents) often show a sign-in page to anyone who isn’t logged in, so Doot can’t see the real title. It then keeps a short title made from the address. Edit the title like any other text; the link stays attached.</p>
 <p>To stop Doot fetching pages at all, turn off <b>Fetch Link Titles</b> in Settings.</p>
+</section>
 
-<h2>Keyboard shortcuts</h2>
-<p>Every command is in the menu bar with its shortcut next to it, and <b>Help → Keyboard Shortcuts</b> (<kbd>⌘</kbd> <kbd>/</kbd>) lists them all.</p>
+<section id="deleted">
+<h2>I deleted a task by mistake</h2>
+<p>Press <span class="keys"><kbd>⌘</kbd><kbd>Z</kbd></span> to undo it. Later on, open <b>Recently Deleted</b> <span class="nw">(<span class="keys"><kbd>⌘</kbd><kbd>5</kbd></span>)</span>: a deleted task waits there for 30 days with its date, note and link. Select it and press <span class="keys"><kbd>⌘</kbd><kbd>⌫</kbd></span> to recover it.</p>
+</section>
 
+<section id="keys">
+<h2>Where is the list of shortcuts?</h2>
+<p>Every command is in the menu bar with its shortcut next to it, and <b>Help → Keyboard Shortcuts</b> <span class="nw">(<span class="keys"><kbd>⌘</kbd><kbd>/</kbd></span>)</span> lists them all. The same list is on the <a href="/shortcuts">shortcuts page</a>.</p>
+</section>
+
+<section id="sync">
+<h2>Is there sync, or an iPhone app?</h2>
+<p>No. Doot is a Mac app, and your tasks are stored on that Mac and nowhere else: no account, no sync, no server. The <a href="/privacy">privacy page</a> has the details.</p>
+</section>
+
+<section id="data">
 <h2>Deleting your data</h2>
 <p>Your tasks are stored only on your Mac, in <code>~/Library/Containers/dev.amree.doot.mac</code>. To remove them, quit Doot, delete the app, then delete that folder. Nothing is stored anywhere else.</p>
-
-<a class="back" href="/">← Doot</a>
+</section>
+</article>
+</div>
 </main>
 
-<footer>
-<div class="wrap narrow">
-<div class="links"><a href="/">Home</a><a href="/privacy">Privacy</a></div>
+<footer class="site-footer">
+<div class="wrap">
+<nav class="foot-links" aria-label="Footer"><a class="brand" href="/"><img src="/img/icon.svg" alt="" width="22" height="22"><span>Doot</span></a><a href="/shortcuts">Shortcuts</a><a href="/privacy">Privacy</a><a href="/support">Support</a></nav>
+<p>No analytics on this site. Nothing to consent to.</p>
 <p>© 2026 Amree Zaid</p>
 </div>
 </footer>

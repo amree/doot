@@ -122,7 +122,8 @@ upload: archive ## send the .pkg to App Store Connect (TestFlight)
 	  --apiIssuer "$${ASC_ISSUER:-$$(op read 'op://<vault>/<item>/Issuer ID')}"
 
 # Not run by agents: the first deploy creates the doot.amree.dev DNS record (RELEASE).
-site: ## deploy web/ to Cloudflare (wrangler.jsonc)
+site: ## regenerate web/shortcuts.html from ShortcutMap, then deploy web/ to Cloudflare (wrangler.jsonc)
+	python3 scripts/shortcuts-page.py
 	npx -y wrangler@4 deploy
 
 # Sources are real window captures of the demo store, light and dark:

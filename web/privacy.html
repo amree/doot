@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Privacy — Doot</title>
 <meta name="description" content="Doot collects nothing. Your tasks stay on your Mac.">
 <link rel="icon" href="/favicon.png" type="image/png">
@@ -11,25 +12,60 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 
-<header class="wrap narrow">
-<nav class="nav" aria-label="Main">
+<header class="site-header">
+<nav class="nav wrap" aria-label="Main">
 <a class="brand" href="/"><img src="/img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
-<div class="links"><a href="/support">Support</a></div>
+<div class="nav-links"><a href="/shortcuts">Shortcuts</a><a href="/privacy" aria-current="page">Privacy</a><a href="/support">Support</a></div>
 </nav>
 </header>
 
-<main class="wrap narrow doc">
-<h1>Privacy</h1>
-<p class="lede">Doot collects nothing about you. There is no account, no server of ours and no analytics, so this page is short.</p>
+<main id="main" class="page">
+<div class="wrap with-rail">
+<aside class="rail">
+<p class="muted">Last updated<br><b>10 December 2026</b></p>
+<nav class="ruled" aria-label="On this page">
+<span class="rail-title">On this page</span>
+<a href="#collects">What the app collects</a>
+<a href="#where">Where your tasks live</a>
+<a href="#links">The one network request</a>
+<a href="#clipboard">The clipboard</a>
+<a href="#site">This website</a>
+<a href="#children">Children</a>
+<a href="#changes">Changes</a>
+<a href="#contact">Contact</a>
+</nav>
+</aside>
+<article class="doc">
+<div class="page-head">
+<p class="eyebrow">Privacy</p>
+<h1>Doot collects nothing about you.</h1>
+<p class="lede">There is no account, no server of ours and no analytics, so this page is short.</p>
+</div>
 
+<section aria-labelledby="short">
+<h2 id="short">The short version</h2>
+<ul class="summary">
+<li><b>Data collected: none</b><span>No analytics, telemetry, crash reporting or advertising.</span></li>
+<li><b>No account</b><span>The app never asks who you are.</span></li>
+<li><b>Stored on your Mac</b><span>No sync, and no server of ours.</span></li>
+<li><b>One network request</b><span>A link’s title. You can turn it off.</span></li>
+</ul>
+</section>
+
+<section id="collects">
 <h2>What the app collects</h2>
 <p>Nothing. The app has no analytics, no telemetry, no crash reporting and no advertising. It never asks who you are, and there is no sign-up.</p>
 <p>Apple is separate from this: if you chose to share analytics with app developers (System Settings → Privacy &amp; Security → Analytics &amp; Improvements), Apple sends developers anonymous crash reports and usage figures for apps from the App Store, Doot included. They carry nothing that identifies you and none of your tasks. Turn that setting off and Apple sends none.</p>
+</section>
 
+<section id="where">
 <h2>Where your tasks live</h2>
 <p>Your tasks, their dates, notes and links are stored in a database inside the app’s own container on your Mac, <code>~/Library/Containers/dev.amree.doot.mac</code>. There is no sync, and the developer never sees them.</p>
+</section>
 
+<section id="links">
 <h2>The one network request: link titles</h2>
 <p>When you add a link to Doot (pasted, or typed and followed by a space), it reads the page’s title so the task shows a readable name instead of an address. It does this in the simplest way it can:</p>
 <ul>
@@ -41,29 +77,40 @@
 </ul>
 <p>When your browser copies a link it often copies the page’s title too. Doot then uses that title, which needs no network at all.</p>
 <p>You can turn fetching off: <b>Settings → Fetch Link Titles</b>, or <b>Doot → Fetch Link Titles</b> in the menu bar. With it off, Doot fetches nothing; a link keeps a title made from its address. Links to your own Mac or local network are not fetched: localhost, <code>.local</code> names, any address written as numbers, and names whose address is private when Doot looks them up.</p>
+</section>
 
+<section id="clipboard">
 <h2>The clipboard</h2>
 <p>When the capture panel opens, Doot asks macOS only whether the clipboard holds a link, so it can offer “press ⌘V”. It reads what is on the clipboard only when you paste.</p>
+</section>
 
+<section id="site">
 <h2>This website</h2>
 <p>No cookies, no analytics, no trackers, no fonts or scripts from anywhere else. Nothing to consent to. The site is hosted by Cloudflare, which keeps standard server logs (including IP addresses) for security and abuse prevention, as any web host does.</p>
+</section>
 
+<section id="children">
 <h2>Children</h2>
 <p>The app is a general-purpose tool and is not directed at children. It collects no personal information from anyone, of any age.</p>
+</section>
 
+<section id="changes">
 <h2>Changes</h2>
-<p>If this policy changes, the date below changes with it.</p>
+<p>If this policy changes, the date at the top of this page changes with it.</p>
+</section>
 
+<section id="contact">
 <h2>Contact</h2>
 <p>Questions about privacy: <a href="mailto:support@amree.dev">support@amree.dev</a></p>
-
-<p class="small muted updated">Last updated 10 December 2026.</p>
-<a class="back" href="/">← Doot</a>
+</section>
+</article>
+</div>
 </main>
 
-<footer>
-<div class="wrap narrow">
-<div class="links"><a href="/">Home</a><a href="/support">Support</a></div>
+<footer class="site-footer">
+<div class="wrap">
+<nav class="foot-links" aria-label="Footer"><a class="brand" href="/"><img src="/img/icon.svg" alt="" width="22" height="22"><span>Doot</span></a><a href="/shortcuts">Shortcuts</a><a href="/privacy">Privacy</a><a href="/support">Support</a></nav>
+<p>No analytics on this site. Nothing to consent to.</p>
 <p>© 2026 Amree Zaid</p>
 </div>
 </footer>
