@@ -1,6 +1,6 @@
 # Feature round review
 
-Reviewed `8db8224..f1fd198` on 2026-12-10, from an export of `f1fd198` in the scratchpad (line numbers are there). Spec: M6-EXTRAS items 1 to 5. `swift test` passes in both packages (300 core tests, 2 app tests). "Drive" means a script with `expect` steps on the built export, every step with `key=true`.
+Reviewed `8db8224..f1fd198` on 2026-12-10, from an export of `f1fd198` in the scratchpad (line numbers are there). Spec: M6-EXTRAS items 1 to 5. `swift test` passes in both packages (300 core tests, 2 app tests). "Drive" means a script with `expect` steps on the built export, with the keys going to the key window (the main window, or the panel while it is open).
 
 Counts: 0 must fix, 4 should fix, 4 nits.
 
@@ -10,7 +10,7 @@ Counts: 0 must fix, 4 should fix, 4 nits.
 - **Spacing against the HIG.** Fine. Rows are 32 pt (measured 64 px at 2x), above the 28 pt default and the 20 pt minimum; type sizes are unchanged; the selection is inset 20 pt and lines up with the toolbar title; headers have 20 pt above and 6 pt under. Looked at Upcoming, the new card, an existing card and a 33-row Inbox in light.
 - **"Return follows the task".** It works as recorded (drive: `⌘N` in Today, "pay rent next week", Return ends in Upcoming on the row; `⌘Z` removes it, `⇧⌘Z` brings it back; `⇧Return` stays in the view). Whether it is the right choice is should-fix 3.
 - **P in place, undo restoring place.** Drive: in the Inbox `P` then `P` toggles the same row and the counts stay 3 4 10; Space, Space, `⌘Z` on a started task in Today leaves it Done in Today (the M4.5 bug). Esc on a new card with a removed chip, then `⌘Z`, reopens it with the text and no chip.
-- **Refactor findings.** `ListState` is `@MainActor` and holds the draft; the four mutants are caught; the row label and due-text rule are in core; undo carries the whole draft; the app test target fails if a `TodoItem` field is missing from `TaskRecord` (it passes).
+- **Refactor findings.** `ListState` is `@MainActor` and holds the draft; tests were added for the four missed mutants (per DECISIONS; not re-run here); the row label and due-text rule are in core; undo carries the whole draft; the app test target fails if a `TodoItem` field is missing from `TaskRecord` (it passes).
 - **The Upcoming oracle** no longer calls `ViewRules.range` for the section.
 - **Mutations.** 19 one-line changes to the new logic: 14 caught, 2 equivalent (nit 2), 3 missed (should-fix 2).
 
