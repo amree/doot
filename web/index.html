@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doot — a to-do list you can reach from any app</title>
+<meta name="description" content="A small macOS to-do list. Press ⌥Space in any app, type the task, press Return. Dates in plain words, links become titles. Local only, no account. Free.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<meta property="og:title" content="Doot">
+<meta property="og:description" content="A to-do list for Mac you can reach from any app. Local only, no account.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://doot.amree.dev/">
+</head>
+<body>
+
+<header class="wrap">
+<nav class="nav" aria-label="Main">
+<a class="brand" href="/"><img src="img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
+<div class="links">
+<a href="/privacy">Privacy</a>
+<a href="/support">Support</a>
+</div>
+</nav>
+</header>
+
+<main>
+
+<section class="wrap hero">
+<div>
+<p class="eyebrow">A to-do list for Mac</p>
+<h1>Write it down without leaving what you’re doing.</h1>
+<p class="lede">Press <kbd>⌥</kbd> <kbd>Space</kbd> in any app, type the task, press Return. You’re back where you were, and the task is in Doot.</p>
+<div class="actions">
+<span class="btn" aria-disabled="true">Coming soon to the Mac App Store</span>
+</div>
+<p class="small muted">Free. No account. Requires macOS 27 or later.</p>
+</div>
+<div class="stage" aria-label="The capture panel: a task being typed, with its due date and link shown underneath.">
+<div class="panel">
+<div class="field"><span class="circle"></span><span>Review the launch checklist <span class="date">fri</span><span class="caret"></span></span></div>
+<div class="chips"><span class="chip">Fri 18 Dec ×</span><span class="chip">example.com/launch ×</span></div>
+<div class="hints"><span>↩ Save</span><span>⇧↩ Save and add another</span><span>esc Discard</span></div>
+</div>
+<p class="note">The capture panel opens over whatever app you’re in.</p>
+</div>
+</section>
+
+<section aria-labelledby="feat-h">
+<div class="wrap">
+<h2 id="feat-h">Fast to fill, quiet to read.</h2>
+<div class="grid">
+<article class="card">
+<h3>Capture from anywhere</h3>
+<p>One shortcut, from any app, even in full screen. ⇧↩ saves and keeps the panel open for the next task. Pick your own shortcut in Settings.</p>
+</article>
+<article class="card">
+<h3>Dates in plain words</h3>
+<p>Type “fri”, “tomorrow”, “next week” or “dec 20” and it becomes the due date. You see the date before you save, and one key takes it back.</p>
+</article>
+<article class="card">
+<h3>Paste a link, get a title</h3>
+<p>Copy a link from a browser, chat or issue tracker and paste it. The task gets the page’s title, and the link stays attached.</p>
+</article>
+<article class="card">
+<h3>Notes</h3>
+<p>Keep the details with the task: a few lines of notes, open when you need them and out of the way when you don’t.</p>
+</article>
+<article class="card">
+<h3>Search everything</h3>
+<p>⌘F finds any task by its title or link, finished ones too, and tells you where it lives.</p>
+</article>
+<article class="card">
+<h3>Light, dark, or the system’s</h3>
+<p>Doot follows your Mac’s appearance, or stays light or dark if you prefer.</p>
+</article>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="views-h">
+<div class="wrap split">
+<div>
+<p class="eyebrow">One home per task</p>
+<h2 id="views-h">Four places. Every task in one of them.</h2>
+<p class="lede">Nothing shows up twice, so the list you are looking at is the whole story.</p>
+</div>
+<div>
+<ul class="rows">
+<li><b>Inbox</b><span>Everything without a date.</span></li>
+<li><b>Today</b><span>What’s due, what’s late, and what you’ve started.</span></li>
+<li><b>Upcoming</b><span>The rest, by week and month, from tomorrow on.</span></li>
+<li><b>Done</b><span>What you finished.</span></li>
+</ul>
+<ul class="rows" style="margin-top:28px">
+<li><i class="dot"></i><b>Todo</b><span>Not started.</span></li>
+<li><i class="dot prog"></i><b>In progress</b><span>Stays at the top of Today until it’s done.</span></li>
+<li><i class="dot done"></i><b>Done</b><span>Checked off, with Undo if you didn’t mean it.</span></li>
+</ul>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="keys-h">
+<div class="wrap narrow">
+<p class="eyebrow">Made for the keyboard</p>
+<h2 id="keys-h">Never reach for the mouse.</h2>
+<p class="lede">Every command has a shortcut and a menu item. A few of them:</p>
+<ul class="keys">
+<li><span>Capture from any app</span><span><kbd>⌥</kbd> <kbd>Space</kbd></span></li>
+<li><span>New task</span><span><kbd>⌘</kbd> <kbd>N</kbd></span></li>
+<li><span>Inbox, Today, Upcoming, Done</span><span><kbd>⌘</kbd> <kbd>1</kbd>–<kbd>4</kbd></span></li>
+<li><span>Search</span><span><kbd>⌘</kbd> <kbd>F</kbd></span></li>
+<li><span>Mark as done</span><span><kbd>⌘</kbd> <kbd>K</kbd></span></li>
+<li><span>Mark as in progress</span><span><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd></span></li>
+<li><span>Set date</span><span><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>D</kbd></span></li>
+<li><span>Due today</span><span><kbd>⌘</kbd> <kbd>T</kbd></span></li>
+</ul>
+</div>
+</section>
+
+<section class="band" aria-labelledby="priv-h">
+<div class="wrap split">
+<div>
+<p class="eyebrow">Yours alone</p>
+<h2 id="priv-h">Your tasks stay on your Mac.</h2>
+<p>No account, no server, no sync. When you paste a link, Doot fetches that page straight from the link’s own website to read its title, just as your browser would. Nothing goes to us. Turn off <b>Fetch Link Titles</b> in Settings and Doot makes no network connections at all.</p>
+<p><a href="/privacy">Read the privacy page</a></p>
+</div>
+<ul class="checks">
+<li>No account</li>
+<li>No server of ours</li>
+<li>No sync</li>
+<li>No analytics</li>
+<li>No crash reporting</li>
+<li>No advertising</li>
+</ul>
+</div>
+</section>
+
+<section class="cta" aria-labelledby="free-h">
+<div class="wrap narrow">
+<img src="img/icon.svg" alt="The Doot app icon: two indigo beads." width="96" height="96">
+<h2 id="free-h">Free.</h2>
+<p class="lede" style="margin:0 auto 1.6rem">No trial, no subscription, no in-app purchase.</p>
+<span class="btn" aria-disabled="true">Coming soon to the Mac App Store</span>
+</div>
+</section>
+
+</main>
+
+<footer>
+<div class="wrap">
+<div class="links"><a href="/privacy">Privacy</a><a href="/support">Support</a></div>
+<p style="margin:0">No analytics on this site. Nothing to consent to.</p>
+<p style="margin:0">© 2026 Amree Zaid</p>
+</div>
+</footer>
+
+</body>
+</html>

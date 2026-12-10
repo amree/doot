@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support — Doot</title>
+<meta name="description" content="Help with Doot: the capture shortcut, link titles, and deleting your data.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="wrap narrow">
+<nav class="nav" aria-label="Main">
+<a class="brand" href="/"><img src="img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
+<div class="links"><a href="/privacy">Privacy</a></div>
+</nav>
+</header>
+
+<main class="wrap narrow doc">
+<h1>Support</h1>
+<p class="lede">Email <a href="mailto:support@amree.dev">support@amree.dev</a>. One person reads it, usually within a couple of days.</p>
+
+<h2>Reporting a problem</h2>
+<p>Include your macOS version, the app version (<b>Doot → About Doot</b>), and what you were doing when it went wrong. For a date that was read wrongly, send the exact words you typed and the date you expected.</p>
+
+<h2>The shortcut does nothing</h2>
+<p>The default is <kbd>⌥</kbd> <kbd>Space</kbd>. Another app may already use it. Open <b>Doot → Settings…</b> (<kbd>⌘</kbd> <kbd>,</kbd>) and record a different shortcut. Doot must be running for the shortcut to work; closing its window is fine, quitting is not. To have it ready after a restart, turn on <b>Launch at Login</b>.</p>
+
+<h2>A link got the wrong title</h2>
+<p>Pages behind a login (chat, issue trackers, shared documents) often show a sign-in page to anyone who isn’t logged in, so Doot can’t see the real title. It then keeps a short title made from the address. Edit the title like any other text; the link stays attached.</p>
+<p>To stop Doot fetching pages at all, turn off <b>Fetch Link Titles</b> in Settings.</p>
+
+<h2>Keyboard shortcuts</h2>
+<p>Every command is in the menu bar with its shortcut next to it, and <b>Help → Keyboard Shortcuts</b> (<kbd>⌘</kbd> <kbd>/</kbd>) lists them all.</p>
+
+<h2>Deleting your data</h2>
+<p>Your tasks are stored only on your Mac, in <code>~/Library/Containers/dev.amree.doot.mac</code>. To remove them, quit Doot, delete the app, then delete that folder. Nothing is stored anywhere else.</p>
+
+<a class="back" href="/">← Doot</a>
+</main>
+
+<footer>
+<div class="wrap narrow">
+<div class="links"><a href="/">Home</a><a href="/privacy">Privacy</a></div>
+<p style="margin:0">© 2026 Amree Zaid</p>
+</div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- App Store screenshots, mirroring WorkedEnough's. Render shots.html?n=1..5
+     at 1440x900 @2x = 2880x1800 into docs/appstore/screenshots/ (a
+     `make store-shots` target does not exist yet; docs/RELEASE.md has the
+     Chrome command).
+     PLACEHOLDERS: images come from BASE, the drive screenshots in .build/drive/.
+     Real shots are taken after M6 from window captures of a demo store with
+     neutral link hosts (no other companies' names: PLAN 12), then copied to
+     docs/appstore/src/ and BASE switched to 'src/'. A missing image renders as
+     a dashed box naming the file it expects. -->
+<meta charset="utf-8">
+<style>
+  :root { --indigo: #5B5BD6; --ink: #1D1D1F; --muted: #5C5C61; --paper: #FBFBFF; --soft: #A3A3F7; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; background: var(--paper); color: var(--ink);
+         display: grid; grid-template-columns: 440px 1fr; align-items: center; padding: 0 72px; gap: 56px; }
+  body.dark { background: #15151C; color: #fff; }
+  .eyebrow { font-size: 18px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--indigo); margin: 0 0 18px; }
+  .dark .eyebrow { color: var(--soft); }
+  h1 { font-size: 62px; line-height: 1.04; letter-spacing: -.025em; font-weight: 700; margin: 0 0 24px; text-wrap: balance; }
+  p.body { font-size: 24px; line-height: 1.4; color: var(--muted); margin: 0; text-wrap: pretty; }
+  .dark p.body { color: #C9C9D6; }
+  .stage { display: flex; align-items: center; justify-content: center; }
+  .stage img { display: block; border-radius: 12px; box-shadow: 0 30px 80px rgba(30,30,80,.2), 0 0 0 .5px rgba(0,0,0,.12); }
+  .dark .stage img { box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.12); }
+  .missing { display: flex; align-items: center; justify-content: center; text-align: center; border: 3px dashed var(--indigo);
+             border-radius: 12px; color: var(--indigo); font: 600 22px ui-monospace, Menlo, monospace; padding: 24px; }
+</style>
+<body>
+<script>
+const BASE = '../../.build/drive/';
+const shot = (file, w, h) => `<img src="${BASE}${file}" width="${w}" data-h="${h}" onerror="this.outerHTML='<div class=missing style=width:${w}px;height:${h}px>${file}<br>(placeholder)</div>'">`;
+const shots = {
+  1: { eyebrow: 'Capture from anywhere', h: 'Write it down without leaving your app.',
+       p: 'Press ⌥Space over any app, type the task, press Return. You are back where you were.',
+       stage: shot('light-capture-filled.png', 820, 300) },
+  2: { eyebrow: 'Today', h: 'Due, late, and started. In one list.',
+       p: 'What you are working on stays on top. Late tasks wait above today’s, with Reschedule one key away.',
+       stage: shot('light-today-one-home.png', 820, 547) },
+  3: { eyebrow: 'One home per task', h: 'Everything else, by week and month.', dark: true,
+       p: 'Inbox for no date, Upcoming for later. Every task is in exactly one place, so nothing shows up twice.',
+       stage: shot('dark-upcoming-one-home.png', 820, 547) },
+  4: { eyebrow: 'Dates in plain words', h: 'Type “fri”. Done.',
+       p: '“tomorrow”, “next week”, “dec 20”. Set a date without leaving the keyboard.',
+       stage: shot('light-date-popover.png', 820, 547) },
+  5: { eyebrow: 'Yours alone', h: 'Local only. No account.', dark: true,
+       p: 'Tasks stay on your Mac. Link titles are fetched from the link’s own site, and a switch turns that off.',
+       stage: shot('dark-settings.png', 520, 520) },
+};
+const n = new URLSearchParams(location.search).get('n') || '1', s = shots[n];
+if (s.dark) document.body.classList.add('dark');
+document.body.innerHTML =
+  `<div><p class="eyebrow">${s.eyebrow}</p><h1>${s.h}</h1><p class="body">${s.p}</p></div>` +
+  `<div class="stage">${s.stage}</div>`;
+</script>

@@ -160,3 +160,32 @@ Doot is not released. This file tracks what is built, what a person still has to
 ## Playbook
 
 Arrives in M8, copied from WorkedEnough's `docs/RELEASE.md` (PLAN section 12.1). `make archive` and `make upload` do not exist yet.
+
+## App Store release checklist (prepared 2026-12-10)
+
+The local, non-code parts of the first submission (PLAN 12, 12.1). Nothing here has been deployed or sent to App Store Connect.
+
+### Ready locally (files only)
+
+- [x] Listing text within Apple's limits (name 4, subtitle 27, keywords 97, promotional text 139, description 2045 characters): [appstore/LISTING.md](appstore/LISTING.md). Says plainly that a pasted link's page is fetched from its own site, and that Fetch Link Titles turns it off.
+- [x] App Review notes in WorkedEnough's six sections (2,937 of 4,000 characters) and a script for the screen recording: [appstore/REVIEW_NOTES.md](appstore/REVIEW_NOTES.md).
+- [x] Site in `web/` (`/`, `/privacy`, `/support`, `_headers` copied from WorkedEnough: HSTS, CSP with `script-src 'none'`), no scripts or third-party loads; `wrangler.jsonc` for doot.amree.dev. The App Store buttons read "Coming soon".
+- [x] Screenshot template `docs/appstore/shots.html`; renders `?n=1..5` at 1440×900. **Placeholders**: it points at `.build/drive/` PNGs, and missing ones draw as a dashed box with the expected name.
+
+### Before submitting (agent work, after M6)
+
+- [ ] **Confirm notes and the appearance setting** against the M6 build, and fix the two steps marked "(confirm against the M6 build)" in REVIEW_NOTES.md and the matching lines in LISTING.md and `web/index.html`. Neither is in PLAN yet. Also confirm Help > Keyboard Shortcuts `⌘/`, cited on the support page.
+- [ ] **Real screenshots.** Seed a demo store with **neutral link hosts** (the current drive stores show linear.app, 3.basecamp.com and acme.slack.com, which must not appear in store or site images, PLAN 12), take window captures (`screencapture -w`), copy them to `docs/appstore/src/`, set `BASE = 'src/'` in shots.html, then render. Until a `store-shots` target exists in the Makefile:
+  `for n in 1 2 3 4 5; do "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=1440,900 --screenshot=docs/appstore/screenshots/$n.png "file://$PWD/docs/appstore/shots.html?n=$n"; done`
+- [ ] Optionally add screenshots to the site once they exist (none on it now).
+- [ ] Makefile targets `store-shots` and `site` (`npx wrangler deploy`), mirroring WorkedEnough's. Not added: other agents own the Makefile.
+- [ ] `PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption = NO`, and the security pass (PLAN 12.1, "Reused as is").
+
+### Needs the user
+
+- [ ] **Name reservation and app record**: see Milestone 0 above. Put the App Apple ID here.
+- [ ] **Real signing**: see Milestone 0 above; then `make upload` once it exists, and a TestFlight smoke test.
+- [ ] **Deploy the site**: `npx wrangler deploy` from the repo root. The first deploy creates the doot.amree.dev DNS record, so a person runs it. Then check `/`, `/privacy` and `/support` return 200 and register the extensionless URLs with Apple. `support@amree.dev` already routes (WorkedEnough).
+- [ ] **App Store Connect**: price Free, all territories; Productivity; age rating 4+; listing text, screenshots, review contact (add a phone number) and notes from LISTING.md and REVIEW_NOTES.md; **App Privacy → Data Not Collected** (web form only).
+- [ ] **Screen recording** from REVIEW_NOTES.md, on the signed build; attach it.
+- [ ] **Submit for Review** (a human click). After approval, swap the site's "Coming soon" buttons for the App Store link.

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Doot app icon master (concept 1: the two o's)</title>
+  <!-- macOS icon grid: 1024 canvas, 824 x 824 shape inset 100, corner radius 186.
+       Layers are flat on purpose. Icon Composer adds the glass, specular and shadow.
+       Export "bead-left" and "bead-right" as separate SVG layers; set the background in Icon Composer. -->
+  <g id="background">
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="#F1F1F9"/>
+  </g>
+  <g id="bead-left">
+    <circle cx="352" cy="496" r="152" fill="#5B5BD6"/>
+  </g>
+  <g id="bead-right">
+    <circle cx="672" cy="536" r="152" fill="#5B5BD6"/>
+  </g>
+</svg>
