@@ -33,6 +33,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] Real key presses in the sandboxed build: ⌘⌫ in a card's title and note and in the search field; ⌫, ⌘⌫, ⌥⌘⌫ and ⇧⌘⌫ in Recently Deleted; Return and Esc in the sheets.
 - [ ] Open your real store with this build (it migrates in place; check the counts are unchanged).
 - [ ] The decisions in DECISIONS (2026-12-10, user requests): Finder's keys (⌘⌫ recovers in Recently Deleted while ⌫ deletes for good, after asking), Return as the sheets' default, search scope, the undo history cleared by a permanent delete.
+- [ ] Flaky once while writing it (not in the final two `make check` runs): the open card's title sometimes did not take focus right after an Esc'd ⌘N card in the same script; `card-cmd-delete.drive` now opens the existing card first.
 - [ ] VoiceOver on a Recently Deleted row ("deleted, 29 days left"; Recover and Delete immediately actions) and the right-click menu there.
 
 ## User report: narrow toolbar, title to note, card title box (2026-12-10)
