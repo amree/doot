@@ -112,3 +112,19 @@ import Testing
         #expect(elapsed < .milliseconds(50), "took \(elapsed)")
     }
 }
+
+@Suite struct SearchToolbarTests {
+    @Test func collapsesOnlyWhenNarrowIdleAndEmpty() {
+        let wide = SearchToolbar.collapseBelow, narrow = SearchToolbar.collapseBelow - 1
+        #expect(SearchToolbar.showsField(listWidth: wide, query: "", active: false))
+        #expect(!SearchToolbar.showsField(listWidth: narrow, query: "", active: false))
+        // ⌘F or a click expands it; typed words keep it open after focus leaves (↓ into the results).
+        #expect(SearchToolbar.showsField(listWidth: narrow, query: "", active: true))
+        #expect(SearchToolbar.showsField(listWidth: narrow, query: "milk", active: false))
+    }
+
+    @Test func narrowerFieldWhenExpandedInANarrowWindow() {
+        #expect(SearchToolbar.fieldWidth(listWidth: SearchToolbar.collapseBelow) == SearchToolbar.wideField)
+        #expect(SearchToolbar.fieldWidth(listWidth: SearchToolbar.collapseBelow - 1) == SearchToolbar.narrowField)
+    }
+}

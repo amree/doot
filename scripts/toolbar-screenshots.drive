@@ -1,0 +1,27 @@
+# The toolbar at the minimum width (search collapsed, then expanded by ⌘F),
+# ~900 and wide, light and dark. SCRIPT=scripts/toolbar-screenshots.drive
+seed
+appearance light
+size 400 560
+shot .build/drive/toolbar-min-light.png
+key cmd+f
+wait 0.3
+shot .build/drive/toolbar-min-search-light.png
+key esc
+appearance dark
+wait 0.4
+shot .build/drive/toolbar-min-dark.png
+key cmd+f
+wait 0.3
+shot .build/drive/toolbar-min-search-dark.png
+key esc
+size 900 560
+shot .build/drive/toolbar-900-dark.png
+appearance light
+wait 0.4
+shot .build/drive/toolbar-900-light.png
+size 1400 700
+shot .build/drive/toolbar-wide-light.png
+appearance dark
+wait 0.4
+shot .build/drive/toolbar-wide-dark.png

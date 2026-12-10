@@ -4,9 +4,12 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
-## 2026-12-10 (user report: title to note, the card title's box)
+## 2026-12-10 (user report: title to note, the card title's box, a narrow window)
 
 **Decided by Claude overnight, user may revisit:**
+- **A narrow window collapses the search field to a magnifying-glass button** (NSSearchToolbarItem's behaviour; SwiftUI offers neither it nor `.minimize` on macOS, and `.searchable` lost ↓ and Esc, M6). Below 520 pt of list width (about a 740 pt window with the sidebar showing) the field is a button; ⌘F or a click shows a 150 pt field with the keys; it collapses again once it loses focus with nothing typed, and stays while a search has words. The rule is `SearchToolbar` (DootCore). Before, the toolbar moved the fixed-width field to an overflow it never drew and left + alone mid-toolbar; now + and the search item are both `.primaryAction`, trailing.
+- **Minimum window 660 pt, list at least 440, sidebar at most 280**: 440 still shows a row's title beside its link and due text; the cap keeps a dragged sidebar from squeezing the list.
+- **The ⌘N card's footer drops hints rather than wrap** at narrow widths: first "Save and add another", then the chip's remove hint (`CaptureDraft.hintsByWidth`). Save, Note and Esc stay.
 - **`↓` in a title goes to the note, cursor at its start; `↑` on the note's first line goes back, cursor at the end of the title.** Tab and ⇧Tab are unchanged (Tab keeps the cursor where the note left it). "First line" is the first line as drawn, so a wrapped first paragraph's second line moves up inside the note. The routing is `DraftKeys` (DootCore), used by the title field and the note in the capture panel, the ⌘N card and an open task's card. No clash: the list's, the search field's and the date popover's `↓` each act only in their own focused view (RESEARCH Part 5, 3).
 - **The footer hint is "↓ Note"**, not "⇥ Note": `↓` is the new key and works from anywhere in the one-line title. It is in `CaptureDraft.hints` whenever the title has the keys, so the panel and the ⌘N card show it from one place. An open existing task's card has no footer (only its ⌘↩ badge) and gets none.
 - **The card title's dark box was the field editor's own background**, turned back on by the cell at each edit (so `drawsBackground = false` on the field did not reach it). `DraftFieldEditor` now never draws one.

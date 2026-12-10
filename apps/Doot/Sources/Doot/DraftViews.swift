@@ -473,7 +473,15 @@ struct DraftHints: View {
                     }
             }
             Spacer(minLength: 8)
-            ForEach(draft.hints, id: \.label) { KeyHint(keys: $0.keys, label: $0.label) }
+            // The longest footer that fits on one line; a narrow card drops
+            // the least needed hints rather than wrapping each label.
+            ViewThatFits(in: .horizontal) {
+                ForEach(Array(draft.hintsByWidth.enumerated()), id: \.offset) { _, hints in
+                    HStack(spacing: 14) {
+                        ForEach(hints, id: \.label) { KeyHint(keys: $0.keys, label: $0.label).fixedSize() }
+                    }
+                }
+            }
         }
     }
 }

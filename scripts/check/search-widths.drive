@@ -1,0 +1,43 @@
+# The toolbar at three widths (the rule is SearchToolbarTests): ⌘F reaches
+# the search field at each; in a narrow window the field is a button that
+# ⌘F expands, and Esc with nothing typed collapses it again. Key routing
+# and focus only.
+seed
+size 400 560
+key cmd+f
+expect focus search
+type renew
+key down
+expect focus list
+expect view "Search"
+key esc
+expect view "Today"
+expect focus list
+key cmd+f
+expect focus search
+key esc
+expect focus list
+# The sidebar hidden at the minimum: the list is wide enough for the field.
+key ctrl+cmd+s
+wait 0.5
+key cmd+f
+expect focus search
+key esc
+key ctrl+cmd+s
+wait 0.5
+size 900 560
+key cmd+f
+expect focus search
+type renew
+key return
+expect focus list
+key esc
+expect view "Today"
+size 1400 700
+key cmd+f
+expect focus search
+type renew
+key down
+expect focus list
+key esc
+expect focus list

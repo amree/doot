@@ -281,7 +281,7 @@ The sketch above shows structure only. The look follows the Things 3 inspiration
 
 ### 8.2.1 Search
 
-One global search, in the system search field at the trailing end of the toolbar (`NSSearchField` in a toolbar item: `.searchable` never passed ↓ or Esc to the app, DECISIONS M6). Research, the full key and focus tables and the implementation notes are in RESEARCH.md, Part 4; this is the summary.
+One global search, in the system search field at the trailing end of the toolbar (below 520 pt of list width it is a magnifying-glass button that ⌘F or a click expands, as NSSearchToolbarItem does; the window is at least 660 pt wide, the list at least 440) (`NSSearchField` in a toolbar item: `.searchable` never passed ↓ or Esc to the app, DECISIONS M6). Research, the full key and focus tables and the implementation notes are in RESEARCH.md, Part 4; this is the summary.
 
 - **Scope.** Every task, Done included, whatever view was showing. It is not a filter of the current view: the question is "where is that task?", and a filter makes you pick the view first. Since M4.5 every task has one home, so a result row can say exactly where it lives.
 - **Matching.** The title, the link (the whole URL, so the host too) and the note. Every word typed must be found; case and accents are ignored; a word matches anywhere ("new" finds "renewal"). Dates are not matched ("fri" finds only titles containing "fri"). No operators, scopes, saved searches, recents or suggestions.

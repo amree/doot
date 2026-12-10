@@ -36,7 +36,8 @@ apps/Doot/                  the app (SwiftPM executable)
     ListModel.swift         ListState adapted to SwiftData and the window's UndoManager; the
                             day-change observers
     MainView.swift          sidebar, section headers, rows, the open card, empty states, the
-                            toolbar search field (NSSearchField: ↓, Return and Esc)
+                            toolbar search field (NSSearchField: ↓, Return and Esc; a button
+                            in a narrow window, SearchToolbar)
     DatePopover.swift       the date popover: field, presets, calendar (DatePopoverState decides)
     Store.swift             the SwiftData container and the DOOT_STORE override
     Debug/                  debug builds only: Snapshots (make snapshots), Drive (make drive)

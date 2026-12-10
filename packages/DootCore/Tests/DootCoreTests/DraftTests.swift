@@ -56,6 +56,13 @@ import Testing
         d.hints.map { ($0.keys + [$0.label]).joined(separator: " ") }.joined(separator: " | ")
     }
 
+    @Test func hintsByWidthDropAddAnotherThenRemove() {
+        let d = draft("Buy milk fri")
+        let labels = d.hintsByWidth.map { $0.map(\.label) }
+        #expect(labels == [["Remove date", "Save", "Save and add another", "Note", "Discard"],
+                           ["Remove date", "Save", "Note", "Discard"], ["Save", "Note", "Discard"]])
+    }
+
     @Test func hintsEmptyTextAndDate() {
         #expect(hints(draft()) == "↓ Note | Esc Close")
         #expect(hints(draft("  ")) == "↓ Note | Esc Close")

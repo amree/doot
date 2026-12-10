@@ -4,10 +4,19 @@ import SwiftData
 import SwiftUI
 
 struct MainView: View {
+    /// The narrowest list that still shows a row's title beside its link
+    /// and due text, and the window that holds it beside the sidebar.
+    static let minListWidth: CGFloat = 440
+    static let minWindowWidth: CGFloat = 660
+
     @Bindable var model: ListModel
     @Query private var items: [TodoItem]
     @Environment(\.undoManager) private var undoManager
     @FocusState private var focus: Focus?
+    /// The list's width, for the toolbar's search item (`SearchToolbar`).
+    @State private var listWidth: Double = 1000
+    /// ⌘F or the magnifying glass expanded the search field, until it loses focus.
+    @State private var searchActive = false
 
     /// What SwiftUI focuses. A card's title and note are AppKit fields that
     /// focus themselves (`CardFields`).
@@ -20,9 +29,12 @@ struct MainView: View {
         let rows = sections.flatMap(\.items)
         NavigationSplitView {
             Sidebar(model: model, items: items, focus: $focus)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+                // A cap, so a wide sidebar never squeezes the list below its minimum.
+                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
         } detail: {
             TaskList(model: model, sections: sections, focus: $focus)
+                .navigationSplitViewColumnWidth(min: Self.minListWidth, ideal: 680)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
                 // While searching the results belong to no view (RESEARCH Part 4, 2).
                 .navigationTitle(model.isSearching ? "Search" : model.view.title)
                 .navigationSubtitle(model.isSearching ? Search.countText(rows.count) : ViewRules.subtitle(
@@ -35,23 +47,34 @@ struct MainView: View {
                     if !Task.isCancelled { ListModel.announce(Search.countText(rows.count)) }
                 }
                 .toolbar {
-                    ToolbarItem {
+                    // Both trailing at every width: the field never goes to
+                    // an overflow menu, which left + alone mid-toolbar.
+                    ToolbarItem(placement: .primaryAction) {
                         Button("New Task", systemImage: "plus") { model.newTask() }
                             .help("New task (⌘N)")
                     }
                     // Its own capsule: the field's focus ring cut into the + button's.
-                    ToolbarSpacer(.fixed)
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
                     // RESEARCH Part 4's fallback: `.searchable`'s field never
                     // passed ↓ or Esc to SwiftUI on macOS 27 (drive spike), so
                     // the system search field, wrapped, whose delegate sees them.
+                    // In a narrow window it is a button until ⌘F or a click
+                    // (SearchToolbar, NSSearchToolbarItem's behaviour).
                     ToolbarItem(placement: .primaryAction) {
-                        SearchField(model: model, toResults: { if !rows.isEmpty { focus = .list } },
-                                    leave: { model.endSearch(); focus = .list })
-                            .frame(minWidth: 160, idealWidth: 220, maxWidth: 260)
+                        if SearchToolbar.showsField(listWidth: listWidth, query: model.query, active: searchActive) {
+                            SearchField(model: model, focusOnMake: searchActive,
+                                        toResults: { if !rows.isEmpty { focus = .list } },
+                                        leave: { model.endSearch(); focus = .list },
+                                        endEditing: { searchActive = false })
+                                .frame(width: SearchToolbar.fieldWidth(listWidth: listWidth))
+                        } else {
+                            Button("Search", systemImage: "magnifyingglass") { model.beginSearch() }
+                                .help("Search all tasks (⌘F)")
+                        }
                     }
                 }
         }
-        .frame(minWidth: 640, minHeight: 400)
+        .frame(minWidth: Self.minWindowWidth, minHeight: 400)
         .focusedSceneValue(\.menuState, menuState)
         .onAppear {
             model.undoManager = undoManager
@@ -72,7 +95,7 @@ struct MainView: View {
         // ↑ ↓ keep moving through the views; → or Return enters the list.
         .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
         .onChange(of: model.listFocusRequest) { focus = .list }
-        .onChange(of: model.searchFocusRequest) { focus = .search }
+        .onChange(of: model.searchFocusRequest) { searchActive = true }
         // The popover closing gives focus back to the list; an open card
         // takes its own field back (CardFields).
         .onChange(of: model.datePopoverID) { old, new in
@@ -777,10 +800,14 @@ extension Color {
 /// leaving the search (RESEARCH Part 4, 3 and 7).
 struct SearchField: NSViewRepresentable {
     let model: ListModel
+    /// Made by ⌘F or a click in a narrow window: take focus at once.
+    var focusOnMake = false
     /// ↓ or Return: focus to the results, if any.
     let toResults: () -> Void
     /// Esc: the view and row from before, focus in the list.
     let leave: () -> Void
+    /// The field lost focus (a narrow window collapses it when empty).
+    var endEditing: () -> Void = {}
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
@@ -800,10 +827,20 @@ struct SearchField: NSViewRepresentable {
         // ⌘F: focus the field with its text selected.
         if context.coordinator.focusRequest != model.searchFocusRequest {
             context.coordinator.focusRequest = model.searchFocusRequest
-            DispatchQueue.main.async {
-                field.window?.makeFirstResponder(field)
-                field.currentEditor()?.selectAll(nil)
+            Self.focus(field)
+        }
+    }
+
+    /// A field just made is in no window for a moment: retry, as
+    /// `CardFields.focusTitle` does.
+    static func focus(_ field: NSSearchField, tries: Int = 20) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (tries == 20 ? 0 : 0.05)) {
+            guard let window = field.window else {
+                if tries > 0 { focus(field, tries: tries - 1) }
+                return
             }
+            window.makeFirstResponder(field)
+            field.currentEditor()?.selectAll(nil)
         }
     }
 
@@ -816,7 +853,12 @@ struct SearchField: NSViewRepresentable {
 
         init(owner: SearchField) {
             self.owner = owner
-            focusRequest = owner.model.searchFocusRequest
+            // Made to be focused: the request that made it is still unmet.
+            focusRequest = owner.focusOnMake ? owner.model.searchFocusRequest - 1 : owner.model.searchFocusRequest
+        }
+
+        func controlTextDidEndEditing(_ note: Notification) {
+            owner.endEditing()
         }
 
         func controlTextDidChange(_ note: Notification) {

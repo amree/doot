@@ -67,3 +67,25 @@ public extension ViewRules {
             .filter { !$0.ids.isEmpty }
     }
 }
+
+/// The toolbar's search item in a narrow window: NSSearchToolbarItem's
+/// behaviour, which SwiftUI does not offer on macOS (`.searchable` lost ↓
+/// and Esc, DECISIONS M6). Below `collapseBelow` points of list width the
+/// field is a magnifying-glass button; ⌘F or a click expands it, and it
+/// collapses again once it loses focus with nothing typed.
+public enum SearchToolbar {
+    /// The list (detail column) width the field and + still fit beside the title.
+    public static let collapseBelow: Double = 520
+    /// The field's width: full when there is room, narrower when expanded in a narrow window.
+    public static let wideField: Double = 220
+    public static let narrowField: Double = 150
+
+    /// `active`: ⌘F or the button expanded it, until the field loses focus.
+    public static func showsField(listWidth: Double, query: String, active: Bool) -> Bool {
+        listWidth >= collapseBelow || active || !query.isEmpty
+    }
+
+    public static func fieldWidth(listWidth: Double) -> Double {
+        listWidth >= collapseBelow ? wideField : narrowField
+    }
+}

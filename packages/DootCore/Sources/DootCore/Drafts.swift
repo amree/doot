@@ -315,6 +315,15 @@ public struct CaptureDraft: Equatable {
                          note, Hint(keys: ["Esc"], label: "Discard")]
     }
 
+    /// The footer from longest to shortest, for a narrow card (a window at
+    /// its minimum width): the first that fits is drawn. "Save and add
+    /// another" goes first, then the chip's remove hint; Save, Note (or
+    /// Title) and Esc always stay.
+    public var hintsByWidth: [[Hint]] {
+        let shorter = hints.filter { $0.label != "Save and add another" }
+        return [hints, shorter, shorter.filter { !$0.label.hasPrefix("Remove") }]
+    }
+
     // MARK: Inside
 
     /// The text becomes `new`; the ignored ranges and the link's title move
