@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy — Doot</title>
 <meta name="description" content="Doot collects nothing. Your tasks stay on your Mac.">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/favicon.png">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
 <header class="wrap narrow">
 <nav class="nav" aria-label="Main">
-<a class="brand" href="/"><img src="img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
+<a class="brand" href="/"><img src="/img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
 <div class="links"><a href="/support">Support</a></div>
 </nav>
 </header>
@@ -23,14 +25,21 @@
 
 <h2>What the app collects</h2>
 <p>Nothing. The app has no analytics, no telemetry, no crash reporting and no advertising. It never asks who you are, and there is no sign-up.</p>
+<p>Apple is separate from this: if you chose to share analytics with app developers (System Settings → Privacy &amp; Security → Analytics &amp; Improvements), Apple sends developers anonymous crash reports and usage figures for apps from the App Store, Doot included. They carry nothing that identifies you and none of your tasks. Turn that setting off and Apple sends none.</p>
 
 <h2>Where your tasks live</h2>
 <p>Your tasks, their dates, notes and links are stored in a database inside the app’s own container on your Mac, <code>~/Library/Containers/dev.amree.doot.mac</code>. There is no sync, and the developer never sees them.</p>
 
 <h2>The one network request: link titles</h2>
-<p>When you paste a link into Doot, it fetches that page directly from the link’s own website to read the page’s title, so the task shows a readable name instead of an address. This is the same request your browser makes when you open the link: that website sees your IP address and that the page was requested, as it would from your browser. Doot does not send your tasks or anything else with it, and nothing goes to the developer or to any other service.</p>
-<p>If the browser already put the page’s title on the clipboard with the link, Doot uses that and fetches nothing.</p>
-<p>You can turn this off: <b>Settings → Fetch Link Titles</b>, or <b>Doot → Fetch Link Titles</b> in the menu bar. With it off, Doot makes no network connections at all; a pasted link keeps a plain title made from its address.</p>
+<p>When you paste a link into Doot, it reads the page’s title so the task shows a readable name instead of an address. It does this in the simplest way it can:</p>
+<ul>
+<li>It downloads only that page’s HTML, from the link’s website, and stops once it has the title. It loads no images, icons, scripts or other files the page refers to.</li>
+<li>If the website redirects to another address, Doot follows the redirect, as a browser would.</li>
+<li>It sends no cookies and stores none, so the website sees a visitor who isn’t logged in. Like any web request, it sees your IP address.</li>
+<li>Nothing else goes with it: not your tasks, not who you are. Nothing goes to the developer or to any other service.</li>
+</ul>
+<p>When your browser copies a link it often copies the page’s title too. Doot then uses that title, which needs no network at all.</p>
+<p>You can turn fetching off: <b>Settings → Fetch Link Titles</b>, or <b>Doot → Fetch Link Titles</b> in the menu bar. With it off, Doot fetches nothing; a pasted link keeps a title made from its address.</p>
 
 <h2>The clipboard</h2>
 <p>When the capture panel opens, Doot asks macOS only whether the clipboard holds a link, so it can offer “press ⌘V”. It reads what is on the clipboard only when you paste.</p>
@@ -47,14 +56,14 @@
 <h2>Contact</h2>
 <p>Questions about privacy: <a href="mailto:support@amree.dev">support@amree.dev</a></p>
 
-<p class="small muted" style="margin-top:2.5rem">Last updated 10 December 2026.</p>
+<p class="small muted updated">Last updated 10 December 2026.</p>
 <a class="back" href="/">← Doot</a>
 </main>
 
 <footer>
 <div class="wrap narrow">
 <div class="links"><a href="/">Home</a><a href="/support">Support</a></div>
-<p style="margin:0">© 2026 Amree Zaid</p>
+<p>© 2026 Amree Zaid</p>
 </div>
 </footer>
 

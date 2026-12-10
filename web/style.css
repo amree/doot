@@ -75,13 +75,13 @@ section + section { border-top: 1px solid var(--rule); }
 /* Hero */
 .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; padding: 56px 24px 96px; }
 .btn {
-  display: inline-block; background: var(--accent); color: #fff; text-decoration: none;
+  display: inline-block; background: #5B5BD6; color: #fff; text-decoration: none;
   font-weight: 600; padding: 13px 24px; border-radius: 999px;
 }
 .btn:hover { color: #fff; filter: brightness(1.08); }
-.btn[aria-disabled="true"] { opacity: 0.75; cursor: default; filter: none; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; margin: 1.6rem 0 0.8rem; }
 
+/* #5B5BD6 in both appearances: white on it is 5.4:1, on #7C7CF0 only 3.5:1. */
 /* The capture panel, drawn in HTML so the page needs no screenshots. */
 .stage {
   position: relative; border-radius: 22px; padding: 64px 28px;
@@ -96,7 +96,7 @@ section + section { border-top: 1px solid var(--rule); }
 @media (prefers-color-scheme: dark) { .panel { background: rgba(44, 44, 56, 0.9); color: #F5F5F7; box-shadow: 0 0 0 0.5px rgba(255,255,255,0.12), 0 24px 60px rgba(0,0,0,0.5); } }
 .panel .field { display: flex; align-items: center; gap: 12px; font-size: 22px; }
 .panel .circle { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0.45; flex: none; }
-.panel .date { color: var(--accent); }
+.panel .date { color: var(--accent-ink); }
 .panel .caret { display: inline-block; width: 2px; height: 1.1em; background: var(--accent); vertical-align: -0.15em; margin-left: 1px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px 32px; }
 .chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
@@ -136,6 +136,10 @@ kbd {
 
 .cta { text-align: center; }
 .cta img { width: 96px; height: 96px; }
+.cta .lede { margin: 0 auto 1.6rem; }
+.rows.gap { margin-top: 28px; }
+.updated { margin-top: 2.5rem; }
+footer p { margin: 0; }
 
 /* Privacy and support pages */
 .doc { padding: 56px 24px 24px; }

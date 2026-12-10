@@ -167,25 +167,31 @@ The local, non-code parts of the first submission (PLAN 12, 12.1). Nothing here 
 
 ### Ready locally (files only)
 
-- [x] Listing text within Apple's limits (name 4, subtitle 27, keywords 97, promotional text 139, description 2045 characters): [appstore/LISTING.md](appstore/LISTING.md). Says plainly that a pasted link's page is fetched from its own site, and that Fetch Link Titles turns it off.
-- [x] App Review notes in WorkedEnough's six sections (2,937 of 4,000 characters) and a script for the screen recording: [appstore/REVIEW_NOTES.md](appstore/REVIEW_NOTES.md).
-- [x] Site in `web/` (`/`, `/privacy`, `/support`, `_headers` copied from WorkedEnough: HSTS, CSP with `script-src 'none'`), no scripts or third-party loads; `wrangler.jsonc` for doot.amree.dev. The App Store buttons read "Coming soon".
+- [x] Listing text within Apple's limits (name 4, subtitle 27, keywords 100, promotional text 139, description 2236 characters): [appstore/LISTING.md](appstore/LISTING.md). The fetch wording matches the M5 decision (M6-EXTRAS, "Decision for the M5 link fetch"): the page's HTML only, no subresources, redirects followed, no cookies, nothing with the setting off; clipboard titles need no network.
+- [x] App Review notes in WorkedEnough's six sections (3,138 of 4,000 characters) and a script for the screen recording: [appstore/REVIEW_NOTES.md](appstore/REVIEW_NOTES.md).
+- [x] Site in `web/` (`/`, `/privacy`, `/support`, `404.html`, `favicon.png` plus the SVG icon), no scripts, no inline styles, no third-party loads. `_headers` is WorkedEnough's, tightened to `style-src 'self'` and `img-src 'self'`; `wrangler.jsonc` for doot.amree.dev. The App Store buttons read "Coming soon". Reviewed: `docs/reviews/appstore.md`, all must- and should-fix items addressed.
 - [x] Screenshot template `docs/appstore/shots.html`; renders `?n=1..5` at 1440×900. **Placeholders**: it points at `.build/drive/` PNGs, and missing ones draw as a dashed box with the expected name.
 
 ### Before submitting (agent work, after M6)
 
-- [ ] **Confirm notes and the appearance setting** against the M6 build, and fix the two steps marked "(confirm against the M6 build)" in REVIEW_NOTES.md and the matching lines in LISTING.md and `web/index.html`. Neither is in PLAN yet. Also confirm Help > Keyboard Shortcuts `⌘/`, cited on the support page.
+- [ ] **Confirm each unbuilt feature against the build** and fix the words in LISTING.md, REVIEW_NOTES.md (steps marked "(confirm against the build)") and `web/` where they differ:
+  - Link titles (M5) **(confirm against the build)**: the fetch is one HTML GET per paste plus its redirects, no subresources, no cookies; zero requests with Fetch Link Titles off. Check with the planned drive request counter and by watching the app's connections (`nettop -p <pid>`) with the switch on and off.
+  - Clipboard titles and the "Link on clipboard" hint via the detect API (M5) **(confirm against the build)**: privacy page, "The clipboard".
+  - Search `⌘F` over title, note and link (M6) **(confirm against the build)**.
+  - One note per task (M6) **(confirm against the build)**.
+  - Light / dark / system appearance setting (M6) **(confirm against the build)**.
+  - Help > Keyboard Shortcuts `⌘/` (support page) **(confirm against the build)**.
 - [ ] **Real screenshots.** Seed a demo store with **neutral link hosts** (the current drive stores show linear.app, 3.basecamp.com and acme.slack.com, which must not appear in store or site images, PLAN 12), take window captures (`screencapture -w`), copy them to `docs/appstore/src/`, set `BASE = 'src/'` in shots.html, then render. Until a `store-shots` target exists in the Makefile:
   `for n in 1 2 3 4 5; do "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=1440,900 --screenshot=docs/appstore/screenshots/$n.png "file://$PWD/docs/appstore/shots.html?n=$n"; done`
 - [ ] Optionally add screenshots to the site once they exist (none on it now).
 - [ ] Makefile targets `store-shots` and `site` (`npx wrangler deploy`), mirroring WorkedEnough's. Not added: other agents own the Makefile.
-- [ ] `PrivacyInfo.xcprivacy`, `ITSAppUsesNonExemptEncryption = NO`, and the security pass (PLAN 12.1, "Reused as is").
+- [ ] `PrivacyInfo.xcprivacy` (check whether KeyboardShortcuts needs one) and the security pass (PLAN 12.1, "Reused as is"). `ITSAppUsesNonExemptEncryption = NO` is already in Info.plist.
 
 ### Needs the user
 
 - [ ] **Name reservation and app record**: see Milestone 0 above. Put the App Apple ID here.
 - [ ] **Real signing**: see Milestone 0 above; then `make upload` once it exists, and a TestFlight smoke test.
-- [ ] **Deploy the site**: `npx wrangler deploy` from the repo root. The first deploy creates the doot.amree.dev DNS record, so a person runs it. Then check `/`, `/privacy` and `/support` return 200 and register the extensionless URLs with Apple. `support@amree.dev` already routes (WorkedEnough).
+- [ ] **Deploy the site first**, before the recording and the submission (the notes paste https://doot.amree.dev, and Apple checks the privacy and support URLs): `npx wrangler deploy` from the repo root. The first deploy creates the doot.amree.dev DNS record, so a person runs it. Then check `/`, `/privacy` and `/support` return 200 and register the extensionless URLs with Apple. `support@amree.dev` already routes (WorkedEnough).
 - [ ] **App Store Connect**: price Free, all territories; Productivity; age rating 4+; listing text, screenshots, review contact (add a phone number) and notes from LISTING.md and REVIEW_NOTES.md; **App Privacy → Data Not Collected** (web form only).
 - [ ] **Screen recording** from REVIEW_NOTES.md, on the signed build; attach it.
 - [ ] **Submit for Review** (a human click). After approval, swap the site's "Coming soon" buttons for the App Store link.

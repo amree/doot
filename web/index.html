@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doot — a to-do list you can reach from any app</title>
 <meta name="description" content="A small macOS to-do list. Press ⌥Space in any app, type the task, press Return. Dates in plain words, links become titles. Local only, no account. Free.">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/favicon.png">
+<link rel="stylesheet" href="/style.css">
 <meta property="og:title" content="Doot">
 <meta property="og:description" content="A to-do list for Mac you can reach from any app. Local only, no account.">
 <meta property="og:type" content="website">
@@ -16,7 +18,7 @@
 
 <header class="wrap">
 <nav class="nav" aria-label="Main">
-<a class="brand" href="/"><img src="img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
+<a class="brand" href="/"><img src="/img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
 <div class="links">
 <a href="/privacy">Privacy</a>
 <a href="/support">Support</a>
@@ -32,15 +34,15 @@
 <h1>Write it down without leaving what you’re doing.</h1>
 <p class="lede">Press <kbd>⌥</kbd> <kbd>Space</kbd> in any app, type the task, press Return. You’re back where you were, and the task is in Doot.</p>
 <div class="actions">
-<span class="btn" aria-disabled="true">Coming soon to the Mac App Store</span>
+<span class="btn">Coming soon to the Mac App Store</span>
 </div>
 <p class="small muted">Free. No account. Requires macOS 27 or later.</p>
 </div>
-<div class="stage" aria-label="The capture panel: a task being typed, with its due date and link shown underneath.">
+<div class="stage" role="img" aria-label="The capture panel: a task being typed, with its due date and link shown underneath.">
 <div class="panel">
 <div class="field"><span class="circle"></span><span>Review the launch checklist <span class="date">fri</span><span class="caret"></span></span></div>
-<div class="chips"><span class="chip">Fri 18 Dec ×</span><span class="chip">example.com/launch ×</span></div>
-<div class="hints"><span>↩ Save</span><span>⇧↩ Save and add another</span><span>esc Discard</span></div>
+<div class="chips"><span class="chip">Fri 11 Dec ×</span><span class="chip">example.com/launch ×</span></div>
+<div class="hints"><span>⌘← ⌫ Remove date</span><span>↩ Save</span><span>⇧↩ Save and add another</span><span>esc Discard</span></div>
 </div>
 <p class="note">The capture panel opens over whatever app you’re in.</p>
 </div>
@@ -52,23 +54,23 @@
 <div class="grid">
 <article class="card">
 <h3>Capture from anywhere</h3>
-<p>One shortcut, from any app, even in full screen. ⇧↩ saves and keeps the panel open for the next task. Pick your own shortcut in Settings.</p>
+<p>One shortcut, from any app. ⇧↩ saves and keeps the panel open for the next task. Pick your own shortcut in Settings.</p>
 </article>
 <article class="card">
 <h3>Dates in plain words</h3>
-<p>Type “fri”, “tomorrow”, “next week” or “dec 20” and it becomes the due date. You see the date before you save, and one key takes it back.</p>
+<p>Type “fri”, “tomorrow”, “next week” or “dec 20” and it becomes the due date. You see the date before you save, and you can remove it.</p>
 </article>
 <article class="card">
 <h3>Paste a link, get a title</h3>
 <p>Copy a link from a browser, chat or issue tracker and paste it. The task gets the page’s title, and the link stays attached.</p>
 </article>
 <article class="card">
-<h3>Notes</h3>
-<p>Keep the details with the task: a few lines of notes, open when you need them and out of the way when you don’t.</p>
+<h3>A note on every task</h3>
+<p>Keep the details with the task: a note that’s there when you open it and out of the way when you don’t.</p>
 </article>
 <article class="card">
 <h3>Search everything</h3>
-<p>⌘F finds any task by its title or link, finished ones too, and tells you where it lives.</p>
+<p>⌘F finds any task by its title, note or link, finished ones too, and tells you where it lives.</p>
 </article>
 <article class="card">
 <h3>Light, dark, or the system’s</h3>
@@ -92,7 +94,7 @@
 <li><b>Upcoming</b><span>The rest, by week and month, from tomorrow on.</span></li>
 <li><b>Done</b><span>What you finished.</span></li>
 </ul>
-<ul class="rows" style="margin-top:28px">
+<ul class="rows gap">
 <li><i class="dot"></i><b>Todo</b><span>Not started.</span></li>
 <li><i class="dot prog"></i><b>In progress</b><span>Stays at the top of Today until it’s done.</span></li>
 <li><i class="dot done"></i><b>Done</b><span>Checked off, with Undo if you didn’t mean it.</span></li>
@@ -105,7 +107,7 @@
 <div class="wrap narrow">
 <p class="eyebrow">Made for the keyboard</p>
 <h2 id="keys-h">Never reach for the mouse.</h2>
-<p class="lede">Every command has a shortcut and a menu item. A few of them:</p>
+<p class="lede">Every command is in the menu bar, and nearly all have a shortcut. A few of them:</p>
 <ul class="keys">
 <li><span>Capture from any app</span><span><kbd>⌥</kbd> <kbd>Space</kbd></span></li>
 <li><span>New task</span><span><kbd>⌘</kbd> <kbd>N</kbd></span></li>
@@ -124,7 +126,7 @@
 <div>
 <p class="eyebrow">Yours alone</p>
 <h2 id="priv-h">Your tasks stay on your Mac.</h2>
-<p>No account, no server, no sync. When you paste a link, Doot fetches that page straight from the link’s own website to read its title, just as your browser would. Nothing goes to us. Turn off <b>Fetch Link Titles</b> in Settings and Doot makes no network connections at all.</p>
+<p>No account, no server, no sync. When you paste a link, Doot downloads just that page’s HTML from the link’s website to read its title: no cookies, no images, nothing sent to us. If your browser copied the title with the link, Doot needs no network at all. Turn off <b>Fetch Link Titles</b> in Settings and Doot fetches nothing.</p>
 <p><a href="/privacy">Read the privacy page</a></p>
 </div>
 <ul class="checks">
@@ -140,10 +142,10 @@
 
 <section class="cta" aria-labelledby="free-h">
 <div class="wrap narrow">
-<img src="img/icon.svg" alt="The Doot app icon: two indigo beads." width="96" height="96">
+<img src="/img/icon.svg" alt="The Doot app icon: two indigo beads." width="96" height="96">
 <h2 id="free-h">Free.</h2>
-<p class="lede" style="margin:0 auto 1.6rem">No trial, no subscription, no in-app purchase.</p>
-<span class="btn" aria-disabled="true">Coming soon to the Mac App Store</span>
+<p class="lede">No trial, no subscription, no in-app purchase.</p>
+<span class="btn">Coming soon to the Mac App Store</span>
 </div>
 </section>
 
@@ -152,8 +154,8 @@
 <footer>
 <div class="wrap">
 <div class="links"><a href="/privacy">Privacy</a><a href="/support">Support</a></div>
-<p style="margin:0">No analytics on this site. Nothing to consent to.</p>
-<p style="margin:0">© 2026 Amree Zaid</p>
+<p>No analytics on this site. Nothing to consent to.</p>
+<p>© 2026 Amree Zaid</p>
 </div>
 </footer>
 
