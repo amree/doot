@@ -20,12 +20,9 @@ expect popover closed
 expect due "Send November invoice" 2026-12-11
 expect focus list
 expect undo "Undo Set Date"
-# D, type a preset's start, Return.
+# D, type a preset's start, Return. Tomorrow is the top of Upcoming.
 key cmd+3
-key j
-key j
-key j
-key j
+expect view "Upcoming"
 expect selected "Send November invoice"
 key d
 wait 0.5
@@ -72,7 +69,7 @@ key return
 wait 0.3
 expect popover closed
 expect due "Send November invoice" 2026-12-19
-# Sat 19 is next week, so the row left This Week; undo brings it back.
+# Sat 19 moves the row to Next Week, still in Upcoming; undo moves it back.
 key cmd+z
 expect selected "Send November invoice"
 expect due "Send November invoice" 2026-12-11

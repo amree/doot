@@ -108,13 +108,13 @@ final class ListModel {
     /// made in the sidebar leaves focus in the sidebar).
     private(set) var listFocusRequest = 0
 
-    /// ⌘1–⌘7, ⌘} and ⌘{: show the view and put focus in its list.
+    /// ⌘1–⌘4, ⌘} and ⌘{: show the view and put focus in its list.
     func showFromMenu(_ kind: ViewKind) {
         show(kind)
         listFocusRequest += 1
     }
 
-    /// ⌘1–⌘7, ⌘} and ⌘{, the sidebar. Selection comes back to the row last
+    /// ⌘1–⌘4, ⌘} and ⌘{, the sidebar. Selection comes back to the row last
     /// selected in that view if it is still there, else the first row.
     func show(_ kind: ViewKind) {
         guard kind != view else { return }
@@ -278,7 +278,7 @@ final class ListModel {
     }
 
     func dueToday() { setDue(today) }
-    func dueTomorrow() { setDue(ViewRules.interval(.today, now: today, calendar: calendar)!.end) }
+    func dueTomorrow() { setDue(ViewRules.tomorrow(now: today, calendar: calendar)) }
 
     /// ⇧⌘R and the Overdue header's Reschedule: every overdue task to today, one undo step.
     func rescheduleOverdue() {
@@ -394,8 +394,8 @@ final class ListModel {
 
     /// Undo and redo select what they restored or changed. When none of it is
     /// in this view, switch to the first view that shows it (RESEARCH Part 3,
-    /// 11), so the result is on screen; a task in no view (due beyond next
-    /// month) leaves the view and selection as they are.
+    /// 11), so the result is on screen. Every open task has one home, so
+    /// it is always found (RESEARCH Part 6).
     private func reveal(_ ids: Set<UUID>) {
         var visible = ids.intersection(rows().map(\.id))
         if visible.isEmpty, let kind = ViewRules.view(

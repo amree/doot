@@ -46,6 +46,7 @@ enum SampleData {
             TodoItem(title: "Back up laptop", due: day(31)),
             TodoItem(title: "Renew domain name", due: day(4, 1)),
             TodoItem(title: "File quarterly taxes", due: day(15, 1)),
+            TodoItem(title: "Renew passport", due: day(2, 3)),
         ]
         for (i, item) in items.enumerated() {
             item.createdAt = now.addingTimeInterval(Double(i - items.count) * 60)
@@ -69,10 +70,12 @@ enum Snapshots {
         let find = { (items: [TodoItem], title: String) in items.first { $0.title == title }! }
         let shots: [(String, seed: Bool, (ListModel, [TodoItem]) -> Void)] = [
             ("01-today", true, { m, _ in m.selection = [] }),
-            ("02-this-week", true, { m, _ in m.show(.thisWeek); m.selection = [] }),
-            ("03-next-week", true, { m, _ in m.show(.nextWeek); m.selection = [] }),
-            ("04-this-month", true, { m, _ in m.show(.thisMonth); m.selection = [] }),
-            ("05-next-month", true, { m, _ in m.show(.nextMonth); m.selection = [] }),
+            // Canvas "Proposal (Q19): Today, one home per task": two more started.
+            ("02-today-one-home", true, { m, items in
+                m.setStatus(.inProgress, [find(items, "Prepare demo for sprint review").id, find(items, "Call the bank").id])
+                m.selection = []
+            }),
+            ("03-upcoming", true, { m, _ in m.show(.upcoming); m.selection = [] }),
             ("06-inbox", true, { m, _ in m.show(.inbox); m.selection = [] }),
             ("07-done", true, { m, _ in m.show(.done); m.selection = [] }),
             ("08-today-empty", false, { _, _ in }),

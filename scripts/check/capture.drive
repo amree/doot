@@ -48,7 +48,7 @@ expect view "Today"
 expect selected "ENG-482 Fix webhook retry"
 expect undo none
 # Captures are undated, so they land in the Inbox.
-expect counts 6 4 6 3 11 2
+expect counts 6 4 10
 key cmd+1
 expect todo "Buy milk"
 expect todo "Call mum"

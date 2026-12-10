@@ -21,7 +21,7 @@ key cmd+k
 expect done "Reply to landlord about renewal"
 # A Done overdue task stays in place until the end of the day, uncounted.
 expect sections "In progress | Overdue | Today"
-expect counts 3 3 5 3 10 2
+expect counts 3 3 10
 key space
 expect todo "Reply to landlord about renewal"
 key cmd+z
@@ -41,13 +41,18 @@ expect selected "ENG-482 Fix webhook retry"
 # ⇧⌘Z redoes (on the human list in M1; drive now sends shifted keys).
 key cmd+shift+z
 expect todo "ENG-482 Fix webhook retry"
-# Review M2 must-fix 1: an In progress task due later is in Today only for
-# its status. Marked Done it stays in place, struck through, until the end
-# of the day, so a second Space undoes it (back to In progress) instead of
-# marking the next task.
-key cmd+4
+# Review M2 must-fix 1 and M4.5: an In progress task due later lives in
+# Today only (it leaves Upcoming). Marked Done it stays in place, struck
+# through, until the end of the day, so a second Space undoes it (back to
+# In progress) instead of marking the next task.
+key cmd+3
+expect view "Upcoming"
+key down
+key down
 expect selected "Follow up on API thread"
 key p
+expect missing "Follow up on API thread"
+expect counts 3 5 9
 key cmd+2
 expect sections "In progress | Overdue | Today"
 key k

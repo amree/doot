@@ -25,12 +25,13 @@ expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | 
 type  3pm
 expect chip "Fri 11 Dec"
 expect capture "ENG-123 Fix login redirect fri 3pm"
-# Return saves the title without the phrase, due Friday: in This Week, not
+# Return saves the title without the phrase, due Friday: in Upcoming, not
 # the Inbox.
 key return
 expect panel closed
 expect due "ENG-123 Fix login redirect" 2026-12-11
 key cmd+3
+expect view "Upcoming"
 expect todo "ENG-123 Fix login redirect"
 key cmd+1
 expect missing "ENG-123 Fix login redirect"

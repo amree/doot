@@ -15,7 +15,8 @@ key down
 expect selected "Slack message (acme)"
 key cmd+t
 expect view "Inbox"
-key cmd+5
+key cmd+3
+expect view "Upcoming"
 key cmd+z
 expect view "Inbox"
 expect selected "Slack message (acme)"

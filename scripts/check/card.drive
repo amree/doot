@@ -43,33 +43,42 @@ key cmd+z
 expect due "Review launch checklist" 2026-12-10
 expect todo "Review launch checklist"
 expect selected "Review launch checklist"
-# In This Week the row only moves to another day, so ⇧⌘T and ⌘T on an open
-# card keep it open with the title focused; ⌘↩ closes.
+# Undo put the row back in Today, where it is shown.
+expect view "Today"
+# In Upcoming a date that stays in Upcoming only moves the row, so ⇧⌘T and
+# the popover on an open card keep it open with the title focused; ⌘↩ closes.
+key cmd+3
+expect view "Upcoming"
+key down
+expect selected "Renew car insurance"
 key return
 key cmd+shift+t
-expect editing "Review launch checklist"
-expect due "Review launch checklist" 2026-12-11
-expect sections "8 Tuesday | 10 Today · Thursday | 11 Friday | 12 Saturday"
+expect editing "Renew car insurance"
+expect due "Renew car insurance" 2026-12-11
 wait 0.3
 expect focus text
-key cmd+t
-expect due "Review launch checklist" 2026-12-10
-expect editing "Review launch checklist"
 # The popover from an open card: picking a day that keeps the row in the
 # view leaves the card open with its title focused.
 key cmd+shift+d
 wait 0.5
 expect focus popover
-type tom
+type dec 24
 key return
 wait 0.4
 expect popover closed
-expect editing "Review launch checklist"
-expect due "Review launch checklist" 2026-12-11
+expect editing "Renew car insurance"
+expect due "Renew car insurance" 2026-12-24
 expect focus text
 key cmd+return
 expect editing none
 expect focus list
+expect selected "Renew car insurance"
+# ⌘T makes it due today: the row leaves Upcoming and the card closes.
+key return
+key cmd+t
+expect editing none
+expect missing "Renew car insurance"
+key cmd+2
 expect selected "Review launch checklist"
 # Esc closes and reverts the title (decided 2026-12-10); ⌘Z brings the
 # typed title back. esc-edit-title.drive has the rest.

@@ -10,7 +10,7 @@ expect due "acme/api#42 Crash on launch" 2026-12-10
 expect missing "acme/api#42 Crash on launch"
 expect selected "Slack message (acme)"
 expect undo "Undo Set Date"
-expect counts 2 5 7 3 12 2
+expect counts 2 5 10
 key t
 expect due "Slack message (acme)" 2026-12-10
 expect selected "Call the bank"
@@ -38,10 +38,21 @@ expect undo "Undo Reschedule Overdue"
 key cmd+z
 expect due "Reply to landlord about renewal" 2026-12-08
 expect sections "In progress | Overdue | Today"
-# Moving a task within the week keeps it in This Week, under its new day.
-key cmd+3
+# Tomorrow takes an overdue task out of Today, to the top of Upcoming.
 expect selected "Reply to landlord about renewal"
 key cmd+shift+t
 expect due "Reply to landlord about renewal" 2026-12-11
-expect sections "10 Today · Thursday | 11 Friday | 12 Saturday"
+expect missing "Reply to landlord about renewal"
+key cmd+3
+expect view "Upcoming"
 expect selected "Reply to landlord about renewal"
+# Moving a task within Upcoming keeps it there, selected, in its new section.
+key d
+wait 0.5
+type dec 24
+key return
+wait 0.3
+expect due "Reply to landlord about renewal" 2026-12-24
+expect view "Upcoming"
+expect selected "Reply to landlord about renewal"
+expect sections "This Week 11 – 13 Dec | Next Week 14 – 20 Dec | This Month 21 – 31 Dec | Next Month January | Later"

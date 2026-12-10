@@ -1,21 +1,22 @@
 # Review M2 should-fix 4: the sidebar by arrow keys. ⇧Tab or ← from the list
 # reaches it; ↑ ↓ move through the views and focus stays there; → or Return
-# enters the list. ⌘1–⌘7 still put focus in the list.
+# enters the list. ⌘1–⌘4 still put focus in the list.
 seed
 expect focus list
 key shift+tab
 expect focus sidebar
 key down
-expect view "This Week"
+expect view "Upcoming"
 expect focus sidebar
 key down
-expect view "Next Week"
+expect view "Done"
+key up
+expect view "Upcoming"
 key right
 expect focus list
-expect selected "Follow up on API thread"
+expect selected "Draft Q1 plan"
 key left
 expect focus sidebar
-key up
 key up
 key up
 expect view "Inbox"
@@ -23,6 +24,6 @@ key return
 expect focus list
 expect selected "acme/api#42 Crash on launch"
 key left
-key cmd+7
+key cmd+4
 expect view "Done"
 expect focus list

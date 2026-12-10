@@ -1,27 +1,27 @@
-# M2: ⌘N gives the new task a date that keeps it in the view (PLAN 3.4);
-# in Done it adds to the Inbox.
+# M2, reworked in M4.5: ⌘N gives the new task a date that keeps it in the
+# view (PLAN 3.4): Today today, Upcoming tomorrow (its first day, as Things
+# and Todoist do); in Done it adds to the Inbox.
 seed
 key cmd+n
 type Today task
 key return
 expect due "Today task" 2026-12-10
 expect selected "Today task"
+key cmd+3
+expect view "Upcoming"
+key cmd+n
+type Upcoming task
+key return
+expect due "Upcoming task" 2026-12-11
+expect view "Upcoming"
+expect selected "Upcoming task"
+expect count 11
 key cmd+4
-key cmd+n
-type Next week task
-key return
-expect due "Next week task" 2026-12-14
-expect sections "14 Monday | 16 Wednesday | 18 Friday"
-key cmd+6
-key cmd+n
-type Next month task
-key return
-expect due "Next month task" 2027-01-01
-expect sections "1 Friday | 4 Monday | 15 Friday"
-key cmd+7
+expect view "Done"
 key cmd+n
 expect view "Inbox"
 type Inbox task
 key return
 expect due "Inbox task" none
 expect count 4
+expect counts 4 5 11

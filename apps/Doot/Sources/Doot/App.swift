@@ -141,7 +141,7 @@ struct TaskCommands: Commands {
                 .disabled(state.selected == 0 || state.popover)
             Button("Select All") { send(#selector(NSResponder.selectAll(_:))) }.keyboardShortcut("a")
         }
-        // The seven views in sidebar order, then next and previous (PLAN 8.6).
+        // The four views in sidebar order, then next and previous (PLAN 8.6).
         CommandGroup(before: .sidebar) {
             ForEach(Array(ViewKind.allCases.enumerated()), id: \.element) { i, kind in
                 Toggle(kind.title, isOn: Binding(get: { state.view == kind }, set: { _ in model.showFromMenu(kind) }))

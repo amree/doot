@@ -311,13 +311,16 @@ enum Drive {
         }
     }
 
-    /// A section header as the list draws it: "Overdue", "10 Today · Thursday".
+    /// A section header as the list draws it: "Overdue", "Next Week 14 – 20 Dec",
+    /// "Later", "10 Today · Thursday".
     private static func header(_ kind: ListSection.Kind, _ model: ListModel) -> String {
         switch kind {
         case .plain: ""
         case .inProgress: "In progress"
         case .overdue: "Overdue"
         case .today: "Today"
+        case .upcoming(let r):
+            ([r.title] + [ViewRules.rangeLabel(r, now: model.today, calendar: model.calendar)].compactMap { $0 }).joined(separator: " ")
         case .day(let d):
             { let h = DateRules.dayHeader(d, now: model.now(), calendar: model.calendar); return "\(h.number) \(h.weekday)" }()
         }

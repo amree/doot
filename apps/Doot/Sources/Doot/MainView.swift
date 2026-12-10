@@ -50,7 +50,7 @@ struct MainView: View {
         .onChange(of: rows.map(\.id), initial: true) { model.ensureSelection(in: $1) }
         // Closing the card hands focus back to the list, on the same row.
         .onChange(of: model.editingID) { if $1 == nil { focus = .list } }
-        // ⌘1–⌘7, ⌘} and ⌘{ put focus in the list (RESEARCH Part 2, 2). A
+        // ⌘1–⌘4, ⌘} and ⌘{ put focus in the list (RESEARCH Part 2, 2). A
         // change made in the sidebar (arrows, a click) leaves focus there, so
         // ↑ ↓ keep moving through the views; → or Return enters the list.
         .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
@@ -77,8 +77,8 @@ struct MainView: View {
     }
 }
 
-/// Inbox, the five time views and Done: three groups separated by space,
-/// with counts (PLAN 9.1). Done has no count.
+/// Inbox | Today, Upcoming | Done: three groups separated by space, with
+/// counts (canvas, "Proposal (Q19)" frames). Done has no count.
 struct Sidebar: View {
     let model: ListModel
     let items: [TodoItem]
@@ -88,7 +88,7 @@ struct Sidebar: View {
         let selection = Binding<ViewKind?>(get: { model.view }, set: { if let v = $0 { model.show(v) } })
         List(selection: selection) {
             Section { row(.inbox) }
-            Section { ForEach([ViewKind.today, .thisWeek, .nextWeek, .thisMonth, .nextMonth], id: \.self, content: row) }
+            Section { row(.today); row(.upcoming) }
             Section { row(.done) }
         }
         .focused(focus, equals: .sidebar)
@@ -112,8 +112,8 @@ extension ViewKind {
         switch self {
         case .inbox: "tray"
         case .today: "sun.max"
+        case .upcoming: "calendar"
         case .done: "checkmark.circle"
-        default: "calendar"
         }
     }
 }
@@ -221,7 +221,8 @@ struct TaskList: View {
     }
 }
 
-/// "In progress", "Overdue" with Reschedule, "Today", or a day: a 17 pt day
+/// "In progress", "Overdue" with Reschedule, "Today", an Upcoming range with
+/// its dates in grey ("Next Week  14 – 20 Dec"), or a Done day: a 17 pt day
 /// number and the weekday. Then a hairline to the right edge (PLAN 9.1).
 struct SectionHeader: View {
     let kind: ListSection.Kind
@@ -239,6 +240,11 @@ struct SectionHeader: View {
                     .foregroundStyle(late ? AnyShapeStyle(Color.overdue) : AnyShapeStyle(.primary))
                 Text(header.weekday).font(.subheadline.weight(.semibold))
                     .foregroundStyle(late ? Color.overdue : Color.metadata)
+            case .upcoming(let range):
+                Text(range.title).font(.headline)
+                if let dates = ViewRules.rangeLabel(range, now: now, calendar: cal) {
+                    Text(dates).font(.subheadline).monospacedDigit().foregroundStyle(Color.metadata)
+                }
             default:
                 Text(title).font(.headline)
                     .foregroundStyle(kind == .overdue ? AnyShapeStyle(Color.overdue) : AnyShapeStyle(.primary))
@@ -476,7 +482,7 @@ struct EmptyState: View {
         case .inbox: ("Inbox is empty", "tray", "Tasks without a date land here.")
         case .today: ("Nothing due today", "sun.max", "Press ⌘N to add a task for today.")
         case .done: ("Nothing done yet", "checkmark.circle", "Completed tasks are listed here.")
-        default: ("Nothing due \(model.view.title.lowercased())", "calendar", "Press ⌘N to add a task here.")
+        case .upcoming: ("Nothing upcoming", "calendar", "Tasks due from tomorrow on show here. Press ⌘N to add one for tomorrow.")
         }
         ContentUnavailableView {
             Label(title, systemImage: symbol)
@@ -506,7 +512,10 @@ private struct RowAccessibility: ViewModifier {
         } else {
             let done = item.status == .done
             let status = done ? "done" : item.status == .inProgress ? "in progress" : "to do"
-            let dueLabel = due.map { ", \($0.hasSuffix("d late") ? $0.replacingOccurrences(of: "d late", with: " days late") : "due \($0.lowercased())")" } ?? ""
+            let dueLabel = due.map { d in
+                d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
+                    : d == "No date" ? ", no date" : ", due \(d.lowercased())"
+            } ?? ""
             content
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(item.title), \(status)\(dueLabel)\(item.url == nil ? "" : ", has link")")

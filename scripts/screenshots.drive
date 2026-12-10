@@ -5,16 +5,12 @@ appearance light
 wait 0.3
 shot .build/drive/light-today.png
 key cmd+3
-shot .build/drive/light-this-week.png
-key cmd+4
-shot .build/drive/light-next-week.png
-key cmd+5
-shot .build/drive/light-this-month.png
-key cmd+6
-shot .build/drive/light-next-month.png
+expect view "Upcoming"
+shot .build/drive/light-upcoming.png
 key cmd+1
 shot .build/drive/light-inbox.png
-key cmd+7
+key cmd+4
+expect view "Done"
 shot .build/drive/light-done.png
 key cmd+2
 key down
@@ -30,20 +26,16 @@ key return
 type  for Friday
 wait 0.3
 shot .build/drive/light-card.png
-key esc
+key cmd+return
 expect todo "Review launch checklist for Friday"
 appearance dark
 wait 0.3
 shot .build/drive/dark-today.png
 key cmd+3
-shot .build/drive/dark-this-week.png
+expect view "Upcoming"
+shot .build/drive/dark-upcoming.png
 key cmd+4
-shot .build/drive/dark-next-week.png
-key cmd+5
-shot .build/drive/dark-this-month.png
-key cmd+6
-shot .build/drive/dark-next-month.png
-key cmd+7
+expect view "Done"
 shot .build/drive/dark-done.png
 key cmd+2
 key k
@@ -66,6 +58,30 @@ key return
 wait 0.3
 shot .build/drive/dark-card.png
 key esc
+# Canvas "Proposal (Q19): Today, one home per task": start Prepare demo
+# (Upcoming) and Call the bank (Inbox); both move to Today's In progress.
+key cmd+3
+key down
+key down
+key down
+expect selected "Prepare demo for sprint review"
+key p
+expect missing "Prepare demo for sprint review"
+key cmd+1
+key down
+key down
+expect selected "Call the bank"
+key p
+expect missing "Call the bank"
+key cmd+2
+expect sections "In progress | Overdue | Today"
+expect counts 2 6 9
+shot .build/drive/dark-today-one-home.png
+appearance light
+wait 0.3
+shot .build/drive/light-today-one-home.png
+appearance dark
+wait 0.3
 # The Inbox with a Done row selected, and a long list (M1 shots).
 key cmd+1
 key down
