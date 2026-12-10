@@ -75,16 +75,8 @@ struct DootApp: App {
     }
 }
 
-/// What the menus need to know to enable their items. Published by the
-/// window with `focusedSceneValue` (RESEARCH Part 2, 7).
-struct MenuState: Equatable {
-    var selected = 0
-    var editing = false
-    var hasOverdue = false
-    var view: ViewKind = .today
-    var popover = false
-}
-
+/// `MenuState` (DootCore) is published by the window with `focusedSceneValue`
+/// (RESEARCH Part 2, 7).
 extension FocusedValues {
     @Entry var menuState: MenuState?
 }
@@ -122,10 +114,10 @@ struct TaskCommands: Commands {
             Divider()
             // Return opens a task; the list handles it, so no key equivalent here.
             Button("Open Task") { model.openTask() }
-                .disabled(state.selected != 1 || state.editing)
+                .disabled(!state.openEnabled)
             Button("Close Task") { model.closeEditor() }
                 .keyboardShortcut(.return)
-                .disabled(!state.editing)
+                .disabled(!state.closeEnabled)
         }
         // Replaced so Edit has one "Delete" with ⌘⌫ (plain ⌫ reaches it from
         // the list through onDeleteCommand). Cut, Copy, Paste and Select All
@@ -138,7 +130,7 @@ struct TaskCommands: Commands {
             // field (delete to the start of the line), not to the task.
             Button("Delete") { model.deleteSelection() }
                 .keyboardShortcut(.delete)
-                .disabled(state.selected == 0 || state.popover)
+                .disabled(!state.deleteEnabled)
             Button("Select All") { send(#selector(NSResponder.selectAll(_:))) }.keyboardShortcut("a")
         }
         // The four views in sidebar order, then next and previous (PLAN 8.6).
@@ -156,7 +148,7 @@ struct TaskCommands: Commands {
         }
         CommandMenu("Task") {
             // Off while the date popover is open, so its field keeps its keys.
-            let none = (state.selected == 0 && !state.editing) || state.popover
+            let none = !state.taskItemsEnabled
             // ⌘K toggles Done ↔ Todo, like Space; ⌥⌘K is the plain Mark as Todo.
             Button("Mark as Done") { model.toggleDone() }
                 .keyboardShortcut("k")
@@ -183,7 +175,7 @@ struct TaskCommands: Commands {
             Divider()
             Button("Reschedule Overdue") { model.rescheduleOverdue() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
-                .disabled(!state.hasOverdue || state.popover)
+                .disabled(!state.rescheduleEnabled)
         }
     }
 

@@ -187,20 +187,22 @@ struct TaskList: View {
             // never with a modifier other than Shift (RESEARCH Part 2, 3).
             // ← goes to the sidebar (RESEARCH Part 2, 2).
             .onKeyPress(.leftArrow) {
-                guard model.editingID == nil, model.datePopoverID == nil else { return .ignored }
+                guard ListKeys.leftGoesToSidebar(editing: model.editingID != nil, popover: model.datePopoverID != nil)
+                else { return .ignored }
                 focus.wrappedValue = .sidebar
                 return .handled
             }
-            .onKeyPress(keys: [.space, "j", "k", "p", "t", "d"]) { press in
-                guard model.editingID == nil, model.datePopoverID == nil,
-                      press.modifiers.subtracting(.shift).isEmpty else { return .ignored }
-                switch press.key {
-                case .space: model.toggleDone()
-                case "j": model.moveSelection(by: 1)
-                case "k": model.moveSelection(by: -1)
-                case "p": model.toggleInProgress()
-                case "t": model.dueToday()
-                default: model.openDatePopover()
+            .onKeyPress(keys: Set(ListKeys.keys.map { KeyEquivalent($0) })) { press in
+                guard let command = ListKeys.command(press.key.character, shiftOnly: press.modifiers.subtracting(.shift).isEmpty,
+                                                     editing: model.editingID != nil, popover: model.datePopoverID != nil)
+                else { return .ignored }
+                switch command {
+                case .toggleDone: model.toggleDone()
+                case .down: model.moveSelection(by: 1)
+                case .up: model.moveSelection(by: -1)
+                case .toggleInProgress: model.toggleInProgress()
+                case .dueToday: model.dueToday()
+                case .datePopover: model.openDatePopover()
                 }
                 return .handled
             }

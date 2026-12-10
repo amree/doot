@@ -4,19 +4,13 @@ import SwiftUI
 
 /// The date popover (PLAN 8.1, canvas "Date popover"): a field, five presets
 /// and the system calendar, all reachable from the keyboard (RESEARCH Part 2,
-/// 2). The field is focused on open. Typed text goes through the date parser
-/// ("next fri" → Fri 18 Dec, shown on the right) and highlights the preset
-/// with that date; text the parser cannot read falls back to the first
-/// preset whose name starts with it ("tom" → Tomorrow, "no" → No date). `↓` and `↑` move
-/// through the presets, `↓` past the last one moves into the calendar, Return
-/// picks, Esc closes without a change.
+/// 2). The field is focused on open. What typing and the arrows pick is
+/// `DatePopoverState`'s; this view keeps focus and the calendar. Esc closes
+/// without a change.
 struct DatePopover: View {
     let model: ListModel
     @State private var text = ""
-    /// The highlighted preset, moved by the arrows or by typing.
-    @State private var highlight: Int?
-    /// The day the typed text means, when no preset has it.
-    @State private var parsed: Date?
+    @State private var state: DatePopoverState
     /// The calendar's day: the task's due day, else today. Set here, before
     /// the view exists, so no change fires on open: opened by a click, the
     /// current event is still that click, and the click-picks rule below
@@ -27,7 +21,9 @@ struct DatePopover: View {
     init(model: ListModel) {
         self.model = model
         let item = model.allItems().first { $0.id == model.datePopoverID }
-        _day = State(initialValue: item.flatMap(model.due) ?? model.calendar.startOfDay(for: model.today))
+        _day = State(initialValue: DatePopoverState.initialDay(due: item.flatMap(model.due), today: model.today,
+                                                               calendar: model.calendar))
+        _state = State(initialValue: DatePopoverState(today: model.today, calendar: model.calendar))
     }
 
     enum Field { case text, calendar }
@@ -39,46 +35,38 @@ struct DatePopover: View {
     }
 
     var body: some View {
-        let presets = DateRules.presets(now: model.today, calendar: model.calendar)
+        let presets = state.presets
         let cal = model.calendar
         VStack(alignment: .leading, spacing: 0) {
             TextField("Type a date", text: $text)
                 .textFieldStyle(.roundedBorder)
                 .focused($focus, equals: .text)
                 .overlay(alignment: .trailing) {
-                    if let date = highlight.map({ presets[$0].date }) ?? parsed {
+                    if let date = state.shown {
                         Text(DateRules.format(date, "EEE d MMM", cal))
                             .font(.subheadline).foregroundStyle(Color.metadata)
                             .padding(.trailing, 8)
                     }
                 }
-                .onChange(of: text) { _, text in
-                    let day = DateParser.parse(text, now: model.today, calendar: cal, mode: .dateOnly).map { $0.day.start(in: cal) }
-                    highlight = day.map { d in presets.firstIndex { $0.date == d } } ?? DateRules.presetIndex(matching: text, in: presets)
-                    parsed = highlight == nil ? day : nil
-                }
+                .onChange(of: text) { state.type($1) }
                 .onKeyPress(.downArrow) {
-                    if let i = highlight, i == presets.count - 1 {
-                        highlight = nil
-                        focus = .calendar
-                    } else {
-                        highlight = highlight.map { $0 + 1 } ?? 0
-                    }
+                    if state.down() { focus = .calendar }
                     return .handled
                 }
                 .onKeyPress(.upArrow) {
-                    highlight = highlight.map { max($0 - 1, 0) } ?? presets.count - 1
+                    state.up()
                     return .handled
                 }
                 .onSubmit {
-                    if let i = highlight { model.pickDate(presets[i].date) }
-                    else if let parsed { model.pickDate(parsed) }
-                    else { NSSound.beep() }
+                    switch state.submit() {
+                    case .date(let date): model.pickDate(date)
+                    case .beep: NSSound.beep()
+                    }
                 }
                 .padding(10)
 
             ForEach(presets.indices, id: \.self) { i in
-                let on = highlight == i
+                let on = state.highlight == i
                 HStack {
                     Text(presets[i].name)
                     Spacer()
@@ -110,18 +98,16 @@ struct DatePopover: View {
                 }
                 .onKeyPress(.upArrow) {
                     // ↑ from the calendar's first week goes back to the presets.
-                    guard cal.component(.weekOfMonth, from: pickerDay) == 1 else { return .ignored }
+                    guard DatePopoverState.upLeavesCalendar(day: pickerDay, calendar: cal) else { return .ignored }
                     focus = .text
-                    highlight = presets.count - 1
+                    state.backFromCalendar()
                     return .handled
                 }
                 .onChange(of: day) { old, new in
-                    // A click on a day of the shown month picks at once. Arrow
-                    // keys only move, and so does a click that changes the
-                    // month (the month arrows, a grey day), so the popover
-                    // stays open to pick in the new month.
-                    if let e = NSApp.currentEvent, e.type == .leftMouseUp || e.type == .leftMouseDown,
-                       cal.isDate(old, equalTo: new, toGranularity: .month) {
+                    // A click on a day of the shown month picks at once; arrows only move.
+                    let type = NSApp.currentEvent?.type
+                    if DatePopoverState.clickPicks(old: old, new: new, isClick: type == .leftMouseUp || type == .leftMouseDown,
+                                                   calendar: cal) {
                         model.pickDate(new)
                     }
                 }

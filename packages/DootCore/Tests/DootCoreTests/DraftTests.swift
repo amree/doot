@@ -186,6 +186,9 @@ import Testing
         #expect(d.announcement == "Deadline set to Friday 18 December")
         d.removeDate()
         #expect(d.announcement == nil)
+        d.type(" fri")
+        d.setText(d.text)
+        #expect(d.announcement == nil)
     }
 
     @Test func spokenDateNamesTheDay() {

@@ -9,25 +9,18 @@ import SwiftUI
 /// also discards when it loses key status. Doot is never activated, so the
 /// app you were in gets focus back.
 ///
-/// The typed text stays in the field as typed; the last date phrase in it
-/// (PLAN 6) is tinted, shown as a chip, and taken out of the title on save.
-/// ⌫ at the start of the field (or the chip's x) removes the chip: the words
-/// stay in the title and are not read as a date again where they stand.
+/// The text, the date chip, the hints and what Return saves are
+/// `CaptureDraft`'s (DootCore). This class is the panel around it: showing,
+/// hiding, the field, tinting the phrase, the VoiceOver announcement.
 @Observable
 final class CaptureController: NSObject, NSWindowDelegate {
-    var text = "" {
-        didSet {
-            guard text != oldValue else { return }
-            ignored = DateParser.shift(ignored, from: oldValue, to: text)
-            reparse()
-        }
+    private(set) var draft: CaptureDraft
+    var text: String {
+        get { draft.text }
+        set { edit { $0.setText(newValue) } }
     }
     /// The date phrase the capture will save as its due day.
-    private(set) var match: DateParser.Match?
-    /// Where the text is not read for dates: phrases removed with ⌫, and
-    /// pasted text (PLAN 6: only typed text is parsed). Moved with each edit;
-    /// cleared with the text.
-    @ObservationIgnored private var ignored: [NSRange] = []
+    var match: DateParser.Match? { draft.match }
     @ObservationIgnored let model: ListModel
     @ObservationIgnored private(set) var panel: CapturePanel!
     @ObservationIgnored weak var field: NSTextField?
@@ -49,6 +42,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
 
     init(model: ListModel) {
         self.model = model
+        draft = CaptureDraft(today: model.today, calendar: model.calendar)
         super.init()
         let panel = CapturePanel()
         let host = NSHostingView(rootView: CaptureView(capture: self))
@@ -121,39 +115,34 @@ final class CaptureController: NSObject, NSWindowDelegate {
     /// Return then just closes.
     func save(keepOpen: Bool) {
         text = field?.stringValue ?? text
-        if let title = DateParser.title(text, removing: match) {
-            model.capture(title, due: match?.day)
-        } else if keepOpen {
-            NSSound.beep()
-            return
-        }
-        if keepOpen {
-            clear()
-            panel.undoManager?.removeAllActions()
-        } else {
-            close()
+        var decision = CaptureDraft.Save.beep
+        edit { decision = $0.save(keepOpen: keepOpen) }
+        switch decision {
+        case .save(let title, let due, let close):
+            model.capture(title, due: due)
+            if close { self.close() } else { panel.undoManager?.removeAllActions() }
+        case .close: close()
+        case .beep: NSSound.beep()
         }
     }
 
     private func clear() {
-        ignored = []
-        text = ""
-        reparse()
+        edit { $0.clear() }
     }
 
     /// The chip's date, said in words for VoiceOver.
-    var spokenDate: String? {
-        match.map { DateRules.format($0.day.start(in: model.calendar), "EEEE d MMMM", model.calendar) }
-    }
+    var spokenDate: String? { draft.spokenDate }
 
-    private func reparse() {
-        let old = match
-        match = DateParser.parse(text, now: model.today, calendar: model.calendar, mode: .title, ignoring: ignored)
+    /// Every change to the draft: with the model's "today" and calendar (drive
+    /// and a day change move them), then the tint and the announcement.
+    private func edit(_ change: (inout CaptureDraft) -> Void) {
+        draft.today = model.today
+        draft.calendar = model.calendar
+        change(&draft)
         tintPhrase()
-        // The words stay put, so say that a date was found (RESEARCH Part 2, 6).
-        if let spokenDate, match?.day != old?.day {
+        if let announcement = draft.announcement {
             NSAccessibility.post(element: panel as Any, notification: .announcementRequested,
-                                 userInfo: [.announcement: "Deadline set to \(spokenDate)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+                                 userInfo: [.announcement: announcement, .priority: NSAccessibilityPriorityLevel.high.rawValue])
         }
     }
 
@@ -170,27 +159,17 @@ final class CaptureController: NSObject, NSWindowDelegate {
 
     /// ⌫ at the start of the field, the chip's x: the words stay in the title.
     func removeDate() {
-        guard let match else { return }
-        ignored.append(match.range)
-        reparse()
+        edit { $0.removeDate() }
     }
 
     /// ⌘V: date phrases in what was pasted are not read (PLAN 6).
     func pasted(before: String) {
         let after = field?.stringValue ?? text
-        // The field's change may already have moved the ranges; set the
-        // text first, then mark what the paste put in.
-        text = after
-        ignored.append(DateParser.pastedRange(before: before, after: after))
-        reparse()
+        edit { $0.paste(before: before, after: after) }
     }
 
     /// The footer's hints for the current state (RESEARCH Part 1, 3; Part 2, 5).
-    var hints: [(keys: [String], label: String)] {
-        if text.allSatisfy(\.isWhitespace) { return [(["Esc"], "Close")] }
-        let save: [(keys: [String], label: String)] = [(["↩"], "Save"), (["⇧↩"], "Save and add another"), (["Esc"], "Discard")]
-        return match == nil ? save : [(["⌘←", "⌫"], "Remove date")] + save
-    }
+    var hints: [CaptureDraft.Hint] { draft.hints }
 
     func windowDidResignKey(_ notification: Notification) {
         close()
@@ -220,46 +199,27 @@ final class CapturePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     /// No main-window command may fire while the panel is key (RESEARCH Part
-    /// 2): no Command key reaches the main menu, so ⌘N or ⌘1 never touch the
-    /// hidden main window and ⌘Q does not quit Doot from another app. The
-    /// pasteboard and undo keys are sent as actions; ⌃⌘Space opens Emoji &
-    /// Symbols; every other Command key goes to the field as a key press, so
-    /// its text bindings (⌘← ⌘→ ⌘⌫ ⌘↑ ⌘↓) work and the rest do nothing.
+    /// 2): no Command key reaches the main menu. Which key does what is
+    /// `CaptureKeys`'s; here they are carried out.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard event.type == .keyDown, event.modifierFlags.contains(.command) else {
-            return super.performKeyEquivalent(with: event)
-        }
-        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        let action: String? = switch (flags, Self.key(event)) {
-        case ([.command], "x"): "cut:"
-        case ([.command], "c"): "copy:"
-        case ([.command], "v"): nil
-        case ([.command], "a"): "selectAll:"
-        case ([.command], "z"): "undo:"
-        case ([.command, .shift], "z"): "redo:"
-        case ([.command, .control], " "): "orderFrontCharacterPalette:"
-        // ⌘⌫ by name: the key binding is for U+007F, and some events carry U+0008.
-        case ([.command], "\u{7f}"), ([.command], "\u{8}"): "deleteToBeginningOfLine:"
-        default: nil
-        }
-        if flags == [.command], Self.key(event) == "v", let capture = (delegate as? CaptureController) {
+        let flags = event.modifierFlags
+        guard event.type == .keyDown,
+              let action = CaptureKeys.action(command: flags.contains(.command), shift: flags.contains(.shift),
+                                              option: flags.contains(.option), control: flags.contains(.control),
+                                              characters: event.charactersIgnoringModifiers, keyCode: event.keyCode)
+        else { return super.performKeyEquivalent(with: event) }
+        switch action {
+        case .paste:
+            guard let capture = delegate as? CaptureController else { break }
             let before = capture.field?.stringValue ?? ""
             NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: self)
             capture.pasted(before: before)
-        } else if let action {
-            NSApp.sendAction(Selector(action), to: nil, from: self)
-        } else if let editor = firstResponder as? NSTextView {
-            editor.interpretKeyEvents([event])
+        case .send(let selector):
+            NSApp.sendAction(Selector(selector), to: nil, from: self)
+        case .toField:
+            (firstResponder as? NSTextView)?.interpretKeyEvents([event])
         }
         return true
-    }
-
-    /// The key's letter. On a non-Latin input source the characters are not
-    /// Latin, so fall back to the key's place on a US keyboard.
-    private static func key(_ event: NSEvent) -> String? {
-        let chars = event.charactersIgnoringModifiers?.lowercased()
-        if let chars, chars.unicodeScalars.allSatisfy(\.isASCII) { return chars }
-        return [7: "x", 8: "c", 9: "v", 0: "a", 6: "z", 49: " "][Int(event.keyCode)]
     }
 }
 
@@ -283,9 +243,8 @@ struct CaptureView: View {
                         .frame(height: 28)
                 }
                 HStack(spacing: 8) {
-                    if let match = capture.match {
-                        DateChip(text: DateParser.chipText(match.day, now: capture.model.today, calendar: capture.model.calendar),
-                                 spoken: capture.spokenDate ?? "", remove: capture.removeDate)
+                    if let chip = capture.draft.chipText {
+                        DateChip(text: chip, spoken: capture.spokenDate ?? "", remove: capture.removeDate)
                     }
                     Spacer()
                 }

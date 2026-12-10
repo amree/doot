@@ -34,7 +34,7 @@ public struct CaptureDraft {
 
     /// Every edit of the field: moves the ignored ranges through it, then reparses.
     public mutating func setText(_ new: String) {
-        guard new != text else { return }
+        guard new != text else { return announcement = nil }
         ignored = DateParser.shift(ignored, from: text, to: new)
         text = new
         reparse()
@@ -42,7 +42,7 @@ public struct CaptureDraft {
 
     /// ⌫ at the start of the field, the chip's x: the words stay in the title.
     public mutating func removeDate() {
-        guard let match else { return }
+        guard let match else { return announcement = nil }
         ignored.append(match.range)
         reparse()
     }
