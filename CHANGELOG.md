@@ -7,9 +7,9 @@ The first release.
 - **Capture from anywhere**: ⌥Space (or a shortcut you record) opens a small panel over any app. Return saves, ⇧Return saves and keeps the panel open, Esc discards. Closing the window keeps Doot running.
 - **Dates in plain words**: "fri", "tomorrow", "next week", "dec 20" in the title become the due date, shown as a removable chip. The date popover (⇧⌘D) has presets, a typed date and a calendar.
 - **Links**: paste a link and the task gets the page's title, from the clipboard or one HTML-only fetch from the link's own site (no cookies, no subresources, local addresses never fetched). A link chip; ⌘O opens it. Settings > Fetch Link Titles turns fetching off.
-- **Views**: Inbox, Today (In progress, Overdue with Reschedule, Today), Upcoming (this week to later) and Done. Each task lives in exactly one, with sidebar counts. ⌘1 to ⌘4, ⌘0.
-- **Recently Deleted** (⌘5): deleted tasks wait 30 days with every field and can be recovered (⌘⌫), deleted for good, or emptied, each after a confirmation.
-- **Tasks**: three statuses (⌘K done, ⇧⌘K in progress), one plain-text note per task, open as a card with Return, undo and redo for every change in the main window.
+- **Views**: Inbox, Today (In progress, Overdue with Reschedule, Today), Upcoming (this week to later) and Done. Every open task lives in exactly one, with sidebar counts; a task finished today stays in its view, ticked, until the day ends. ⌘1 to ⌘4, ⌘0.
+- **Recently Deleted** (⌘5): deleted tasks wait 30 days with every field. ⌘⌫ recovers one; deleting one for good or emptying the view asks first and can't be undone.
+- **Tasks**: three statuses (⌘K done, ⇧⌘K in progress), one plain-text note per task, open as a card with Return, undo and redo for every change in the main window except a permanent delete.
 - **Search** (⌘F) over titles, notes and links, finished tasks included.
 - **Mac basics**: every command in the menu bar, a Keyboard Shortcuts window (⌘/), Settings (shortcut, Launch at Login, Fetch Link Titles, Light / Dark / System).
 - **Private**: sandboxed, local only, no account, no analytics.
