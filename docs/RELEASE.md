@@ -21,10 +21,11 @@ No feature changed. The main window's commands and undo (`ListState`), the captu
 
 ### Verified
 
-- [x] `make test`: 214 tests (74 before), one disabled on purpose: undo of a Done marked from In progress does not restore its place (M4.5 should-fix 1, the next round's fix; it fails when enabled)
+- [x] `make test`: 216 tests (74 before), one disabled on purpose: undo of a Done marked from In progress does not restore its place (M4.5 should-fix 1, the next round's fix; it fails when enabled)
 - [x] Before deleting anything, all 31 old drive runs (26 scripts plus relaunch 1 to 5) passed on the new build, and every step's printed state was identical to the build before the refactor
 - [x] `make check`: 18 drive scripts plus relaunch 1 to 5 (26 plus relaunch before). `inbox` now also presses bare P and T, `⇧⌘I`, `⇧⌘R` and the main window's `⇧⌘Z`, and takes an insert, an update and a delete through real `⌘Z` and `⇧⌘Z`; `views` checks focus after an undo switches view
-- [x] Snapshots (18) and real-window screenshots of Today, Upcoming and the capture panel, before and after: identical
+- [x] Snapshots, before and after: 17 of 18 pixel-identical; `09-card` differs from run to run on the old build too (the title's selection highlight) and matched on a second pair of runs. Real-window screenshots: Today and Upcoming pixel-identical; the capture panel compared by eye (its glass shows the live screen behind it), identical
+- [x] Undo with a card open (the stored title changes under the card), then Return: same result as the old build, pinned by `undoWhileCardIsOpenThenReturnKeepsTheTypedTitle`
 
 ### Still needs a human
 

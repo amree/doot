@@ -155,7 +155,7 @@ public struct ListState: Equatable, Sendable {
             s.closeEditor(&w)
             guard let record = w.record(id) else { return }
             s.selection = [id]
-            s.editor = .title(TitleDraft(id: id, original: record.title))
+            s.editor = .title(TitleDraft(id: id, title: record.title))
         }
     }
 
@@ -194,7 +194,7 @@ public struct ListState: Equatable, Sendable {
                 if !typed.isEmpty { w.register("Discard New Task", .reopenNew(fields)) }
             case .title(let draft):
                 s.editor = nil
-                guard case .revert(let typed) = draft.cancel else { return }
+                guard case .revert(let typed) = draft.cancel(current: record.title) else { return }
                 var fields = record
                 fields.title = typed
                 w.register("Revert Title", .restore([fields]))
@@ -358,7 +358,7 @@ public struct ListState: Equatable, Sendable {
                 w.register("New Task", .remove([id]))
             }
         case .title(let draft):
-            guard case .rename(let title) = draft.commit else { return }
+            guard case .rename(let title) = draft.commit(current: record.title) else { return }
             let old = record
             record.title = title
             w.write(.update(record))

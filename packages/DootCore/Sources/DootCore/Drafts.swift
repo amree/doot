@@ -122,36 +122,37 @@ public struct CaptureDraft {
 }
 
 /// The open card's title, for an existing task (Return, ⌘↩, focus loss and
-/// Esc). A new task's text is a `CaptureDraft`'s job.
+/// Esc). A new task's text is a `CaptureDraft`'s job. The decisions compare
+/// with the task's title as stored when the card closes (an undo while the
+/// card is open can change it).
 public struct TitleDraft: Equatable, Sendable {
     public let id: UUID
-    /// The title when the card opened.
-    public let original: String
     public var text: String
 
-    public init(id: UUID, original: String) {
-        (self.id, self.original, self.text) = (id, original, original)
+    /// Opens with the task's title.
+    public init(id: UUID, title: String) {
+        (self.id, self.text) = (id, title)
     }
 
     public enum Commit: Equatable, Sendable { case rename(String), keep }
 
     /// Return, ⌘↩, focus loss, quit: the trimmed text, unless it is empty or
-    /// unchanged (an emptied title is left as it was).
-    public var commit: Commit {
+    /// the same as `current` (an emptied title is left as it was).
+    public func commit(current: String) -> Commit {
         let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return title.isEmpty || title == original ? .keep : .rename(title)
+        return title.isEmpty || title == current ? .keep : .rename(title)
     }
 
     public enum Cancel: Equatable, Sendable {
-        /// Back to `original`; undo ("Undo Revert Title") puts `typed` in.
+        /// Back to `current`; undo ("Undo Revert Title") puts `typed` in.
         case revert(typed: String)
         /// Nothing was changed (or the title was emptied): just close.
         case close
     }
 
     /// Esc (decided 2026-12-10, no confirmation; undo instead).
-    public var cancel: Cancel {
-        if case .rename(let typed) = commit { return .revert(typed: typed) }
+    public func cancel(current: String) -> Cancel {
+        if case .rename(let typed) = commit(current: current) { return .revert(typed: typed) }
         return .close
     }
 }

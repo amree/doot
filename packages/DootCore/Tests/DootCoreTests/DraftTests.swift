@@ -5,35 +5,40 @@ import Testing
 @Suite struct TitleDraftTests {
     let id = UUID()
 
-    func draft(_ original: String, typed: String) -> TitleDraft {
-        var d = TitleDraft(id: id, original: original)
+    func draft(_ typed: String) -> TitleDraft {
+        var d = TitleDraft(id: id, title: "")
         d.text = typed
         return d
     }
 
     @Test func opensWithTheTitle() {
-        #expect(TitleDraft(id: id, original: "Call the bank").text == "Call the bank")
+        #expect(TitleDraft(id: id, title: "Call the bank").text == "Call the bank")
     }
 
     @Test func commitTrimsWhitespace() {
-        #expect(draft("Call", typed: "  Call the bank \n").commit == .rename("Call the bank"))
+        #expect(draft("  Call the bank \n").commit(current: "Call") == .rename("Call the bank"))
     }
 
     @Test func commitUnchangedTitleIsKeep() {
-        #expect(draft("Call the bank", typed: "Call the bank ").commit == .keep)
+        #expect(draft("Call the bank ").commit(current: "Call the bank") == .keep)
     }
 
     @Test func commitEmptiedTitleIsKeep() {
-        #expect(draft("Call the bank", typed: "   ").commit == .keep)
+        #expect(draft("   ").commit(current: "Call the bank") == .keep)
+    }
+
+    @Test func commitComparesWithTheCurrentTitle() {
+        // The card opened on "Call a"; an undo put "Call" back meanwhile.
+        #expect(draft("Call a").commit(current: "Call") == .rename("Call a"))
     }
 
     @Test func cancelAfterTypingRevertsWithTheTypedTitle() {
-        #expect(draft("Call", typed: " Call mum ").cancel == .revert(typed: "Call mum"))
+        #expect(draft(" Call mum ").cancel(current: "Call") == .revert(typed: "Call mum"))
     }
 
     @Test func cancelUntouchedOrEmptiedJustCloses() {
-        #expect(draft("Call", typed: "Call").cancel == .close)
-        #expect(draft("Call", typed: "").cancel == .close)
+        #expect(draft("Call").cancel(current: "Call") == .close)
+        #expect(draft("").cancel(current: "Call") == .close)
     }
 }
 

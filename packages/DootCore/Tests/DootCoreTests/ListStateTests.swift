@@ -465,6 +465,21 @@ import Testing
         #expect(h.state.menuState(h.tasks).editing)
     }
 
+    @Test func undoWhileCardIsOpenThenReturnKeepsTheTypedTitle() {
+        var h = Harness()
+        h.show(.inbox)
+        h.open()
+        h.type(" a")
+        h.returnKey()
+        h.open()
+        h.undo()
+        #expect(h.record("acme/api#42 Crash on launch") != nil)
+        #expect(h.editing == "acme/api#42 Crash on launch a")
+        h.returnKey()
+        #expect(h.record("acme/api#42 Crash on launch a") != nil)
+        #expect(h.undoName == "Undo Edit Title")
+    }
+
     @Test func openTaskOpensSelectedRowWithItsTitle() {
         var h = Harness()
         h.down(3)
