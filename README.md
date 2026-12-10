@@ -2,7 +2,7 @@
 
 A minimal macOS todo app: press a hotkey in any app, type or paste a task, and it lands in a list sorted by when it is due. Local only. No accounts, no server, no sync.
 
-**Status: milestone 4.** The full main window: Inbox, Today, This Week, Next Week, This Month, Next Month and Done in the sidebar with counts (`⌘1`–`⌘7`); three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Type a date in the panel ("fri", "next fri", "in 3 days", "dec 24", "fri 3pm") and a date chip shows it; the task is saved due that day, without the date words. `⌘←` then `⌫` removes the chip and keeps the words. The date popover's field reads the same phrases. Settings (`⌘,`) has the shortcut recorder, Launch at Login and Fetch Link Titles. Links come next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
+**Status: milestone 4.5.** The full main window: Inbox, Today, Upcoming and Done in the sidebar with counts (`⌘1`–`⌘4`), every open task in exactly one of the first three; Upcoming is one list from tomorrow, in sections This Week, Next Week, This Month, Next Month and Later; three statuses (Todo, In progress, Done); due dates set from the keyboard (`⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`) or the date popover (`⇧⌘D`); Overdue and In progress sections in Today; Return opens a task as a card. From any app, `⌥Space` opens the capture panel: type a task, Return saves it to the Inbox, `⇧Return` saves and stays open, Esc discards. Type a date in the panel ("fri", "next fri", "in 3 days", "dec 24", "fri 3pm") and a date chip shows it; the task is saved due that day, without the date words. `⌘←` then `⌫` removes the chip and keeps the words. The date popover's field reads the same phrases. Settings (`⌘,`) has the shortcut recorder, Launch at Login and Fetch Link Titles. Links come next. The plan for the rest is [docs/PLAN.md](docs/PLAN.md), section 13.
 
 ## Start here
 
@@ -44,7 +44,8 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
     DateParser.swift        "tomorrow", "next fri", "dec 24": the pre-pass plus the system's
                             date detectors (through NSSpellChecker, which takes a reference date)
     ListRules.swift         Done visibility, order, where selection goes, link labels
-    Views.swift             the seven views: date ranges, sections, counts, new-task dates
+    Views.swift             the four views: one home per task, Upcoming's ranges, sections,
+                            counts, new-task dates
     DateRules.swift         presets, due text ("2d late"), day headers, whole-day counts
     CalendarDay.swift       a due date as a calendar day (yyyymmdd), the same in any time zone
     DriveScript.swift       the drive-mode script format and its parser
@@ -84,7 +85,7 @@ Both are compiled into debug builds only (`#if DEBUG`) and never open the real s
 
 ### `make snapshots`
 
-`Doot --snapshots <dir>` renders each screen offscreen, in light and dark, to PNGs, from the canvas's sample tasks with "today" pinned to Thursday 10 December 2026 and weeks starting on Monday: the seven views, the empty Today and a task open as a card. `SNAP_DIR=...` changes the folder. Use it as the before and after record for any UI change. Add a screen by adding a line to the `shots` list in `Debug/Snapshots.swift`.
+`Doot --snapshots <dir>` renders each screen offscreen, in light and dark, to PNGs, from the canvas's sample tasks with "today" pinned to Thursday 10 December 2026 and weeks starting on Monday: the four views, Today with two more tasks started (the canvas "Proposal (Q19)" frame), the empty Today and a task open as a card. `SNAP_DIR=...` changes the folder. Use it as the before and after record for any UI change. Add a screen by adding a line to the `shots` list in `Debug/Snapshots.swift`.
 
 Offscreen the window is never key, so selection draws grey, the glass sidebar comes out blank, and an open title field looks like plain text. Drive screenshots cover those.
 
@@ -107,9 +108,9 @@ menu               print every menu item with its shortcut and enabled state
 appearance light   force the app's appearance (light, dark, system); the system's is untouched
 now 2026-12-11     move the clock to 9:00 that day and post the day-change notification
 expect count 3                    rows in the current view
-expect view "This Week"           the view shown
+expect view "Upcoming"            the view shown
 expect sections "In progress | Overdue | Today"   the section headers, top to bottom
-expect counts 3 4 6 3 11 2        sidebar counts, Inbox to Next Month
+expect counts 3 4 10              sidebar counts: Inbox, Today, Upcoming
 expect due "X" 2026-12-11         a task's due date (or: none); any view
 expect inprogress "X"             a row with this status (also done, todo)
 expect popover open / closed      the date popover

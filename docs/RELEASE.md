@@ -11,8 +11,22 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 2. Statuses, dates, the time views | Done. Every keyboard path checked by a `make check` drive script. |
 | 3. Capture panel and global hotkey | Done. Every panel and Settings keyboard path checked by a `make check` drive script; a real hotkey press is on the human list. |
 | 4. Date parser and date chip | Done. Every row of PLAN 6's table tested; the chip and the popover's field checked by `make check` drive scripts. |
+| 4.5. Views rework: Inbox, Today, Upcoming, Done; one home per task | Done. The one-home rule is a property test over generated tasks and days; the views by keyboard in `make check`. |
 | 5. Links | Next |
 | 6 to 8 | Not started |
+
+## Milestone 4.5 (views rework)
+
+### Verified
+
+- [x] `make test`: the one-home rule as a property test (40 seeds; up to 60 generated tasks each, six time zones including Santiago and Kiritimati, any first weekday, days near week, month and year ends): each open task in exactly one of Inbox, Today and Upcoming, in the one the four rules name; Done-today tasks in at most one; counts add up to the open tasks; undo always finds a view; Upcoming's ranges cover tomorrow on with no gap, its sections in order, non-empty, each date inside its range; ⌘N's date stays in its view. Also the Part 6 table's four days, Sunday weeks, next week running past next month, range labels, row date text. Two mutations (Today taking tomorrow; unclamped ranges) fail
+- [x] Drive: `views`, `sidebar`, `new-task-views`, `status` (P in Upcoming moves the task to Today), `dates`, `card`, `date-popover`, `day-change`, `undo-other-view`, `capture-date`, `capture-keys`, `capture` updated; `⌘5` checked to do nothing
+- [x] Snapshots and real-window screenshots of Today, Today with two more started, and Upcoming, light and dark, compared with the canvas frames "Proposal (Q19): Today, one home per task" and "Proposal (Q19): Upcoming, one list"
+
+### Still needs a human
+
+- [ ] **Week start** on Sunday in System Settings: Upcoming's This Week runs to Saturday, and is empty on a Saturday (tests cover the rule).
+- [ ] **VoiceOver** on an In progress row with no date reads "…, in progress, no date"; Upcoming headers read the range ("Next Week 14 – 20 Dec").
 
 ## Milestone 4
 
@@ -25,7 +39,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 ### Verified
 
 - [x] `make test`: `DateParser` for every row of PLAN 6's table ("tomorrow", "today", "fri", "friday", "next fri", "mon 9am", "dec 20", "12/25", "in 3 days", "next week", "next month"; "may deploy the thing", "read sat report", "eow" ignored), plus "dec 24", "fri 3pm", weekends, a trailing "tue", past weekdays rolling forward (Friday 11), year rollover (31 December, 23:00), past month-days moving to next year, the calendar's time zone (Kuala Lumpur against Honolulu), the last match winning, a word in the middle of a title, the title without the phrase, the chip text. A mutation (the real clock as reference) fails five tests
-- [x] `make check`: `capture-date` (the chip typed key by key, the footer hints in each state, Return and ⇧Return saving with the due day into This Week, ⌫ at the start removing the chip and keeping the words, a removed phrase staying removed, Esc resetting, a day change) and the parser cases in `date-popover` ("next fri" → 18 Dec, "in 3 days", "dec 24", "tomorrow", no date beeps); with the ⌫ branch switched off `capture-date` fails
+- [x] `make check`: `capture-date` (the chip typed key by key, the footer hints in each state, Return and ⇧Return saving with the due day into This Week (Upcoming since M4.5), ⌫ at the start removing the chip and keeping the words, a removed phrase staying removed, Esc resetting, a day change) and the parser cases in `date-popover` ("next fri" → 18 Dec, "in 3 days", "dec 24", "tomorrow", no date beeps); with the ⌫ branch switched off `capture-date` fails
 - [x] Real-window screenshots on the Xcode Debug bundle, light and dark, compared with the canvas "Capture (date chip)" and "Date popover" frames: `.build/drive/{light,dark}-capture-date.png`, `.build/drive/{light,dark}-date-popover.png`. Differences, by decision: the date words stay in the field (tinted), the footer shows "⌘← ⌫ Remove date" first, no link chip until M5
 - [x] `make build`, `make xcbuild`
 
@@ -81,7 +95,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [x] `make check`: the M1 scripts plus `views`, `status`, `dates`, `date-popover`, `card`, `new-task-views`, `day-change`, `undo-other-view`, `popover-long-list`, `popover-cmd-delete` and `sidebar`, all with `expect` steps, on the `swift build` debug binary
 - [x] Keys checked by drive: `⌘1`–`⌘7`, `⌘}`, `⌘{`; Space, P, `⌘K`, `⇧⌘K`, `⌥⌘K`; T, `⌘T`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`; D and `⇧⌘D`, then `↓` `↑` Return, typed preset names, Esc, and the calendar by arrows and Return; Return to open a card, the Task menu on the open card, `⌘↩` and Esc; `⌘N` in each view; `⇧⌘Z` redo
 - [x] The midnight refresh: drive moves the clock and posts the day-change notification; Done rows leave and Overdue moves (`day-change.drive`)
-- [x] Every M2 command is a menu item with its shortcut (drive's `menu` step): the View menu's seven views, Next and Previous View, and the Task menu's eight items
+- [x] Every M2 command is a menu item with its shortcut (drive's `menu` step): the View menu's seven views (four since M4.5), Next and Previous View, and the Task menu's eight items
 - [x] Real-window screenshots on the Xcode Debug bundle (indigo accent), light and dark, compared with the canvas frames Today, This Week, Next Week, This Month, Next Month, Done, Date popover and Task open as a card: `.build/drive/{light,dark}-*.png`. Offscreen snapshots of the same screens: `.build/snapshots/`
 - [x] `make build`, `make xcbuild`, and `make app` (release; `strings` finds no `--drive`, `--snapshots` or `DOOT_STORE`)
 
@@ -95,7 +109,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] **A real midnight** with the app open, and waking from sleep on a later day: Done rows leave, Today's date and the counts move. Drive only simulates the notification.
 - [ ] **Real key presses** of the M2 shortcuts in the sandboxed build, especially `⇧⌘K`, `⇧⌘D`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R` (drive builds them through `CGEvent` inside the app) and the calendar's arrow keys.
 - [ ] **VoiceOver**: rows read "Reply to landlord about renewal, to do, 2 days late"; section headers are headers; sidebar rows read "Today, 4 tasks"; the popover's presets and the card's chips are reachable.
-- [ ] **Week start**: with Sunday set as the first day of the week in System Settings, This Week and Next Week start on Sunday (tests cover the rule; the app reads `Calendar.autoupdatingCurrent`).
+- [ ] **Week start**: with Sunday set as the first day of the week in System Settings, weeks start on Sunday (tests cover the rule; the app reads `Calendar.autoupdatingCurrent`).
 - [ ] **Liquid Glass look** of the popover and the sidebar on screen; the card's shadow and dark surface by eye.
 - [ ] **Increase Contrast**: the overdue red switches to `systemRed`.
 

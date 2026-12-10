@@ -33,7 +33,7 @@ How to read the evidence:
 
 - Symbol syntax in the capture field (`#`, `p1`, `{}`, `!`, `%`). Each symbol is a character you can no longer type in a title.
 - A global "turn off smart dates" setting. Fix the single misparse instead.
-- Two-key chords (`G` then `I`). Doot has seven views; `⌘1`–`⌘7` covers them.
+- Two-key chords (`G` then `I`). Doot has four views; `⌘1`–`⌘4` covers them.
 
 ### 2. Linear: keyboard-first, every command reachable
 
@@ -171,7 +171,7 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 
 | Action | Shortcut | Scope | Notes |
 |---|---|---|---|
-| Inbox, Today, This Week, Next Week, This Month, Next Month, Done | `⌘1` … `⌘7` | M | View menu, in sidebar order. Focus lands in the list. |
+| Inbox, Today, Upcoming, Done | `⌘1` … `⌘4` | M | View menu, in sidebar order. Focus lands in the list. Was `⌘1`–`⌘7` for seven views until M4.5 (Part 6). |
 | Next / previous view | `⌘}` / `⌘{` | M | Same keys as tab switching in Safari. The HIG lists them as align right/left for text, which Doot does not have. |
 | Move focus list ↔ sidebar | `Tab` / `⇧Tab` | M | Lists are in the default Tab loop. `←` from the list and `→` or Return from the sidebar are aliases. |
 | Search | `⌘F` | M | Focuses the toolbar search field: one global search of every task, Done included (Part 4, where the rest of its keys are). `↓` or Return moves to the first result; `Esc` clears it and returns to the list. Was "Filter tasks". |
@@ -198,7 +198,7 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Delete | `⌫` or `⌘⌫` | L | Edit menu "Delete". No confirmation; undo instead. |
 | Undo / Redo | `⌘Z` / `⇧⌘Z` | M | Covers delete, status, date, title, reschedule and create. |
 
-"Move between views" means two things. Navigating is `⌘1`–`⌘7`. Moving a task is changing its date (`⌘T`, `⇧⌘T`, `⇧⌘D`, `⇧⌘I`), because a view is only a date range.
+"Move between views" means two things. Navigating is `⌘1`–`⌘4`. Moving a task is changing its date (`⌘T`, `⇧⌘T`, `⇧⌘D`, `⇧⌘I`) or its status (P puts it in Today), because a view is only where its date and status put it.
 
 **Task open as a card**
 
@@ -243,7 +243,7 @@ Two things are tracked: which region has keyboard focus (sidebar, list, a text f
 | Moment | Focus | Selection |
 |---|---|---|
 | Launch, or window reopened | List, in Today | First row (In progress, else Overdue, else Today). |
-| Switch view (`⌘1`–`⌘7`, `⌘}` `⌘{`) | List | The row last selected in that view if it is still there, else the first row. |
+| Switch view (`⌘1`–`⌘4`, `⌘}` `⌘{`) | List | The row last selected in that view if it is still there, else the first row. |
 | Switch view in the sidebar (`↑` `↓`, click) | Stays in the sidebar; `→` or Return enters the list (decided 2026-12-10, matching the mouse-free audit) | Same as above. |
 | Capture panel opens | Panel text field | Main window untouched. |
 | Capture saved | Back to the previous app. Doot is never activated. | If the main window is visible, the new row appears but selection does not move. |
@@ -270,7 +270,7 @@ Rules that keep bare keys safe:
 
 | Screen / control | Default path | With Keyboard navigation | Hard in SwiftUI? Workaround |
 |---|---|---|---|
-| Sidebar | `⌘1`–`⌘7` from anywhere. Or `⇧Tab` from the list, `↑` `↓`, then `→` or Return to enter the list. | Same. | No. Use `List(selection:)`. |
+| Sidebar | `⌘1`–`⌘4` from anywhere. Or `⇧Tab` from the list, `↑` `↓`, then `→` or Return to enter the list. | Same. | No. Use `List(selection:)`. |
 | Task list | Focused on launch. `↑` `↓`, all L keys. | Same. | Bare keys need `onKeyPress` on the list. **Verify** that Space and Return reach it and are not consumed by `List`. |
 | "+ New task" row and the New Task toolbar button | `⌘N`. | Tab to the button, Space. | No. The button and the menu item call the same action. |
 | Task open as a card | Return on a row opens it with the title focused. Type; `⌘K` `⇧⌘K` `⌥⌘K` for status; `⇧⌘D` or `⌘T` for the date; `⌘O` for the link; `⌘↩` or `Esc` closes. | Tab also moves from the title to the three chips; Space activates one. | **Yes.** Text fields inside `List` rows have a history of focus bugs on macOS. Show the `TextField` only in the open row and set `@FocusState` one run-loop turn after it appears. Fallback: an `NSTextField` in `NSViewRepresentable`. `⌘↩` needs a menu item (File > Close Task) so it works wherever focus is in the card. **Verify in M1.** |
@@ -283,7 +283,7 @@ Rules that keep bare keys safe:
 | Date popover: presets | `↓` from the field, Return. | Same. | Build the presets as a small `List(selection:)` or handle `↓`/`↑`/Return on the field with `onKeyPress`. Plain `Button`s would not be reachable by default. |
 | Date popover: calendar | `↓` past the last preset moves focus into it; arrows; Return. | Tab also reaches it. | **Yes.** It is the system graphical `DatePicker`. Whether it takes focus from code and moves by arrow key on 27 is **unverified (check in M2)**. Rule: it ships only if it works from the keyboard. If it does not, remove it; the field and presets already reach every date. Do not build a custom grid. |
 | Search field (toolbar) | `⌘F`; `↓` or Return to results; `Esc` clears. | Same. | `.searchable` plus `.searchFocused` for `⌘F`. Older reports say `.searchable` holds on to focus on macOS, and `↓` and `Esc` may not reach SwiftUI; **verify**. The fallback is an `NSSearchField` in a toolbar item (Part 4, section 7). |
-| Empty state ("New Task" button) | `⌘N`. `⌘1`–`⌘7` still work. | Tab, Space. | **Yes.** An empty `List` may not take focus, so list-level `onKeyPress` will not fire. All commands needed here are menu commands, which do not depend on focus. Keep the `List` in the hierarchy with the empty view as an overlay so focus has somewhere to rest. |
+| Empty state ("New Task" button) | `⌘N`. `⌘1`–`⌘4` still work. | Tab, Space. | **Yes.** An empty `List` may not take focus, so list-level `onKeyPress` will not fire. All commands needed here are menu commands, which do not depend on focus. Keep the `List` in the hierarchy with the empty view as an overlay so focus has somewhere to rest. |
 | Capture panel: field | Focused on open. Type, `⌘V`, Return, `⇧Return`, `Esc`. | Same. | **Yes.** It is an AppKit `NSPanel`. Main-menu key equivalents may still fire while it is key, acting on the hidden main window. Override `performKeyEquivalent` on the panel: pass `⌘V` `⌘C` `⌘X` `⌘A` `⌘Z` `⇧⌘Z` to the field and swallow the rest. **Verify in M3.** |
 | Capture panel: chips and their x | `⌫` at the start of the field removes the last chip. | Not needed. | Detect "Backspace at position 0" with `onKeyPress(.delete)` and the field's selection; **verify** the selection API on 27, else use an `NSTextField` delegate (`deleteBackward:`). |
 | Capture panel: clipboard hint | `⌘V`. | n/a | No. It is a label, not a control. |
@@ -298,11 +298,11 @@ Hard spots in one list: the title field of an open card inside a `List`, the pop
 
 ### 5. Discoverability
 
-- **Menu bar**, in HIG order. Doot: About, Settings…, Launch at Login, Fetch Link Titles, then the standard items. File: New Task, Open Task, Close Task, Open Link, Close Window. Edit: Undo, Redo, Cut, Copy, Paste, Delete, Select All, Find > Search. View: the seven views, Next View, Previous View, Hide Sidebar, Enter Full Screen. Task: Mark as Done, Mark as In Progress, Mark as Todo, Set Date…, Due Today, Due Tomorrow, Clear Date, Reschedule Overdue. Window: Minimize, Zoom, Bring All to Front, the main window (`⌘0`). Help: Keyboard Shortcuts.
+- **Menu bar**, in HIG order. Doot: About, Settings…, Launch at Login, Fetch Link Titles, then the standard items. File: New Task, Open Task, Close Task, Open Link, Close Window. Edit: Undo, Redo, Cut, Copy, Paste, Delete, Select All, Find > Search. View: the four views, Next View, Previous View, Hide Sidebar, Enter Full Screen. Task: Mark as Done, Mark as In Progress, Mark as Todo, Set Date…, Due Today, Due Tomorrow, Clear Date, Reschedule Overdue. Window: Minimize, Zoom, Bring All to Front, the main window (`⌘0`). Help: Keyboard Shortcuts.
 - **Bare keys do not appear in menus.** They appear in the shortcuts window and in tooltips. The context menu shows no shortcuts at all (HIG rule).
 - **Shortcuts window (`⌘/`).** A small separate window, not a modal sheet, so it can stay open while you try the keys. Four groups (Capture, Move around, Change a task, Dates), built from the same command table as the menus so it cannot go out of date. It shows the capture hotkey as currently set.
 - **Tooltips** via `.help("Mark as done (Space)")` on the status circle, `+`, Reschedule, link and due text.
-- **Empty states** name one shortcut each: Inbox shows the capture hotkey, time views show `⌘N`.
+- **Empty states** name one shortcut each: Inbox shows the capture hotkey, Today and Upcoming show `⌘N`.
 - **Capture panel footer** shows the keys that apply to the current state.
 - No tour, no first-run sheet.
 
@@ -442,7 +442,7 @@ Where Doot's commands go:
 | Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles · Services · Hide Doot, Hide Others, Show All · Quit Doot |
 | File | New Task `⌘N` · Open Task (no key equivalent; Return is handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete, Select All · Find > Search `⌘F` |
-| View | Inbox … Done `⌘1`–`⌘7` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Enter Full Screen `⌃⌘F` |
+| View | Inbox, Today, Upcoming, Done `⌘1`–`⌘4` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Enter Full Screen `⌃⌘F` |
 | Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Reschedule Overdue `⇧⌘R` |
 | Window | Minimize, Zoom · Bring All to Front · Today (the main window) `⌘0` |
 | Help | Doot Help · Keyboard Shortcuts `⌘/` |
@@ -570,7 +570,7 @@ Every shortcut in Part 2 was checked against the HIG's standard shortcut table.
 | `⌘T` Due Today | Show Fonts | Redefined. Doot has no fonts; Things uses it the same way. |
 | `⌘{` `⌘}` Previous/Next View | Align left/right | Redefined. No text alignment in Doot; Safari uses them for tabs. |
 | `⌥⌘C` Copy Link (scope add) | Copy Style | Redefined. No text styles in Doot. |
-| `⌘K`, `⇧⌘K`, `⌥⌘K`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`, `⌘1`–`⌘7`, `⌘0`, `⌘/`, `⌘↩`, `⌘⌫`, `⌥⌘←`, `⌥⌘→` | Not in the table | Free. Shift marks the related command and Option the less common one, as the HIG asks. |
+| `⌘K`, `⇧⌘K`, `⌥⌘K`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`, `⌘1`–`⌘4`, `⌘0`, `⌘/`, `⌘↩`, `⌘⌫`, `⌥⌘←`, `⌥⌘→` | Not in the table | Free. Shift marks the related command and Option the less common one, as the HIG asks. |
 | `⌃⌥Space` capture hotkey | Uses Control | A global hotkey has to avoid the Command-Space family, so Control is normal here. But from memory (not on the HIG page) the system assigns `⌃⌥Space` to "select next input source" when more than one keyboard layout is installed. Verified in M3: it is (symbolic hotkey 61, enabled), so the default is `⌥Space`; the recorder warns on system conflicts. |
 | `⌃⌘S` sidebar | System standard | Standard. |
 
@@ -689,7 +689,7 @@ Apple's HIG, "Search fields" (Docs):
 - "Default to a broader scope and let people refine it as they need."
 - "Use placeholder text to help people know what they can search for."
 - "Simplify search results. Provide the most relevant search results first."
-- Search at the top of the sidebar is for filtering the sidebar itself, which Doot's seven fixed rows do not need.
+- Search at the top of the sidebar is for filtering the sidebar itself, which Doot's four fixed rows do not need.
 
 What the apps agree on: search is global (only Linear also has a filter of the view, and it is the lesser of its two); results take over the content area or sit in a popover over it; each item appears once and says where it lives; open items come before completed ones; results update as you type; no results is one plain line.
 
@@ -699,11 +699,11 @@ What the apps agree on: search is global (only Linear also has a filter of the v
 
 | Question | Answer | Why |
 |---|---|---|
-| Filter of the view, or global? | Global: every task, Done included. | The question search answers is "where is that task?", and a filter makes you pick the view first. The seven views overlap and some tasks are in none (a task due after next month, DECISIONS M2 fixes), so search is the only way to reach those. A view rarely has more than a screen of rows, so filtering one saves nothing. |
-| Field, overlay or type-to-search? | The system toolbar search field (`.searchable`). | It is the HIG's placement for a split-view app, and it comes with the look, the clear button, the VoiceOver role and the glass. A Quick Find overlay is a second window to build and Things needs it to jump between dozens of lists; Doot has `⌘1`–`⌘7`, and PLAN already skips Quick Find, Type Travel and the command palette. Type-to-search cannot work: Space, `P`, `T`, `D`, `O`, `J`, `K` are commands on the list. |
+| Filter of the view, or global? | Global: every task, Done included. | The question search answers is "where is that task?", and a filter makes you pick the view first. When this was written the seven views overlapped and a task due after next month was in none; since M4.5 (Part 6) every task has one home, which makes "where it lives" on a result row exact. A view rarely has more than a screen of rows, so filtering one saves nothing. |
+| Field, overlay or type-to-search? | The system toolbar search field (`.searchable`). | It is the HIG's placement for a split-view app, and it comes with the look, the clear button, the VoiceOver role and the glass. A Quick Find overlay is a second window to build and Things needs it to jump between dozens of lists; Doot has `⌘1`–`⌘4`, and PLAN already skips Quick Find, Type Travel and the command palette. Type-to-search cannot work: Space, `P`, `T`, `D`, `O`, `J`, `K` are commands on the list. |
 | What matches? | The title and the link (the whole URL, so the host too). Every word typed must be found in one or the other; case and diacritics are ignored ("resume" finds "Update résumé"); a word matches anywhere, not only at the start ("new" finds "renewal"). | It is what a row shows plus the link behind it, and one `range(of:options:)` call. |
 | Dates like "fri"? | No. | Dates are what the views are for, and "fri" or "mar" would turn up tasks whose titles do not contain what was typed. |
-| Operators, saved searches, scopes, recents, suggestions? | None. | Status and date are what the seven views already filter by. |
+| Operators, saved searches, scopes, recents, suggestions? | None. | Status and date are what the views already sort by. |
 | Grouping, given that views overlap? | A flat list, not grouped by view, so nothing appears twice (duplicate IDs also break `List` selection, Part 2, 7). Live tasks first, with no header, in the usual order (by due date, undated last). Then a "Done" header and the tasks completed before today, newest first. A task completed today stays in the first group, struck through, by the same rule that keeps it in place in the time views (`ListRules.isVisible`), so Space does not make the row jump. | Linear's order (open first), Todoist's rows. |
 | Where does a result live? | The row says so at the right, in the metadata style: the due text on every row ("2d late", "Today", "Sat", "Mon 4 Jan"), "Inbox" for a task with no date, and the completion day on rows under Done. | No day headers here, so the row carries the date. A view is only a date range, so the date is the location. |
 | What can you do with a result? | Everything. Results are the ordinary task list: Return opens the card in place, Space, `P`, `T`, `D`, `O`, `⌘K`, `⇧⌘D`, `⌘⌫` and undo all work, on one row or several. | No second kind of row to build or learn. See section 6 for the alternative. |
@@ -727,7 +727,7 @@ Scope S = the search field has focus. Results are the task list, so scope L appl
 | Into the results | `↓` or Return (Tab too, since lists are in the default Tab loop) | S | Focus moves to the list on the selected result. With no results, nothing happens. |
 | Back to the field | `⌘F` | L | The text is selected, so typing starts a new search. |
 | Leave search | `Esc` | S, and L while results show | Clears the field and returns focus to the list, in the view and on the row from before the search. With a card open, `Esc` closes the card first, as everywhere. |
-| Leave search for a view | `⌘1`–`⌘7`, `⌘}`, `⌘{`, or the sidebar | M | Clears the field and shows that view. `⌘}` and `⌘{` count from the view shown before the search. |
+| Leave search for a view | `⌘1`–`⌘4`, `⌘}`, `⌘{`, or the sidebar | M | Clears the field and shows that view. `⌘}` and `⌘{` count from the view shown before the search. |
 | New task | `⌘N` | M | Clears the field, then adds in the view shown before the search. |
 
 Clashes, checked against the Part 2 map and its list of reserved system shortcuts (Part 2, section 7): `⌘F` was already reserved for this command and is used nowhere else; `⌃⌘F` (full screen) is untouched; `⌘G`, `⌥⌘F` and `/` stay unbound. Return, `↓`, Tab and `Esc` in the field are text-field keys handled by the field, not menu equivalents. In the capture panel `⌘F` is swallowed like every other main-window command (DECISIONS M3). With a card open, `⌘F` closes it first; while the date popover is open the command is off, like Edit > Delete and the Task items (DECISIONS M2 fixes). The bare keys never fire in the field, by the existing rule that they run only when the list is the focused region.
@@ -745,7 +745,7 @@ These rows extend the table in Part 2, section 3. "The row selected before filte
 | Delete the last result | List region | None; the no-results state shows. |
 | Field emptied with `⌫` | Stays in the field | The view from before the search returns, with its own remembered row. |
 | `Esc` in the field or the results | List | The view and row from before the search. |
-| `⌘1`–`⌘7`, `⌘}`, `⌘{` during a search | List | That view's remembered row; the field is cleared. |
+| `⌘1`–`⌘4`, `⌘}`, `⌘{` during a search | List | That view's remembered row; the field is cleared. |
 | Sidebar click or arrows during a search | Sidebar | Same; the field is cleared. |
 | Undo during a search | List | The changed task if it is among the results; otherwise the field is cleared and the existing rule applies (the first view that shows it). |
 | Capture saved from the panel during a search | Unchanged | Unchanged; the new task joins the results if it matches. |
@@ -795,7 +795,7 @@ public static func searchSections(tasks: [TaskInfo], now: Date, calendar: Calend
 - `⌘F`: a `Button("Search")` with `.keyboardShortcut("f")` in `CommandGroup(replacing: .textEditing)`, the group that holds Edit > Find (**verify** the placement). It bumps a request counter on the model, as `listFocusRequest` does, and `MainView` sets `focus = .search`. A forum thread says `.searchable` adds no `⌘F` on macOS; **verify** on 27 that the system does not add its own Find item beside this one.
 - Return in the field: `.onSubmit(of: .search) { focus = .list }`.
 - Title and subtitle: `isSearching ? "Search" : model.view.title`, and the result count.
-- Sidebar: the selection binding returns `nil` while searching, and setting it clears the query. `⌘1`–`⌘7`, `⌘}`, `⌘{` and `⌘N` clear it too, in `ListModel`.
+- Sidebar: the selection binding returns `nil` while searching, and setting it clears the query. `⌘1`–`⌘4`, `⌘}`, `⌘{` and `⌘N` clear it too, in `ListModel`.
 - Selection: the model keeps one selected row per view; the search gets its own slot, so leaving the search restores the view's row with no extra code.
 - Highlight: build an `AttributedString` from `Search.ranges` and set `.font` to semibold on each range; one `Text`.
 - No results: `ContentUnavailableView.search(text: model.query)` as an overlay on the `List`, the way `EmptyState` is, so focus still has the list to rest on.
@@ -926,7 +926,7 @@ Two smaller questions ride along, each defaulting to no change: steal 2 (`⇧Ret
 
 ## Part 6: Dated vs undated tasks
 
-Written 2026-12-10, after the user tried the M4 build and said: "tasks with due date and no due date ... right now they are appearing everywhere." It asks where a task should show, and recommends one change to PLAN 3.4. PLAN.md is not changed; the decision is open question 19. Evidence is marked as in the header: **Mobbin** screens I looked at (iOS and web only), **Docs** fetched today, and **Unconfirmed** where I could not find a primary source today.
+Written 2026-12-10, after the user tried the M4 build and said: "tasks with due date and no due date ... right now they are appearing everywhere." It asks where a task should show, and recommends one change to PLAN 3.4. The user decided yes on 2026-12-10; it was built as milestone 4.5 (DECISIONS) and PLAN 3.4 now states it. Evidence is marked as in the header: **Mobbin** screens I looked at (iOS and web only), **Docs** fetched today, and **Unconfirmed** where I could not find a primary source today.
 
 ### 1. Root cause in Doot today
 

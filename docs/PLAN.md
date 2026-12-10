@@ -14,7 +14,7 @@ Decisions already made by the user (2026-12-10) and built into this plan:
 
 ## 1. Summary
 
-Doot is a single-user Mac app that keeps tasks in a local SwiftData store and nothing else: no account, no server, no sync. Its main job is fast capture. A global hotkey opens a small floating panel over any app; you type or paste, a date phrase like "fri" becomes a deadline, a pasted link becomes a readable title, and Enter saves. A plain main window then shows the tasks by time (Today, This Week, Next Week, This Month, Next Month) with three statuses (Todo, In progress, Done). Tasks from Basecamp, Linear, Slack, mail and browsers all arrive the same way: copy the link, press the hotkey, paste. The app is sandboxed from the first commit so a later Mac App Store submission needs no rework.
+Doot is a single-user Mac app that keeps tasks in a local SwiftData store and nothing else: no account, no server, no sync. Its main job is fast capture. A global hotkey opens a small floating panel over any app; you type or paste, a date phrase like "fri" becomes a deadline, a pasted link becomes a readable title, and Enter saves. A plain main window then shows the tasks by time (Inbox, Today, Upcoming) with three statuses (Todo, In progress, Done). Tasks from Basecamp, Linear, Slack, mail and browsers all arrive the same way: copy the link, press the hotkey, paste. The app is sandboxed from the first commit so a later Mac App Store submission needs no rework.
 
 ## 2. Name
 
@@ -103,16 +103,16 @@ The split follows WorkedEnough ("testable by default", section 13.1). No extensi
 
 ### 3.4 Views and statuses (decided)
 
-Sidebar, in order: **Inbox, Today, This Week, Next Week, This Month, Next Month, Done**.
+Sidebar, in order: **Inbox, Today, Upcoming, Done** (open question 19, decided 2026-12-10; RESEARCH Part 6).
 
-- The five time views are calendar ranges and they overlap: a task due today appears in Today, This Week and This Month. Each is simply "tasks whose `due` falls in this interval". Week boundaries follow the system's first-weekday setting.
-- Multi-day views are sectioned by day. Days with no tasks are not shown.
+- **One home per task.** Every open task is in exactly one of Inbox, Today and Upcoming, taken in this order: In progress is Today, whatever its date; no date is Inbox; due today or earlier is Today; anything later is Upcoming. The three sidebar counts add up to the open tasks.
 - **No date**: goes to Inbox. Inbox is the default destination for a capture with no date phrase.
-- **Overdue**: a red "Overdue" section pinned to the top of Today, with a Reschedule action (moves them all to today). Overdue tasks from earlier in the current week or month also show, in red, on their own day in those views. The Today sidebar count is the number of not-done rows Today shows: In progress (whatever its date), overdue and today, so it matches what you see (decided 2026-12-10).
-- **In progress**: every In progress task shows in an "In progress" section at the top of Today, whatever its date, because what you are working on belongs to today. It also stays in its normal dated position elsewhere.
-- **Done**: a task marked Done stays in place, dimmed and struck through, until the end of that day, then leaves the time views. The Done view lists all completed tasks, newest first.
+- **Today**: In progress, then a red "Overdue" section with a Reschedule action (moves them all to today), then today's tasks. Overdue and In progress tasks are in Today only. The Today count is the not-done rows Today shows (decided 2026-12-10).
+- **Upcoming**: one list from tomorrow on, in sections This Week, Next Week, This Month, Next Month, Later. They do not overlap: each takes what the one before it left (This Week is tomorrow to the end of the week, This Month what is left of the month after next week, and so on), so a section can be empty, and an empty section is not drawn. Each header has its range in grey ("14 – 20 Dec", "January"; Later has none). Each row shows its date at the right ("Fri", "Mon 14", "Mon 4 Jan"). No day headers, no count per section. Week boundaries follow the system's first-weekday setting.
+- **In progress**: every In progress task shows in an "In progress" section at the top of Today, whatever its date, and nowhere else. Its row shows its date ("Wed 16", or "No date"); a date of today goes without saying.
+- **Done**: a task marked Done stays in its one home, dimmed and struck through, until the end of that day. The Done view lists all completed tasks, newest first.
 - **Setting status**: clicking the status circle toggles Done. Every status also has a Task menu command: Mark as Done (Cmd-K), Mark as In Progress (Shift-Cmd-K) and Mark as Todo (Option-Cmd-K). The right-click menu on a row offers the same three. With the list focused, Space toggles Done and P toggles In progress.
-- **Adding inline** ("+ New task" at the bottom of a list) gives the new task a date that keeps it in the view: Inbox none, Today today, This Week today, Next Week the first day of next week, This Month today, Next Month the first day of next month.
+- **Adding inline** ("+ New task" at the bottom of a list) gives the new task a date that keeps it in the view: Inbox none, Today today, Upcoming tomorrow (Upcoming's first day). In Done it goes to the Inbox.
 
 ## 4. Capture mechanisms
 
@@ -233,7 +233,7 @@ Mobbin covers web and iOS apps only, so it has no macOS desktop screens. Coverag
 | Today list with overdue | "Overdue" is a collapsible section above today's date header, dates in red, with one "Reschedule" action for the section. Rows are a circle, a title and one small metadata line. | [Todoist Today](https://mobbin.com/screens/e80e5692-9bdd-41ac-81df-25e8dd7e104a?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | Overdue section at the top of Today with a Reschedule action. Same row anatomy. |
 | Overdue section, mobile | Separate "Overdue" and "Today" cards, each with a count; overdue has a "Postpone" action and red dates. | [TickTick Today (iOS)](https://mobbin.com/screens/f5a31490-a933-426d-98d2-00db05c9f458?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | Confirms overdue-on-top. |
 | Calm list rows | Large view title, checkbox, title, light secondary line, a small red flag and "4d left" for deadlines. Very little chrome. | [Things 3 Today (iOS)](https://mobbin.com/screens/feadd020-045b-477e-b54f-d4c405995a58?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | The overall tone: large title, quiet rows, deadline as short relative text ("Fri", "2d late"). |
-| Upcoming grouped by day | A header per day ("11 Feb · Today · Wednesday"), with an add row under each day. | [Todoist Upcoming](https://mobbin.com/screens/4918afbc-6518-4ee7-b35d-503ac490d687?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | Day headers in the week and month views. Empty days are skipped. |
+| Upcoming grouped by day | A header per day ("11 Feb · Today · Wednesday"), with an add row under each day. | [Todoist Upcoming](https://mobbin.com/screens/4918afbc-6518-4ee7-b35d-503ac490d687?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | Superseded (M4.5): Upcoming has one header per range, not per day; Done keeps day headers. |
 | Date picker with presets | Presets first (Tomorrow, Later this week, This weekend, Next week, No Date), each with the resolved weekday on the right, then a month grid. | [Todoist date picker](https://mobbin.com/screens/6c83da1c-f6be-4326-b0d7-2ddcfa14ae5b?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), also [ClickUp](https://mobbin.com/screens/7adaedae-0166-41aa-a924-8f183b5b468a?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) and [Superlist](https://mobbin.com/screens/9cf9476f-7304-45d2-b810-838eb1b3f774?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | A popover with a text field (same parser), five presets (Today, Tomorrow, Next week, Next month, No date) and the system graphical `DatePicker`. |
 | Typed date in a palette | Typing "next friday" shows the resolved date as one confirmable row. | [Featurebase](https://mobbin.com/screens/eda9dda2-c024-4f9c-9b2e-60d63ceb8673?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | The date chip spells out the resolved date, so the user sees what the phrase became before saving. |
 | Status as a distinct glyph | Each status has its own circle glyph (empty, half-filled yellow, filled check). The list is grouped by status and the picker is a short menu. | [Linear status](https://mobbin.com/screens/d1d26f7d-e1e5-490f-ab4f-c96dd12854c1?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp) | Three circle glyphs for the three statuses. |
@@ -249,11 +249,11 @@ Mobbin covers web and iOS apps only, so it has no macOS desktop screens. Coverag
 +----------------------+-------------------------------------------------+
 |                      |  Today                                    [+]   |
 |  Inbox           3   |  Thu 10 Dec                                     |
-|  Today           4   |                                                 |
-|  This Week       6   |  IN PROGRESS                                    |
-|  Next Week       3   |  (◐) ENG-123 Fix login redirect     linear.app  |
-|  This Month     11   |                                                 |
-|  Next Month      2   |  OVERDUE                          Reschedule    |
+|                      |                                                 |
+|  Today           4   |  IN PROGRESS                                    |
+|  Upcoming       10   |  (◐) ENG-123 Fix login redirect     linear.app  |
+|                      |                                                 |
+|                      |  OVERDUE                          Reschedule    |
 |                      |  ( ) Reply to landlord about renewal   2d late  |
 |  ----------------    |                                                 |
 |  Done                |  TODAY                                          |
@@ -270,7 +270,7 @@ The sketch above shows structure only. The look follows the Things 3 inspiration
 - Row: status circle, title, then right-aligned source host (grey, with a link glyph; clickable, opens the link) and due text. Due text appears only where the section header does not already say it. Overdue text is red with a small flag.
 - Return or double-click opens the row in place as a card: the title becomes editable and one line of chips shows the task's status, date and link. The rest of the list dims. Cmd-Return closes it and keeps the changes; Esc closes it and reverts the title (a new task is discarded), and Cmd-Z brings the typed text back. There is no notes field and no separate detail pane. Clicking the date chip, or the due text on a closed row, opens the date popover.
 - Keyboard. The full map, with scopes, lives in RESEARCH.md (Part 2, section 2) and is the source; this is the summary.
-  - Views: Cmd-1 to Cmd-7 in sidebar order, Cmd-} and Cmd-{ for next and previous view, Cmd-0 shows the main window, Control-Cmd-S hides the sidebar, Cmd-F searches every task (section 8.2.1).
+  - Views: Cmd-1 to Cmd-4 in sidebar order (Inbox, Today, Upcoming, Done), Cmd-} and Cmd-{ for next and previous view, Cmd-0 shows the main window, Control-Cmd-S hides the sidebar, Cmd-F searches every task (section 8.2.1).
   - List: arrows (or J and K) move, Shift-arrows extend, Cmd-A selects all, Return opens the task as a card, Cmd-N adds a task and opens it.
   - Status: Space or Cmd-K toggles Done, P or Shift-Cmd-K toggles In progress, Option-Cmd-K marks as Todo.
   - Dates: Shift-Cmd-D (or D) opens the date popover, Cmd-T (or T) due today, Shift-Cmd-T due tomorrow, Shift-Cmd-I clears the date (moves to Inbox), Shift-Cmd-R reschedules overdue to today. Cmd-S is left unbound so Save is not redefined.
@@ -283,11 +283,11 @@ The sketch above shows structure only. The look follows the Things 3 inspiration
 
 One global search, in the system search field at the trailing end of the toolbar (`.searchable`). Research, the full key and focus tables and the implementation notes are in RESEARCH.md, Part 4; this is the summary.
 
-- **Scope.** Every task, Done included, whatever view was showing. It is not a filter of the current view: the views overlap, and a task due after next month is in none of them, so search is the only way to reach it.
+- **Scope.** Every task, Done included, whatever view was showing. It is not a filter of the current view: the question is "where is that task?", and a filter makes you pick the view first. Since M4.5 every task has one home, so a result row can say exactly where it lives.
 - **Matching.** The title and the link (the whole URL, so the host too). Every word typed must be found; case and accents are ignored; a word matches anywhere ("new" finds "renewal"). Dates are not matched ("fri" finds only titles containing "fri"). No operators, scopes, saved searches, recents or suggestions.
 - **Results** replace the list as you type; the toolbar title reads "Search" with "4 results" under it, and no sidebar row is selected. Each task appears once: live tasks first with no header (by due date, undated last; a task completed today stays here, struck through), then a "Done" header and earlier completions, newest first. Every row says where it lives at the right: its due text ("2d late", "Today", "Sat", "Mon 4 Jan"), "Inbox" for no date, the completion day under Done. The matched letters of the title or host are semibold.
 - **Results are the ordinary list.** Return opens the card in place; Space, P, T, D, O and every Task command work on the selection.
-- **Keys.** Cmd-F focuses the field and selects its text. Down-arrow or Return moves to the first result. Esc, in the field or in the results, clears the search and returns to the view and row from before it. Cmd-1 to Cmd-7, the sidebar and Cmd-N also leave the search.
+- **Keys.** Cmd-F focuses the field and selects its text. Down-arrow or Return moves to the first result. Esc, in the field or in the results, clears the search and returns to the view and row from before it. Cmd-1 to Cmd-4, the sidebar and Cmd-N also leave the search.
 - **Empty field:** the current view is unchanged. **No results:** the system's `ContentUnavailableView.search`: "No Results for “dentsit”", "Check the spelling or try a new search."
 - **VoiceOver.** The result count is announced when typing pauses; a row always reads its date.
 
@@ -339,7 +339,7 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 | Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles · Services · Hide Doot, Hide Others, Show All · Quit Doot |
 | File | New Task `⌘N` · Open Task (Return, handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete, Select All · Find > Search `⌘F` |
-| View | Inbox … Done `⌘1`–`⌘7` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Enter Full Screen `⌃⌘F` |
+| View | Inbox, Today, Upcoming, Done `⌘1`–`⌘4` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Enter Full Screen `⌃⌘F` |
 | Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Reschedule Overdue `⇧⌘R` |
 | Window | Minimize, Zoom · Bring All to Front · Today (the main window) `⌘0` |
 | Help | Doot Help · Keyboard Shortcuts `⌘/` |
@@ -348,7 +348,7 @@ No Format menu: Doot has no formatted text. Undo and Redo name the action ("Undo
 
 ## Things 3 inspiration
 
-Things 3 (Cultured Code) is the reference for how Doot should feel. This section records what makes it special, what Doot takes from it, and what it leaves out. The scope of the plan does not change: time views, three statuses, date-only deadlines, paste capture and the hotkey panel.
+Things 3 (Cultured Code) is the reference for how Doot should feel. This section records what makes it special, what Doot takes from it, and what it leaves out. The scope of the plan does not change: Inbox, Today and Upcoming, three statuses, date-only deadlines, paste capture and the hotkey panel.
 
 **Sources and their limits.** Mobbin has Things 3 for iPhone only: [Today with This Evening](https://mobbin.com/screens/feadd020-045b-477e-b54f-d4c405995a58?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [a to-do open as a card](https://mobbin.com/screens/18b05379-2af1-41ab-afef-0ca4870933c1?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [the tutorial to-do card](https://mobbin.com/screens/fd763141-17b8-4879-91ba-0cf983a4c434?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [the When picker](https://mobbin.com/screens/79b21b78-f56c-4d87-8b89-466ee2ef180c?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp), [a project with headings](https://mobbin.com/screens/ff5ef47a-ab1f-4138-812c-f0169388180c?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp). Mac behaviour comes from Cultured Code's [features page](https://culturedcode.com/things/features/), its [Mac keyboard shortcuts](https://culturedcode.com/things/support/articles/2785159/) and [Quick Entry](https://culturedcode.com/things/support/articles/2249437/) articles, and the [MacStories review](https://www.macstories.net/reviews/things-3-beauty-and-delight-in-a-task-manager/). No Apple Design Award write-up was found, only the fact that the iPhone app won in 2017. No source found describes the completion animation, the Mac Upcoming list's day headers or the sidebar grouping; those three rows are from general knowledge and are marked.
 
@@ -367,7 +367,7 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | Typed dates | Jump Start: Cmd-S opens the When popover and you type "Tom" or "in four days". | Same parser as capture. Shift-Cmd-D opens the date popover with the text field focused; the resolved date is spelled out beside what you type. |
 | Keyboard first | Cmd-N new, Return open, Cmd-Return close, Cmd-K complete, Cmd-S When, Cmd-T Today, Cmd-1 to Cmd-6 lists. | The same keys wherever Doot has the same idea (section 8.2), except Set Date, which is Shift-Cmd-D because the HIG reserves Cmd-S for Save. Space and P stay as the quick status keys. |
 | Quick Entry feel | Ctrl-Space opens a small to-do-shaped window over any app. Esc discards. | The capture panel starts with a status circle so it looks like a row being written. Enter saves, because there is only one line; Esc discards. |
-| Sidebar grouping | Lists are grouped by space, not lines (general knowledge). | Inbox, the five time views and Done are three groups separated by a gap. No divider line. |
+| Sidebar grouping | Lists are grouped by space, not lines (general knowledge). | Inbox; Today and Upcoming; Done: three groups separated by a gap. No divider line. |
 | Plain names | "Today" and "This Evening" are named for how you think about the day, not for a filter. | Headers read "In progress", "Overdue", "Today". No jargon such as "Due" or "Backlog". |
 
 ### Skipped on purpose
@@ -388,7 +388,7 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | Magic Plus drag | It is a touch gesture for placing items in projects and headings. Doot has a plus button, Cmd-N and the hotkey. |
 | Calendar events in Today | Needs calendar permission and a second data source. |
 | Quick Entry with Autofill | It reads the frontmost app through a helper; capture is paste only by decision. |
-| Type Travel and Quick Find | Seven views fit on Cmd-1 to Cmd-7. Search is the toolbar field on Cmd-F (section 8.2.1), not a popover opened by typing: bare letters are list commands. |
+| Type Travel and Quick Find | Four views fit on Cmd-1 to Cmd-4. Search is the toolbar field on Cmd-F (section 8.2.1), not a popover opened by typing: bare letters are list commands. |
 | Mini month grid | Tried, removed for simplicity. |
 | Manual reordering | The model has no order field; rows sort by date, then creation. |
 
@@ -470,6 +470,8 @@ Title "Today", subtitle "Thu 10 Dec".
 - Section "OVERDUE", with a right-aligned text button "Reschedule" in accent: (todo) "Reply to landlord about renewal" · right: "2d late" in red
 - Section "TODAY": (todo) "Send November invoice" · (todo) "Review launch checklist" · right: "basecamp.com" · (done) "Book dentist"
 - "+ New task"
+
+Frames 2 to 5 below are the M2 brief for the four range views, superseded in M4.5 by the canvas frames "Proposal (Q19): Upcoming, one list" and "Proposal (Q19): Today, one home per task" (section 3.4). Kept as the record.
 
 **Frame 2. This Week** (This Week selected)
 Title "This Week", subtitle "7 – 13 Dec".
@@ -640,7 +642,7 @@ Not requested, deliberately: Apple Events automation, Accessibility, Input Monit
 - [ ] Privacy label in App Store Connect: "Data Not Collected".
 - [ ] `ITSAppUsesNonExemptEncryption = NO` (HTTPS only).
 - [ ] Reserve the app name; fill in `docs/appstore/LISTING.md` (template below).
-- [ ] Screenshots: five at 2880x1800, built with `make store-shots` from `docs/appstore/shots.html` (below). Planned set: capture panel over another app, Today with overdue, This Week, the date popover, Settings.
+- [ ] Screenshots: five at 2880x1800, built with `make store-shots` from `docs/appstore/shots.html` (below). Planned set: capture panel over another app, Today with overdue, Upcoming, the date popover, Settings.
 - [ ] Review notes and a screen recording, prepared before the first submission (below).
 - [ ] App icon as an Icon Composer `.icon` file.
 - [ ] A TestFlight for Mac build before submission.
@@ -749,6 +751,7 @@ Each step leaves a working app. Estimates are focused working time for one devel
 | 2 | Three statuses, due date, date popover with presets, sidebar with the five time views plus Inbox and Done, overdue and in-progress sections, sidebar counts. Tests for the date ranges. Try SwiftData sectioned queries. | The full main window. | 2 days |
 | 3 | Capture panel and global hotkey: `NSPanel`, `KeyboardShortcuts`, Settings pane with recorder. Verify the Swift 6 build and the sandboxed hotkey. Verify that Control-Option-Space does not clash with the system's "Select next input source" shortcut; if it does, make Option-Space the default. | Capture from any app. | 1.5 days |
 | 4 | Date parser (pre-pass plus `NSDataDetector`), date chip in the panel, parser in the date popover. Tests from the table in section 6. | "fri" works. | 1 day |
+| 4.5 | Views rework (open question 19): Inbox, Today, Upcoming, Done; one home per task; Upcoming in five sections from tomorrow; `⌘1`–`⌘4`. Property test for the one-home rule. | Every task in one place. | 1 day |
 | 5 | Links: paste handling, clipboard title, per-host rules, `LPMetadataProvider` fetch with the login-page check, link chip, clipboard hint via the detect API. Tests for the host rules. Verify the detect API, clipboard titles, and LinkPresentation under strict concurrency. | Pasted links get titles. | 2 days |
 | 6 | Polish: launch at login, empty states, keyboard shortcuts, VoiceOver labels, Liquid Glass pass on panel and window, Search (`⌘F`: one global search in the toolbar's system search field, section 8.2.1 and RESEARCH Part 4; `Search` rules and tests in `DootCore` first, then `.searchable`, with `↓`, `Esc` and focus checked by drive) and Window > Today `⌘0`. | **v1: daily-driver quality.** | 1 day |
 | 7 | Final app icon in Icon Composer. | A real icon. | 1 day |
@@ -830,8 +833,8 @@ Each has a default that the plan already assumes. Nothing is blocked on these.
 3. **Default hotkey.** Decided: Option-Space, changeable in Settings. It was Control-Option-Space; M3 found that the system's "Select next source in Input menu" uses it (enabled in `com.apple.symbolichotkeys`, key 61), so the fallback applies (2026-12-10).
 4. **Accent colour.** Decided: indigo (#5B5BD6), used in the mockups and the icon.
 5. **Deadlines with a time of day.** Decided: date only in v1; a typed time such as "fri 3pm" sets Friday and the time is ignored. Adding times also means deciding about reminders and notifications.
-6. **Where In progress tasks show.** Default: always at the top of Today regardless of due date, as well as in their dated position.
-7. **Overlapping time views.** Decided: the views overlap. They are plain calendar ranges, so a task due today appears in Today, This Week and This Month. The alternative is disjoint views (This Week excludes today, and so on).
+6. **Where In progress tasks show.** Superseded by 19 (2026-12-10): in Today only, whatever the date.
+7. **Overlapping time views.** Superseded by 19 (2026-12-10): there are no range views; Upcoming's sections do not overlap.
 8. **How long Done tasks stay visible.** Default: dimmed in place until the end of the day they were completed, then only in the Done view. Done tasks are never auto-deleted.
 9. **Fetching link titles over the network.** Default: on, with a Settings switch to turn it off. With it off the app makes no network requests at all.
 10. **Capture beyond paste.** Default: none in v1, as you decided. If you later want one more route, App Intents (Shortcuts and Spotlight) is the cheapest, then a Share Extension for Safari.
@@ -843,7 +846,7 @@ Each has a default that the plan already assumes. Nothing is blocked on these.
 16. **Scope adds from the research** (command palette, one day later or earlier, Copy Link, drag and drop). Decided: all skipped for v1; listed under "Later" in section 4.
 17. **App icon.** Decided: concept 1, the two glass beads. Master at `design/icon.svg`; build notes in section 11.
 18. **What Return does on a search result.** Default: it opens the card in place, as in every list. The brief for the search research asked for the other behaviour: Return leaves the search and shows the task in its view (a task in no view opens in place). M6 builds the default unless told otherwise; RESEARCH Part 4, section 6, has the reasons.
-19. **Dated and undated tasks: one home per task.** Open. Until it is answered the plan stays as written: section 3.4 and questions 6, 7 and 8 stand, and nothing should be built from this. The user found the overlapping views noisy in the M4 build: the same task shows in up to four sidebar views. Recommended: replace This Week, Next Week, This Month and Next Month with one **Upcoming** view, sectioned This Week / Next Week / This Month / Next Month / Later, so the sidebar is Inbox, Today, Upcoming, Done (Cmd-1 to Cmd-4) and every open task is in exactly one of the first three. An In progress task lives in Today only and shows its date. A yes replaces the answers to questions 6 and 7; question 8 is unchanged. Research, options and cost are in RESEARCH.md, Part 6; two proposal frames are on the canvas.
+19. **Dated and undated tasks: one home per task.** Decided by the user (2026-12-10): yes, as recommended; built in milestone 4.5 (section 3.4, DECISIONS). The user found the overlapping views noisy in the M4 build: the same task shows in up to four sidebar views. Recommended: replace This Week, Next Week, This Month and Next Month with one **Upcoming** view, sectioned This Week / Next Week / This Month / Next Month / Later, so the sidebar is Inbox, Today, Upcoming, Done (Cmd-1 to Cmd-4) and every open task is in exactly one of the first three. An In progress task lives in Today only and shows its date. A yes replaces the answers to questions 6 and 7; question 8 is unchanged. Research, options and cost are in RESEARCH.md, Part 6; two proposal frames are on the canvas.
 
 ## 15. Sources
 

@@ -4,12 +4,40 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (milestone 4.5: views rework)
+
+The user decided open question 19 (M6-EXTRAS, "Views rework"): RESEARCH Part 6, option B, one home per task. Built as recommended there; PLAN 3.4, 8.2, 8.6, 13 and 14 updated; questions 6 and 7 superseded. Which app each choice copies, from Part 6's evidence (its **Unconfirmed** labels stand):
+
+- **Sidebar Inbox, Today, Upcoming, Done** (`⌘1`–`⌘4`, `⌘}` `⌘{` unchanged): Things (Inbox, Today, Upcoming … Logbook) and Todoist (Inbox, Today, Upcoming), both on Mobbin. The View menu is built from `ViewKind.allCases`, so it followed.
+- **One list for the future, starting tomorrow**: Things ("the next seven days listed separately, starting with tomorrow", docs). Todoist's Upcoming starts with today; not copied, since today is Today's.
+- **Undated tasks never in a date view**: Things, Todoist ("A task added without a date won't show up in either view"), Reminders.
+- **Overdue at the top of Today with Reschedule, and only there**: Todoist (Mobbin, docs), TickTick (Postpone), Reminders (Today shows due and overdue).
+- **One level of header, the date on the row**: Things, the upcoming part of a project ("Upcoming" header, the day as a chip on the row, Mobbin). Not Todoist's header per day, nor Reminders' sections by date. The five range headers (This Week, Next Week, This Month, Next Month, Later) keep the user's wording of M2's views; the coarser-ranges-later idea is Things' Mac Upcoming as remembered (rest of the month, then months: **Unconfirmed**) and Reminders' sections by date.
+- **The range in grey beside each header** ("14 – 20 Dec", "January"; one day as "Sun 13 Dec"; Later none): the canvas proposal frame; no app source.
+- **Empty sections hidden**: Doot's own (the canvas frame). Things and Todoist show empty days in their next-seven-days part; with ranges, an empty header says nothing.
+- **Far-future tasks in Later**, dated on the row: Doot's own, so nothing is in no view (Things' Mac app groups by year far out, **Unconfirmed**).
+- **In progress in Today only, undated ones too**: Doot's own (no app found shows started work twice; Linear sorts started work first). This departs from Todoist and Reminders, where only dated tasks reach Today. Rule 1 of Part 6 section 4 kept as written: an undated task you start leaves the Inbox.
+- **Done dimmed in its one home until the day ends**: unchanged rule (question 8), now in one place.
+
+**Decided by Claude overnight, user may revisit:**
+- **`⌘N` (and "+ New task") in Upcoming makes a task due tomorrow**, Upcoming's first day, so it stays in the view. This is Part 6 section 4's default. Todoist's Upcoming adds under the day you are on (Mobbin shows an add row under each day); Things' behaviour (a new to-do in Upcoming scheduled for the first day) is as remembered, **Unconfirmed**. Today still gives today; Inbox none; Done adds to the Inbox.
+- **Undo across views is always findable.** `view(showing:)` now finds every open task's home, so undo always switches to show what it restored; the old "a date beyond next month is in no view" case is gone.
+- **Row dates** (`DateRules.rowDate`, canvas frames): the weekday in the current week ("Fri", also for tomorrow, as the frame draws it), weekday and day in the current month ("Mon 14"), then the month ("Mon 4 Jan"); the year when the date is past or 11 months or more away, as the capture chip already does. Today shows no date in its Today section, "2d late" for overdue, and in In progress the row date or "No date". The card's date chip keeps "Today", "Tomorrow" (`relative`).
+- **The rows keep M2's small calendar glyph** before the date; the frame draws the text alone. Left as the rest of the app does it.
+- **The sample seed gains "Renew passport", due Tue 2 Mar 2027**, so Upcoming shows Later as the frame does; seed counts are now 3, 4, 10. The frame's Today (two more tasks started) is a separate snapshot (`02-today-one-home`) and a step in `screenshots.drive`, not in the seed.
+- **Upcoming's subtitle is "From tomorrow"**; its empty state "Nothing upcoming". The sidebar groups are Inbox | Today, Upcoming | Done (the frame).
+
+**How it is built:**
+- `ViewRules.home` is the one rule; `sections` and `count` filter on it. `ViewRules.period` replaces `interval(ViewKind)` for the presets and the parser's "next week" and "next month" (the Next month preset stays the 1st, though the Next Month section can start later). `ViewRules.range` cascades: each Upcoming range starts where the one before ended and ends at the later of that and its natural end, so they are disjoint and cover tomorrow on.
+- The property test restates the four rules itself rather than calling `home`, so it is not tautological; it fails with `<=` for tomorrow (124 issues) and with the clamp removed.
+- Drive's `expect counts` now takes three numbers; `expect sections` reads Upcoming headers as "Next Week 14 – 20 Dec". Twelve check scripts changed (the research estimated 11), and every `⌘3`–`⌘7` line was rewritten with an `expect view` after it so a dead key cannot pass.
+
 ## 2026-12-10 (search design)
 
 Design only, for M6; no code yet. Research and the full spec: RESEARCH Part 4. Summary: PLAN 8.2.1. Canvas frames "Search: results" and "Search: no results".
 
 **Decided by Claude overnight, user may revisit:**
-- **`⌘F` is a global search, not a filter of the current view** (it was "Filter" in PLAN and RESEARCH Part 2). It lives in the system toolbar search field (`.searchable`), matches the title and the link, and covers every task, Done included. The views overlap and a task due after next month is in none, so a filter of one view cannot answer "where is that task?".
+- **`⌘F` is a global search, not a filter of the current view** (it was "Filter" in PLAN and RESEARCH Part 2). It lives in the system toolbar search field (`.searchable`), matches the title and the link, and covers every task, Done included. The views overlap and a task due after next month is in none, so a filter of one view cannot answer "where is that task?". (Since M4.5 every task has one home; the reasoning that a filter makes you pick the view first still holds.)
 - **Results are the ordinary task list**, each task once: live tasks by due date, then "Done". Each row says its date, or "Inbox". The matched letters are semibold.
 - **Return on a result opens the card in place**, as in every list. This departs from the brief for the search research, which asked for "Return opens the task in its view"; that behaviour is specified in RESEARCH Part 4, section 6, and is PLAN open question 18.
 - **No date matching ("fri"), no operators, scopes, saved searches, recents or suggestions; no Quick Find popover; no type-to-search**, since the bare letters are list commands.
