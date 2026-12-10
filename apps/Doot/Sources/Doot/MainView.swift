@@ -1,4 +1,5 @@
 import DootCore
+import KeyboardShortcuts
 import SwiftData
 import SwiftUI
 
@@ -38,6 +39,8 @@ struct MainView: View {
                         Button("New Task", systemImage: "plus") { model.newTask() }
                             .help("New task (⌘N)")
                     }
+                    // Its own capsule: the field's focus ring cut into the + button's.
+                    ToolbarSpacer(.fixed)
                     // RESEARCH Part 4's fallback: `.searchable`'s field never
                     // passed ↓ or Esc to SwiftUI on macOS 27 (drive spike), so
                     // the system search field, wrapped, whose delegate sees them.
@@ -360,11 +363,11 @@ struct TaskRow: View {
 
     /// The matched letters semibold, one `Text`, so VoiceOver reads the
     /// title as one run (RESEARCH Part 4, 5).
-    private func highlighted(_ text: String) -> Text {
+    private func highlighted(_ text: String, font: Font = .body) -> Text {
         guard model.isSearching else { return Text(text) }
         var a = AttributedString(text)
         for r in Search.ranges(of: Search.words(model.query), in: text) {
-            if let ar = Range(NSRange(r, in: text), in: a) { a[ar].inlinePresentationIntent = .stronglyEmphasized }
+            if let ar = Range(NSRange(r, in: text), in: a) { a[ar].font = font.weight(.semibold) }
         }
         return Text(a)
     }
@@ -398,7 +401,7 @@ struct TaskRow: View {
             }
             if let url = item.url, let host = LinkRules.hostLabel(url) {
                 Button { model.openLinks(item.id) } label: {
-                    Label { highlighted(host) } icon: { Image(systemName: "link") }
+                    Label { highlighted(host, font: .subheadline) } icon: { Image(systemName: "link") }
                         .labelStyle(.titleAndIcon).imageScale(.small)
                 }
                 .buttonStyle(.plain)
@@ -650,10 +653,13 @@ struct EmptyState: View {
     let model: ListModel
 
     var body: some View {
+        // Canvas "Empty Today": the capture shortcut as it is set now.
+        let add = KeyboardShortcuts.getShortcut(for: .capture).map { "Press \($0) anywhere to add a task." }
+            ?? "Press ⌘N to add a task."
         let (title, symbol, line): (String, String, String) = switch model.view {
-        case .inbox: ("Inbox is empty", "tray", "Tasks without a date land here.")
-        case .today: ("Nothing due today", "sun.max", "Press ⌘N to add a task for today.")
-        case .done: ("Nothing done yet", "checkmark.circle", "Completed tasks are listed here.")
+        case .inbox: ("Inbox is empty", "tray", "Tasks without a date land here. \(add)")
+        case .today: ("Nothing due today", "sun.max", add)
+        case .done: ("Nothing done yet", "checkmark.circle", "Completed tasks are listed here until you delete them.")
         case .upcoming: ("Nothing upcoming", "calendar", "Tasks due from tomorrow on show here. Press ⌘N to add one for tomorrow.")
         }
         ContentUnavailableView {
@@ -715,15 +721,27 @@ extension Status {
 struct StatusGlyph: View {
     let status: Status
 
+    /// One `Image` whose symbol changes, so `.symbolEffect(.replace)` animates
+    /// the change (three images would be a removal and an insertion).
     var body: some View {
-        switch status {
-        case .todo:
-            Image(systemName: "circle").foregroundStyle(.tertiary)
-        case .inProgress:
-            Image(systemName: "circle.lefthalf.filled").foregroundStyle(.orange)
-        case .done:
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.white, .green)
+        let (primary, secondary): (AnyShapeStyle, AnyShapeStyle) = switch status {
+        case .todo: (AnyShapeStyle(.tertiary), AnyShapeStyle(.tertiary))
+        case .inProgress: (AnyShapeStyle(.orange), AnyShapeStyle(.orange))
+        case .done: (AnyShapeStyle(.white), AnyShapeStyle(.green))
         }
+        Image(systemName: status.symbol)
+            .symbolRenderingMode(status == .done ? .palette : .monochrome)
+            .foregroundStyle(primary, secondary)
+    }
+}
+
+extension NSColor {
+    /// See `Color.metadata`; also the note's text in a card.
+    static let metadata = NSColor(name: "metadata") { appearance in
+        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return .labelColor }
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return dark ? NSColor(srgbRed: 0xAE / 255, green: 0xAE / 255, blue: 0xB2 / 255, alpha: 1)
+            : NSColor(srgbRed: 0x5C / 255, green: 0x5C / 255, blue: 0x61 / 255, alpha: 1)
     }
 }
 
@@ -732,12 +750,7 @@ extension Color {
     /// secondary (#5C5C61 light, #AEAEB2 dark, 6.5:1 and 8.6:1). The system's
     /// secondaryLabelColor measured 3.9:1 on white, under the 4.5:1 text
     /// minimum. With Increase Contrast it becomes the label colour.
-    static let metadata = Color(nsColor: NSColor(name: "metadata") { appearance in
-        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return .labelColor }
-        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        return dark ? NSColor(srgbRed: 0xAE / 255, green: 0xAE / 255, blue: 0xB2 / 255, alpha: 1)
-            : NSColor(srgbRed: 0x5C / 255, green: 0x5C / 255, blue: 0x61 / 255, alpha: 1)
-    })
+    static let metadata = Color(nsColor: .metadata)
 
     /// The open card: white on the white list in light (lifted by its
     /// shadow), a raised grey in dark where a shadow does not show.

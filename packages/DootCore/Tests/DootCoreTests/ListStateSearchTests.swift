@@ -229,6 +229,35 @@ extension Harness {
         #expect(h.state.editor?.note == "only this")
     }
 
+    @Test func discardUndoRedoUndoKeepsOneTaskWithTitleAndNote() {
+        var h = Harness(seed: false)
+        h.newTask()
+        h.type("Call the plumber")
+        h.note("Q-2291")
+        h.esc()
+        h.undo()
+        h.redo()
+        #expect(h.tasks.isEmpty)
+        #expect(h.redoName == nil)
+        #expect(h.undoName == "Undo Discard New Task")
+        h.undo()
+        #expect(h.tasks.count == 1)
+        #expect(Set(h.tasks.map(\.id)).count == h.tasks.count)
+        #expect(h.state.editor?.text == "Call the plumber")
+        #expect(h.state.editor?.note == "Q-2291")
+        h.returnKey()
+        #expect(h.record("Call the plumber")?.note == "Q-2291")
+    }
+
+    @Test func deletingTheNewTaskWithANoteLeavesNoStep() {
+        var h = Harness(seed: false)
+        h.newTask()
+        h.note("only a note")
+        h.delete()
+        #expect(h.tasks.isEmpty)
+        #expect(h.undos.isEmpty)
+    }
+
     @Test func addAnotherSavesTheNoteAndStartsEmpty() {
         var h = Harness(seed: false)
         h.newTask()

@@ -424,7 +424,7 @@ public struct ListState: Equatable, Sendable {
     public mutating func deleteSelection(_ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { s, w in
             if case .newTask(let id, _) = s.editor, s.selection == [id] {
-                s.editor?.text = ""
+                s.emptyNewDraft()
                 return s.closeEditor(&w)
             }
             let requested = s.selection
@@ -716,9 +716,17 @@ public struct ListState: Equatable, Sendable {
     }
 
     private mutating func discardNew(_ record: TaskRecord, draft: CaptureDraft, name: String, _ w: inout Work) {
-        editor?.text = ""
+        emptyNewDraft()
         closeEditor(&w)
         w.register(name, .reopenNew(record, draft: draft))
+    }
+
+    /// Empties a new task's whole draft (title, note, chips), so closing it
+    /// discards it with no undo step of its own.
+    private mutating func emptyNewDraft() {
+        guard case .newTask(let id, var d) = editor else { return }
+        _ = d.discard()
+        editor = .newTask(id: id, draft: d)
     }
 
     /// Undo and redo select what they restored or changed. When none of it is

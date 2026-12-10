@@ -547,6 +547,8 @@ import Testing
         #expect(!LinkFetch.allowsRedirect(to: URL(string: "file:///etc/passwd")))
         #expect(!LinkFetch.allowsRedirect(to: URL(string: "ftp://b.com")))
         #expect(!LinkFetch.allowsRedirect(to: nil))
+        #expect(!LinkFetch.allowsRedirect(to: URL(string: "http://192.168.1.1/admin")))
+        #expect(!LinkFetch.allowsRedirect(to: URL(string: "https://nas.local/")))
     }
 
     @Test func decodeByCharset() {
@@ -583,6 +585,7 @@ import Testing
         let r = await fetcher().fetch(URL(string: "https://stub.test/huge")!)
         // Stopped at the first 4 KB chunk that holds </head>, not at the cap.
         #expect(r?.html.map { $0.utf8.count <= 8192 } == true)
+        #expect((r?.bytesRead ?? .max) <= 8192)
         #expect(r.flatMap(\.html).flatMap(LinkRules.pageTitle) == "Huge")
     }
 
@@ -590,6 +593,8 @@ import Testing
         StubProtocol.reset()
         let r = await fetcher().fetch(URL(string: "https://stub.test/bighead")!)
         #expect(r?.html?.utf8.count == LinkFetch.maxBytes)
+        // Reading stopped at the cap, not at the end of the 2 MB body.
+        #expect((r?.bytesRead ?? .max) < LinkFetch.maxBytes + 4096)
     }
 
     @Test func aNonPageIsNotRead() async {

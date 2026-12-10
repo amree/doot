@@ -6,12 +6,14 @@ import Foundation
 public enum Search {
     private static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
 
-    /// The words of a query. Empty means search is off.
+    /// The words of a query, folded (case and accents removed) once here
+    /// rather than for every task. Empty means search is off.
     public static func words(_ query: String) -> [String] {
-        query.split(whereSeparator: \.isWhitespace).map(String.init)
+        query.split(whereSeparator: \.isWhitespace).map { fold(String($0)) }
     }
 
-    /// Every word is in the title, the link (the whole URL) or the note.
+    /// Every word (from `words`, so folded) is in the title, the link (the
+    /// whole URL) or the note.
     // ponytail: linear scan of every task per keystroke; a #Predicate with
     // localizedStandardContains (SwiftData pushes it to SQLite) if a store
     // ever makes typing lag. 10,000 tasks are timed in SearchTests.
@@ -19,7 +21,7 @@ public enum Search {
         guard !words.isEmpty else { return false }
         // One folded haystack: a word has no whitespace, so it never spans the joins.
         let text = fold("\(title)\n\(link?.absoluteString ?? "")\n\(note)")
-        return words.allSatisfy { text.contains(fold($0)) }
+        return words.allSatisfy { text.contains($0) }
     }
 
     /// Case and accents removed, as the match ignores them. Not the user's

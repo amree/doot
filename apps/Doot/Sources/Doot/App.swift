@@ -30,7 +30,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         capture.registerHotkey()
         // Drive scripts start in the system's appearance whatever was stored
         // (they force one with `appearance`), so a stored Dark never changes them.
+        #if DEBUG
         if !CommandLine.arguments.contains("--drive") { Appearance.stored.apply() }
+        #else
+        Appearance.stored.apply()
+        #endif
         #if DEBUG
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshots"), i + 1 < args.count {

@@ -106,6 +106,5 @@ import Testing
         } }.min()!
         #expect(found.flatMap(\.ids).count == 1_429)
         #expect(elapsed < .milliseconds(50), "took \(elapsed)")
-        print("search 10k: \(elapsed)")
     }
 }

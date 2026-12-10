@@ -12,6 +12,9 @@ public struct LinkFetch: Equatable, Sendable {
     public var finalURL: URL?
     /// The HTTP status, for `LinkRules.title`.
     public var status: Int?
+    /// Bytes of the body read before reading stopped: the head's end or the
+    /// cap, whichever came first (tests check the fetch stops).
+    public var bytesRead = 0
 
     public init(html: String?, finalURL: URL?, status: Int?) {
         (self.html, self.finalURL, self.status) = (html, finalURL, status)
@@ -29,9 +32,11 @@ public struct LinkFetch: Equatable, Sendable {
     public static let userAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
-    /// A redirect is followed only to http or https.
+    /// A redirect is followed only to http or https, and never to this Mac
+    /// or the local network (a public page could otherwise send the fetch there).
     public static func allowsRedirect(to url: URL?) -> Bool {
-        ["http", "https"].contains(url?.scheme?.lowercased() ?? "")
+        guard let url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return false }
+        return !LinkRules.isLocalHost(url)
     }
 
     public static let maxBytes = 512 * 1024
@@ -122,8 +127,10 @@ public final class SessionLinkFetcher: NSObject, LinkFetching, URLSessionTaskDel
             }
             data.append(chunk)
             bytes.task.cancel()
-            return LinkFetch(html: LinkFetch.decode(data.prefix(LinkFetch.maxBytes), charset: response.textEncodingName),
-                             finalURL: response.url, status: http?.statusCode)
+            var result = LinkFetch(html: LinkFetch.decode(data.prefix(LinkFetch.maxBytes), charset: response.textEncodingName),
+                                   finalURL: response.url, status: http?.statusCode)
+            result.bytesRead = data.count
+            return result
         } catch {
             return nil
         }

@@ -99,6 +99,10 @@ enum Snapshots {
                 task.note = "Pricing page copy is still the old one. Check with Sam first.\nRollback steps are in the last comment."
                 m.openTask(task.id)
             }),
+            // The empty state of each view (PLAN 9.2, frame 8; canvas "Empty Today").
+            ("14-inbox-empty", false, { m, _ in m.show(.inbox) }),
+            ("15-upcoming-empty", false, { m, _ in m.show(.upcoming) }),
+            ("16-done-empty", false, { m, _ in m.show(.done) }),
         ]
         for (appearance, name) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             for (shot, seed, configure) in shots {

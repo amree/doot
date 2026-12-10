@@ -219,6 +219,9 @@ struct DraftNoteActions {
 struct DraftNote: NSViewRepresentable {
     let text: String
     let font: NSFont
+    /// The metadata grey in a card (4.5:1 and up, PLAN 9.1); on the panel's
+    /// glass the softened label colour, as the key hints use.
+    var color: NSColor = .metadata
     let actions: DraftNoteActions
     var made: (DraftNoteTextView) -> Void = { _ in }
 
@@ -240,7 +243,7 @@ struct DraftNote: NSViewRepresentable {
         view.allowsUndo = true
         view.isAutomaticLinkDetectionEnabled = false
         view.font = font
-        view.textColor = .secondaryLabelColor
+        view.textColor = color
         view.delegate = context.coordinator
         view.setAccessibilityLabel("Notes")
         view.setValue(NSAttributedString(string: "Notes", attributes: [.font: font, .foregroundColor: NSColor.placeholderTextColor]),

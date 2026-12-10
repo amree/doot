@@ -350,7 +350,8 @@ struct CaptureView: View {
                 }
                 // Canvas "Capture, note open": under the title, hidden until Tab.
                 if capture.draft.noteOpen {
-                    DraftNote(text: capture.draft.note, font: .systemFont(ofSize: 15), actions: capture.noteActions,
+                    DraftNote(text: capture.draft.note, font: .systemFont(ofSize: 15), color: .labelColor.withAlphaComponent(0.8),
+                              actions: capture.noteActions,
                               made: { capture.noteView = $0 })
                         .padding(.leading, 30)
                 }
