@@ -105,6 +105,8 @@ make xcbuild   # regenerate Doot.xcodeproj and build it unsigned: checks project
 make check     # make test, then every scripts/check drive script; fails on any mismatch
 make snapshots # render each screen, light and dark, to .build/snapshots/
 make drive     # run scripts/screenshots.drive inside the app; prints state, saves screenshots
+make store-shots # render docs/appstore/shots.html to the 2880x1800 App Store screenshots
+make site      # deploy web/ to doot.amree.dev (a person runs it; agents never do)
 make clean
 ```
 
@@ -132,6 +134,7 @@ key cmd+n          one key press; modifiers cmd, shift, opt, ctrl; named keys
 type Buy milk      types the rest of the line, one key press per character
 wait 0.5           seconds
 seed 30            insert 30 numbered tasks, for long-list cases
+seed demo          the store screenshots' neutral demo tasks (scripts/store-shots.drive)
 shot path.png      screenshot of the main window
 menu               print every menu item with its shortcut and enabled state
 appearance light   force the app's appearance (light, dark, system); the system's is untouched

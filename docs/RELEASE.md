@@ -14,7 +14,24 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 4.5. Views rework: Inbox, Today, Upcoming, Done; one home per task | Done. The one-home rule is a property test over generated tasks and days; the views by keyboard in `make check`. |
 | 5. Links | Done. Paste, chips, title resolution, the fetch and the Linear touches are in DootCore with unit tests; key routing, the panel and the network gate in `make check`. The clipboard hint, clipboard titles and a real fetch are on the human list. |
 | 6. Polish, search, notes, appearance (v1) | Done. Search, notes, appearance and the shortcut map are in DootCore with unit tests; key routing, the search field, the note's Tab keys, Appearance, ⌘/ and ⌘0 in `make check`. Glass, the completion animation's look and VoiceOver are on the human list. |
-| 7 to 8 | Not started |
+| 7. App icon | Local part done: the placeholder `Doot.icon` renders crisply at every size in the built app; [ICON.md](ICON.md) has the Icon Composer steps. The final layered icon is a person's job. |
+| 8. App Store preparation | Local part done: privacy manifest in both builds, `make store-shots` and `make site`, seven real screenshots, listing, review notes, site files. Signing, the site deploy, App Store Connect and the submission are a person's (below). |
+
+## Release prep, local part of M7 and M8 (2026-12-10)
+
+### Verified
+
+- [x] `make test`: 422 core tests (new: `seed demo` parses as its own step), 2 app tests.
+- [x] **Demo seed** for store images: `seed demo` (debug only, `SampleData.seedDemo`), 23 neutral tasks dated from today, links only to doot.amree.dev and example.com hosts. Covers Inbox, Today (In progress, Overdue with Reschedule, Today, a done row), Upcoming (every section), Done, a note, link hosts, search results.
+- [x] **Screenshots**: `scripts/store-shots.drive` takes real window captures from the Xcode debug bundle (indigo accent), light and dark, into `docs/appstore/src/` (22 PNGs). `make store-shots` renders `docs/appstore/screenshots/1–7.png`, 2880×1800, no alpha: capture panel with date chip (light), Today (light), Upcoming (dark), date popover (light), pasted link card (dark), search (light), Settings (dark). Every PNG looked at. The panel and popover shots are screen areas, so drive now puts a plain backdrop behind them and moves the window to the top left: a first run showed a terminal and then a notification banner in those shots.
+- [x] **Privacy manifest** `Resources/PrivacyInfo.xcprivacy`: no tracking, no domains, no collected data, UserDefaults `CA92.1` (Doot's settings and KeyboardShortcuts' stored shortcut; KeyboardShortcuts 3.1.0 ships no manifest and uses no other required-reason API). Inside both bundles: `make app` (copied before signing) and `make xcbuild` (XcodeGen picks it up as a resource). The release binary has no `--drive` or `DOOT_STORE` strings; entitlements are app-sandbox and network.client only.
+- [x] **Icon**: the placeholder renders crisply from `Assets.car` at 16, 32, 48, 64, 128 and 256 pt. At 16 and 32 px the beads nearly touch; ICON.md moves them 4 px apart each first (PLAN 11 step 5).
+- [x] `make store-shots` and `make site` in the Makefile, as in WorkedEnough. `make site` was not run.
+
+### Still needs a human
+
+- [ ] **The final icon in Icon Composer** ([ICON.md](ICON.md)), then the Dock in light, dark, clear and tinted. The placeholder has no dark background, so it stays pale in dark mode.
+- [ ] **Look at the seven screenshots** before uploading them (`docs/appstore/screenshots/`): the copy, the order, and whether the panel shot (over Doot's own window, not another app) is the one you want first.
 
 ## M6 review fixes (2026-12-10)
 
@@ -254,7 +271,7 @@ The local, non-code parts of the first submission (PLAN 12, 12.1). Nothing here 
 - [x] Listing text within Apple's limits (name 4, subtitle 27, keywords 100, promotional text 139, description 2236 characters): [appstore/LISTING.md](appstore/LISTING.md). The fetch wording matches the M5 decision (M6-EXTRAS, "Decision for the M5 link fetch"): the page's HTML only, no subresources, redirects followed, no cookies, nothing with the setting off; clipboard titles need no network.
 - [x] App Review notes in WorkedEnough's six sections (3,138 of 4,000 characters) and a script for the screen recording: [appstore/REVIEW_NOTES.md](appstore/REVIEW_NOTES.md).
 - [x] Site in `web/` (`/`, `/privacy`, `/support`, `404.html`, `favicon.png` plus the SVG icon), no scripts, no inline styles, no third-party loads. `_headers` is WorkedEnough's, tightened to `style-src 'self'` and `img-src 'self'`; `wrangler.jsonc` for doot.amree.dev. The App Store buttons read "Coming soon". Reviewed: `docs/reviews/appstore.md`, all must- and should-fix items addressed.
-- [x] Screenshot template `docs/appstore/shots.html`; renders `?n=1..5` at 1440×900. **Placeholders**: it points at `.build/drive/` PNGs, and missing ones draw as a dashed box with the expected name.
+- [x] Screenshots: `docs/appstore/shots.html` renders `?n=1..7` from real window captures in `docs/appstore/src/` (`scripts/store-shots.drive`); `make store-shots` writes `docs/appstore/screenshots/1–7.png`.
 
 ### Before submitting (agent work, after M6)
 
@@ -265,11 +282,10 @@ The local, non-code parts of the first submission (PLAN 12, 12.1). Nothing here 
   - One note per task (M6) **(confirm against the build)**.
   - Light / dark / system appearance setting (M6) **(confirm against the build)**.
   - Help > Keyboard Shortcuts `⌘/` (support page) **(confirm against the build)**.
-- [ ] **Real screenshots.** Seed a demo store with **neutral link hosts** (the current drive stores show linear.app, 3.basecamp.com and acme.slack.com, which must not appear in store or site images, PLAN 12), take window captures (`screencapture -w`), copy them to `docs/appstore/src/`, set `BASE = 'src/'` in shots.html, then render. Until a `store-shots` target exists in the Makefile:
-  `for n in 1 2 3 4 5; do "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=1440,900 --screenshot=docs/appstore/screenshots/$n.png "file://$PWD/docs/appstore/shots.html?n=$n"; done`
+- [x] **Real screenshots**: done 2026-12-10 (Release prep above).
 - [ ] Optionally add screenshots to the site once they exist (none on it now).
-- [ ] Makefile targets `store-shots` and `site` (`npx wrangler deploy`), mirroring WorkedEnough's. Not added: other agents own the Makefile.
-- [ ] `PrivacyInfo.xcprivacy` (check whether KeyboardShortcuts needs one) and the security pass (PLAN 12.1, "Reused as is"). `ITSAppUsesNonExemptEncryption = NO` is already in Info.plist.
+- [x] Makefile targets `store-shots` and `site` (`npx -y wrangler@4 deploy`), mirroring WorkedEnough's.
+- [x] `PrivacyInfo.xcprivacy` (KeyboardShortcuts needs none of its own). Still open: the rest of the security pass (PLAN 12.1, "Reused as is"). `ITSAppUsesNonExemptEncryption = NO` is already in Info.plist.
 
 ### Needs the user
 

@@ -4,6 +4,15 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (release prep: local part of M7 and M8)
+
+**Decided by Claude overnight, user may revisit:**
+- **Seven store screenshots, not five.** Apple takes up to ten; the two added (a pasted link's card, search) show the listing's "Paste a link" and "Notes and search" sections. Light and dark alternate as WorkedEnough's do. LISTING says 1–7.
+- **The capture panel shot is over Doot's own window**, not another app (PLAN 12 planned "over another app"). A screen-area capture over Finder showed whatever was on the desktop; over Doot it is the same every run and holds only demo data. Drive's `shot` with the panel or the date popover open now puts a borderless backdrop in shots.html's page colour behind the window, moves the window (under the panel, or to the top left with the popover, away from notification banners), and for the popover takes a 60 pt margin so the window's own shadow stays whole; shots.html feathers that margin into the page.
+- **`seed demo` is a new step, `SampleData.seed` unchanged**: the check scripts and `ListStateHarness` mirror the canvas seed. The demo's dates are offsets from the model's `now` (drive pins it to Thursday 10 December 2026), so it needs no fixed dates and keeps working if that pin moves.
+- **Privacy manifest declares UserDefaults (`CA92.1`) only.** Doot's own code and KeyboardShortcuts (statically linked, no manifest of its own) use no other required-reason API in release builds; `ProcessInfo.systemUptime` appears only in drive (debug).
+- **Icon: the master is not edited.** The beads nearly touch at 16 and 32 px; ICON.md moves the centres 4 px apart each (PLAN 11 step 5) as the first step of the Icon Composer work, for the user to apply.
+
 ## 2026-12-10 (the M6 review fixes)
 
 From `docs/reviews/M6.md`:

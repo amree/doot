@@ -2,8 +2,8 @@
 
 Everything App Store Connect asks for, ready to paste. Limits in brackets are
 Apple's; the counts were checked with a script (characters, not bytes).
-Screenshots: `docs/appstore/screenshots/1–5.png` (2880×1800, rendered from
-[shots.html](shots.html)). Review notes and the recording script:
+Screenshots: `docs/appstore/screenshots/1–7.png` (2880×1800, `make store-shots`
+renders [shots.html](shots.html) from real window captures of the demo store). Review notes and the recording script:
 [REVIEW_NOTES.md](REVIEW_NOTES.md).
 
 ## App information
