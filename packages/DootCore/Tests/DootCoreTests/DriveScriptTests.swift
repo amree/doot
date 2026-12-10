@@ -162,5 +162,8 @@ import Testing
         #expect(try DriveStep.parse("size 720 500") == [.size(width: 720, height: 500)])
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("size 720") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("size wide 500") }
+        #expect(try DriveStep.parse("expect searchfield shown\nexpect searchfield button\nexpect width 660")
+                == [.expect(.searchField(true)), .expect(.searchField(false)), .expect(.width(660))])
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect searchfield maybe") }
     }
 }

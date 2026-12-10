@@ -185,7 +185,10 @@ final class CaptureController: NSObject, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self, let noteView = self.noteView else { return }
             self.panel.makeFirstResponder(noteView)
-            if atStart { noteView.setSelectedRange(NSRange(location: 0, length: 0)) }
+            if atStart {
+                noteView.setSelectedRange(NSRange(location: 0, length: 0))
+                noteView.scrollRangeToVisible(noteView.selectedRange())
+            }
         }
     }
 

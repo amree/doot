@@ -97,10 +97,11 @@ public enum DraftKeys {
         case stay
     }
 
-    /// The title field's key; nil = the field handles it.
-    public static func fromTitle(_ selector: String, shift: Bool) -> Move? {
+    /// The title field's key; nil = the field handles it. `composing`: an
+    /// input method has marked text, and the arrows are its own.
+    public static func fromTitle(_ selector: String, shift: Bool, composing: Bool = false) -> Move? {
         switch selector {
-        case "moveDown:": .toNote(atStart: true)
+        case "moveDown:" where !composing: .toNote(atStart: true)
         case "insertTab:" where !shift: .toNote(atStart: false)
         default: nil
         }
@@ -108,9 +109,10 @@ public enum DraftKeys {
 
     /// The note's key; nil = the note handles it. `onFirstLine`: the cursor
     /// is on the note's first line as drawn (a wrapped line counts).
-    public static func fromNote(_ selector: String, shift: Bool, empty: Bool, onFirstLine: Bool) -> Move? {
+    public static func fromNote(_ selector: String, shift: Bool, empty: Bool, onFirstLine: Bool,
+                                composing: Bool = false) -> Move? {
         switch selector {
-        case "moveUp:" where onFirstLine: .toTitle
+        case "moveUp:" where onFirstLine && !composing: .toTitle
         case "insertBacktab:": .toTitle
         case "insertTab:": shift ? .toTitle : .stay
         case "deleteBackward:" where empty: .toTitle

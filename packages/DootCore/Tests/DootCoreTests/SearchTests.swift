@@ -101,7 +101,8 @@ import Testing
         }
         let clock = ContinuousClock()
         var found: [ListSection] = []
-        // The best of three, so a busy machine (tests run in parallel) does not fail it.
+        // The best of three, under a bound that catches a wrong algorithm, not a
+        // loaded machine: with every core busy one run took 93 ms (review fixes-1, 5).
         let elapsed = (0..<3).map { _ in clock.measure {
             let infos = tasks.filter { Search.matches(words, title: $0.title, link: $0.url, note: $0.note) }
                 .map { TaskInfo(id: $0.id, status: $0.status, due: $0.due?.start(in: cal), createdAt: $0.createdAt,
@@ -109,7 +110,7 @@ import Testing
             found = ViewRules.searchSections(tasks: infos, now: now, calendar: cal)
         } }.min()!
         #expect(found.flatMap(\.ids).count == 1_429)
-        #expect(elapsed < .milliseconds(50), "took \(elapsed)")
+        #expect(elapsed < .milliseconds(500), "took \(elapsed)")
     }
 }
 
@@ -121,6 +122,8 @@ import Testing
         // ⌘F or a click expands it; typed words keep it open after focus leaves (↓ into the results).
         #expect(SearchToolbar.showsField(listWidth: narrow, query: "", active: true))
         #expect(SearchToolbar.showsField(listWidth: narrow, query: "milk", active: false))
+        // Spaces are no search: nothing would collapse it again (review fixes-1, 2).
+        #expect(!SearchToolbar.showsField(listWidth: narrow, query: "  ", active: false))
     }
 
     @Test func narrowerFieldWhenExpandedInANarrowWindow() {

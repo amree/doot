@@ -82,7 +82,7 @@ public enum SearchToolbar {
 
     /// `active`: ⌘F or the button expanded it, until the field loses focus.
     public static func showsField(listWidth: Double, query: String, active: Bool) -> Bool {
-        listWidth >= collapseBelow || active || !query.isEmpty
+        listWidth >= collapseBelow || active || !Search.words(query).isEmpty
     }
 
     public static func fieldWidth(listWidth: Double) -> Double {

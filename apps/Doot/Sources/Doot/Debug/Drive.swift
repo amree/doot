@@ -349,6 +349,13 @@ enum Drive {
 
     // MARK: Output
 
+    /// Whether a visible `NSSearchField` is under `view` (the toolbar's).
+    private static func searchFieldShown(in view: NSView?) -> Bool {
+        guard let view, !view.isHiddenOrHasHiddenAncestor else { return false }
+        if view is NSSearchField, view.bounds.width > 0 { return true }
+        return view.subviews.contains { searchFieldShown(in: $0) }
+    }
+
     private static func dump(_ title: String, _ window: NSWindow, _ model: ListModel) {
         let first = (NSApp.keyWindow ?? window).firstResponder
         var responder = first.map { String(describing: type(of: $0)) } ?? "none"
@@ -523,6 +530,13 @@ enum Drive {
             return Links.fetches == n ? nil : "fetches \(n), found \(Links.fetches)"
         case .requests(let n):
             return DriveStub.count == n ? nil : "requests \(n), found \(DriveStub.count): \(DriveStub.served)"
+        case .searchField(let shown):
+            // The toolbar lives in the window's frame view, above the content.
+            let actual = searchFieldShown(in: window.contentView?.superview)
+            return actual == shown ? nil : "searchfield \(shown ? "shown" : "button"), found \(actual ? "shown" : "button")"
+        case .width(let w):
+            let actual = Int(window.contentLayoutRect.width.rounded())
+            return actual == w ? nil : "width \(w), found \(actual)"
         case .opened(let url):
             let actual = Links.opened?.absoluteString
             return actual == url ? nil : "opened \(url ?? "none"), " + found(actual)

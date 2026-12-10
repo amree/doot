@@ -128,6 +128,14 @@ import Testing
         #expect(DraftKeys.fromTitle("insertNewline:", shift: false) == nil)
     }
 
+    @Test func arrowsWaitWhileAnInputMethodComposes() {
+        // Marked text (an input method mid-word) keeps its own arrows.
+        #expect(DraftKeys.fromTitle("moveDown:", shift: false, composing: true) == nil)
+        #expect(DraftKeys.fromNote("moveUp:", shift: false, empty: false, onFirstLine: true, composing: true) == nil)
+        // Tab still leaves.
+        #expect(DraftKeys.fromTitle("insertTab:", shift: false, composing: true) == .toNote(atStart: false))
+    }
+
     @Test func noteToTitle() {
         let up = { (first: Bool, empty: Bool) in DraftKeys.fromNote("moveUp:", shift: false, empty: empty, onFirstLine: first) }
         // ↑ leaves only from the first line; below it, it moves up in the note.

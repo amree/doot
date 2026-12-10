@@ -30,7 +30,8 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ### Still needs a human
 
-- [ ] **Drag the sidebar wide at the minimum window width** (the list should stay at least 440 pt).
+- [x] Review fixes-1 (all five): a spaces-only query collapses the narrow field (drive + unit test); `↓` scrolls a long note to the cursor (drive shot); sidebar capped at 220 so 220 + 440 = the 660 minimum; `search-widths.drive` now asserts the field or the button at each width and the 660 minimum (it fails with the collapse removed: checked with a mutant); the one-off `swift test` failure was `tenThousandTasksQuickly` on a loaded machine, now bounded at 500 ms. Also `↑`/`↓` wait while an input method has marked text (unit test; no real input method driven).
+- [ ] **A real input method** (Japanese, Pinyin) composing in a title or note, pressing `↓` / `↑` mid-word.
 - [ ] **Click the magnifying glass** in a narrow window (drive presses ⌘F, which calls the same `beginSearch`), and drag the window narrower and wider with a search typed.
 - [ ] Flaky once in four `make check` runs: `capture-over-card.drive` (passed alone twice and in the next full run); the 452 pt saved window height that broke `card.drive` is fixed (drive now starts at 900 x 600).
 

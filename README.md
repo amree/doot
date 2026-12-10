@@ -181,6 +181,8 @@ expect link "linear.app/…/ENG-482"  the draft's link chip (or: none)
 expect added "Pay rent"           the draft's "Added: …" line (or: none)
 expect fetches 1                  link fetches started since launch
 expect requests 2                 HTTP requests the drive stub served (a redirect is two)
+expect searchfield shown / button the toolbar's search item: the field, or the collapsed button
+expect width 660                  the main window's content width
 expect opened "https://…"         the last link Open Link would have opened (or: none)
 ```
 

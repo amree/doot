@@ -146,7 +146,8 @@ struct DraftField: NSViewRepresentable {
             // Tab and ↓ to the note (DraftKeys).
             default:
                 guard let toNote = actions.toNote, case .toNote(let atStart) = DraftKeys.fromTitle(
-                    NSStringFromSelector(selector), shift: NSApp.currentEvent?.modifierFlags.contains(.shift) == true)
+                    NSStringFromSelector(selector), shift: NSApp.currentEvent?.modifierFlags.contains(.shift) == true,
+                    composing: textView.hasMarkedText())
                 else { return false }
                 toNote(atStart)
             }
@@ -328,7 +329,7 @@ struct DraftNote: NSViewRepresentable {
             }
             // ⇧Tab, ⌫ in an empty note, ↑ on its first line: to the title (DraftKeys).
             switch DraftKeys.fromNote(NSStringFromSelector(selector), shift: shiftHeld, empty: textView.string.isEmpty,
-                                      onFirstLine: Self.onFirstLine(textView)) {
+                                      onFirstLine: Self.onFirstLine(textView), composing: textView.hasMarkedText()) {
             case .toTitle: actions.backToTitle()
             case .stay: break
             case .toNote, nil: return false

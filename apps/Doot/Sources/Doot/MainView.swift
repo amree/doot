@@ -7,7 +7,9 @@ struct MainView: View {
     /// The narrowest list that still shows a row's title beside its link
     /// and due text, and the window that holds it beside the sidebar.
     static let minListWidth: CGFloat = 440
-    static let minWindowWidth: CGFloat = 660
+    static let maxSidebarWidth: CGFloat = 220
+    /// The widest sidebar beside the narrowest list (review fixes-1, 3).
+    static let minWindowWidth: CGFloat = maxSidebarWidth + minListWidth
 
     @Bindable var model: ListModel
     @Query private var items: [TodoItem]
@@ -30,7 +32,7 @@ struct MainView: View {
         NavigationSplitView {
             Sidebar(model: model, items: items, focus: $focus)
                 // A cap, so a wide sidebar never squeezes the list below its minimum.
-                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: Self.maxSidebarWidth)
         } detail: {
             TaskList(model: model, sections: sections, focus: $focus)
                 .navigationSplitViewColumnWidth(min: Self.minListWidth, ideal: 680)
@@ -71,7 +73,13 @@ struct MainView: View {
                                         // focus went to the results lost the list's
                                         // Esc there (search.drive). A search left
                                         // from the results: onChange(isSearching).
-                                        endEditing: { if model.query.isEmpty { searchActive = false } })
+                                        // Spaces are no search: cleared, so nothing holds it open.
+                                        endEditing: {
+                                            if Search.words(model.query).isEmpty {
+                                                if !model.query.isEmpty { model.query = "" }
+                                                searchActive = false
+                                            }
+                                        })
                                 .frame(minWidth: SearchToolbar.narrowField, idealWidth: SearchToolbar.fieldWidth(listWidth: listWidth),
                                        maxWidth: SearchToolbar.fieldWidth(listWidth: listWidth))
                         } else {
@@ -591,6 +599,8 @@ final class CardFields {
         }
         window.makeFirstResponder(note)
         note.setSelectedRange(NSRange(location: atStart ? 0 : (note.string as NSString).length, length: 0))
+        // A long note scrolls to the cursor (review fixes-1, 1).
+        note.scrollRangeToVisible(note.selectedRange())
     }
 
     /// Whether a card's title or note has the keys in the main window. A

@@ -115,6 +115,11 @@ public enum DriveStep: Equatable, Sendable {
         case requests(Int)
         /// `expect opened "https://…"` or `none`: the last link Open Link opened.
         case opened(String?)
+        /// `expect searchfield shown` or `button`: the toolbar's search item
+        /// is the field, or the collapsed magnifying-glass button.
+        case searchField(Bool)
+        /// `expect width 660`: the main window's content width, in points.
+        case width(Int)
     }
 
     public struct KeyPress: Equatable, Sendable {
@@ -241,6 +246,8 @@ public enum DriveStep: Equatable, Sendable {
         case "fetches": return Int(arg).map(Expectation.fetches)
         case "requests": return Int(arg).map(Expectation.requests)
         case "opened": return .opened(optional)
+        case "searchfield": return ["shown", "button"].contains(arg) ? .searchField(arg == "shown") : nil
+        case "width": return Int(arg).map(Expectation.width)
         case "note": return .note(optional)
         case "appearance": return ["system", "light", "dark"].contains(arg) ? .appearance(arg) : nil
         case "setting":
