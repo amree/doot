@@ -9,10 +9,13 @@ public struct MenuState: Equatable, Sendable {
     public var hasOverdue: Bool
     public var view: ViewKind
     public var popover: Bool
+    /// The open card or a selected row has a link.
+    public var hasLink: Bool
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
-                popover: Bool = false) {
-        (self.selected, self.editing, self.hasOverdue, self.view, self.popover) = (selected, editing, hasOverdue, view, popover)
+                popover: Bool = false, hasLink: Bool = false) {
+        (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink) =
+            (selected, editing, hasOverdue, view, popover, hasLink)
     }
 
     /// The Task menu (Mark as…, Set Date, Due Today, Due Tomorrow, Clear
@@ -25,6 +28,8 @@ public struct MenuState: Equatable, Sendable {
     public var rescheduleEnabled: Bool { hasOverdue && !popover }
     /// File > Open Task: one row selected and no card open.
     public var openEnabled: Bool { selected == 1 && !editing }
+    /// File > Open Link (⌘O): the target has a link (PLAN 8.6).
+    public var openLinkEnabled: Bool { hasLink && !popover }
     /// File > Close Task (⌘↩).
     public var closeEnabled: Bool { editing }
 }

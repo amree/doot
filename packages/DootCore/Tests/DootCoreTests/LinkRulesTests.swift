@@ -496,3 +496,21 @@ private func u(_ s: String) -> URL { URL(string: s)! }
         #expect(t < .seconds(2))
     }
 }
+
+@Suite struct PasteboardTitleTests {
+    @Test func urlNameThenWebURLsWithTitles() {
+        #expect(LinkRules.pasteboardTitle(urlName: "Fix retry", urlsWithTitles: nil) == "Fix retry")
+        #expect(LinkRules.pasteboardTitle(urlName: nil, urlsWithTitles: [["https://a.com"], ["A page"]]) == "A page")
+        #expect(LinkRules.pasteboardTitle(urlName: "https://a.com", urlsWithTitles: [["https://a.com"], ["A page"]]) == "A page")
+        #expect(LinkRules.pasteboardTitle(urlName: "  ", urlsWithTitles: [["https://a.com"]]) == nil)
+    }
+}
+
+@Suite struct CanOpenTests {
+    @Test func onlyStoredSchemes() {
+        #expect(LinkRules.canOpen(URL(string: "https://a.com")!))
+        #expect(LinkRules.canOpen(URL(string: "message://%3Ca@b%3E")!))
+        #expect(!LinkRules.canOpen(URL(string: "file:///Applications/Calculator.app")!))
+        #expect(!LinkRules.canOpen(URL(string: "javascript:alert(1)")!))
+    }
+}

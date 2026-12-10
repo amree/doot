@@ -1,0 +1,553 @@
+import Foundation
+import Testing
+@testable import DootCore
+
+/// M5 in the shared draft: the link chip, its title, the fetch, and the
+/// Linear touches (⇧Return keeps the date, "Added: …", mixed paste).
+/// Today is Thursday 10 December 2026.
+@MainActor @Suite struct LinkDraftTests {
+    let cal = calendar()
+    let linear = "https://linear.app/acme/issue/ENG-482/fix-webhook-retry"
+
+    func draft(_ text: String = "", fetch: Bool = true) -> CaptureDraft {
+        var d = CaptureDraft(today: cal.at(2026, 12, 10, 9), calendar: cal)
+        d.fetchEnabled = fetch
+        d.type(text)
+        return d
+    }
+
+    func page(_ title: String, status: Int = 200, final: String? = nil) -> LinkFetch {
+        LinkFetch(html: "<html><head><title>\(title)</title></head>", finalURL: final.flatMap(URL.init(string:)), status: status)
+    }
+
+    func hints(_ d: CaptureDraft) -> String {
+        d.hints.map { ($0.keys + [$0.label]).joined(separator: " ") }.joined(separator: " | ")
+    }
+
+    // MARK: Paste
+
+    @Test func pastedLinkBecomesChipWithHostTitleAndAsksForAFetch() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear)
+        #expect(d.link?.url.absoluteString == linear)
+        #expect(d.text == "ENG-482 Fix webhook retry")
+        #expect(request?.url.absoluteString == linear)
+        #expect(request?.provisional == "ENG-482 Fix webhook retry")
+        #expect(d.linkStatus == "Fetching title…")
+        #expect(d.link?.label == "linear.app/…/ENG-482/fix-webhook-retry")
+    }
+
+    @Test func clipboardTitleWinsAndNothingIsFetched() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear, clipboardTitle: "Fix the webhook retry · Linear issue")
+        #expect(d.text == "Fix the webhook retry · Linear issue")
+        #expect(request == nil)
+        #expect(d.linkStatus == nil)
+    }
+
+    @Test func clipboardTitleThatIsTheLinkAgainIsIgnored() {
+        var d = draft()
+        #expect(d.paste(before: "", after: linear, clipboardTitle: linear) != nil)
+        #expect(d.text == "ENG-482 Fix webhook retry")
+    }
+
+    @Test func settingOffMeansNoFetch() {
+        var d = draft(fetch: false)
+        #expect(d.paste(before: "", after: linear) == nil)
+        #expect(d.text == "ENG-482 Fix webhook retry")
+        #expect(d.linkStatus == nil)
+    }
+
+    @Test(arguments: ["message://%3C0A1B2C@mail.example.com%3E", "slack://channel?team=T1&id=C1"])
+    func mailAndSlackLinksAreNeverFetched(link: String) {
+        var d = draft()
+        #expect(d.paste(before: "", after: link) == nil)
+        #expect(d.link != nil)
+    }
+
+    @Test func mixedPastePutsTheLinkInTheChipAndTheRestInTheTitle() {
+        var d = draft()
+        let request = d.paste(before: "", after: "fix this \(linear) please")
+        #expect(d.link?.url.absoluteString == linear)
+        #expect(d.text == "fix this please")
+        #expect(request == nil)
+        #expect(d.save(keepOpen: false) == .save(title: "fix this please", due: nil, url: URL(string: linear), close: true))
+    }
+
+    @Test func linkPastedAfterTypedTextKeepsTheTypedTitle() {
+        var d = draft("Review ")
+        #expect(d.paste(before: "Review ", after: "Review " + linear) == nil)
+        #expect(d.text == "Review ")
+        #expect(d.save(keepOpen: false) == .save(title: "Review", due: nil, url: URL(string: linear), close: true))
+    }
+
+    @Test func pastedTitleIsNotReadForDates() {
+        var d = draft()
+        d.paste(before: "", after: "https://example.com/notes", clipboardTitle: "Notes for Friday")
+        #expect(d.match == nil)
+        d.type(" fri")
+        #expect(d.chipText == "Fri 11 Dec")
+        #expect(d.save(keepOpen: false) == .save(title: "Notes for Friday", due: CalendarDay(year: 2026, month: 12, day: 11),
+                                                 url: URL(string: "https://example.com/notes"), close: true))
+    }
+
+    @Test func pasteWithoutALinkIsPlainTextNotReadForDates() {
+        var d = draft()
+        #expect(d.paste(before: "", after: "Plan for Friday") == nil)
+        #expect(d.link == nil)
+        #expect(d.match == nil)
+    }
+
+    // MARK: Typed links
+
+    @Test func typedLinkBecomesTheChipAtTheSpace() {
+        var d = draft("https://github.com/acme/api/issues/42")
+        #expect(d.link == nil)
+        let request = d.setText(d.text + " ")
+        #expect(d.link?.url.absoluteString == "https://github.com/acme/api/issues/42")
+        #expect(d.text == "acme/api#42")
+        #expect(request != nil)
+    }
+
+    @Test func typedLinkAfterWordsLeavesTheWords() {
+        var d = draft("check https://example.com/a")
+        #expect(d.setText(d.text + " ") == nil)
+        #expect(d.text == "check ")
+        #expect(d.link?.url.absoluteString == "https://example.com/a")
+    }
+
+    @Test func typedLinkWithNoSpaceIsFoundOnSave() {
+        var d = draft("see https://example.com/docs/setup")
+        #expect(d.save(keepOpen: false) == .save(title: "see", due: nil, url: URL(string: "https://example.com/docs/setup"), close: true))
+        var e = draft("https://example.com/docs/setup")
+        #expect(e.save(keepOpen: false) == .save(title: "example.com · docs/setup", due: nil,
+                                                 url: URL(string: "https://example.com/docs/setup"), close: true))
+    }
+
+    // MARK: The fetch and "user edited"
+
+    @Test func fetchedTitleReplacesTheUntouchedTitle() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear)!
+        let taken = d.fetched(request, page("Fix webhook retry with backoff"))
+        #expect(taken)
+        #expect(d.text == "Fix webhook retry with backoff")
+        #expect(d.linkStatus == nil)
+        #expect(d.save(keepOpen: false) == .save(title: "Fix webhook retry with backoff", due: nil, url: URL(string: linear), close: true))
+    }
+
+    @Test func fetchedTitleKeepsWordsTypedAfterIt() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear)!
+        d.type(" fri")
+        let taken = d.fetched(request, page("Webhook retry"))
+        #expect(taken)
+        #expect(d.text == "Webhook retry fri")
+        #expect(d.chipText == "Fri 11 Dec")
+    }
+
+    @Test func editedTitleIsNotReplaced() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear)!
+        d.setText("ENG-482 my words")
+        let taken = d.fetched(request, page("Webhook retry"))
+        #expect(taken)
+        #expect(d.text == "ENG-482 my words")
+        #expect(d.linkStatus == nil)
+    }
+
+    @Test func loginPageOrErrorKeepsTheHostTitle() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear)!
+        d.fetched(request, page("Log in to Linear"))
+        #expect(d.text == "ENG-482 Fix webhook retry")
+        var e = draft()
+        let r2 = e.paste(before: "", after: linear)!
+        e.fetched(r2, page("Webhook retry", status: 404))
+        #expect(e.text == "ENG-482 Fix webhook retry")
+        var f = draft()
+        let r3 = f.paste(before: "", after: linear)!
+        f.fetched(r3, page("Acme", final: "https://linear.app/login"))
+        #expect(f.text == "ENG-482 Fix webhook retry")
+    }
+
+    @Test func failedFetchStopsTheSpinner() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear)!
+        let taken = d.fetched(request, nil)
+        #expect(taken)
+        #expect(d.linkStatus == nil)
+        #expect(d.text == "ENG-482 Fix webhook retry")
+    }
+
+    @Test func staleResultIsNotTheDraftsAfterRemovalOrSave() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear)!
+        d.removeLink()
+        let taken = d.fetched(request, page("X"))
+        #expect(!taken)
+        #expect(d.text == "ENG-482 Fix webhook retry")
+        var e = draft()
+        let r2 = e.paste(before: "", after: linear)!
+        _ = e.save(keepOpen: true)
+        let takenByNext = e.fetched(r2, page("X"))
+        #expect(!takenByNext)
+        #expect(e.text == "")
+    }
+
+    @Test func lateTitleIsTheFetchedOneOrNil() {
+        var d = draft()
+        let request = d.paste(before: "", after: linear)!
+        #expect(CaptureDraft.lateTitle(request, page("Webhook retry")) == "Webhook retry")
+        #expect(CaptureDraft.lateTitle(request, page("Sign in")) == nil)
+        #expect(CaptureDraft.lateTitle(request, nil) == nil)
+    }
+
+    // MARK: Chips and hints
+
+    @Test func backspaceRemovesTheLinkThenTheDate() {
+        var d = draft("call fri")
+        d.paste(before: d.text, after: d.text + " " + linear)
+        #expect(hints(d) == "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard")
+        d.removeLastChip()
+        #expect(d.link == nil)
+        #expect(d.chipText == "Fri 11 Dec")
+        #expect(hints(d) == "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard")
+        d.removeLastChip()
+        #expect(d.chipText == nil)
+        #expect(d.text == "call fri")
+    }
+
+    @Test func linkWithNoTextSavesItsHostTitleAndShowsSave() {
+        var d = draft()
+        d.paste(before: "", after: linear)
+        d.setText("")
+        #expect(hints(d) == "⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard")
+        #expect(d.save(keepOpen: false) == .save(title: "ENG-482 Fix webhook retry", due: nil, url: URL(string: linear), close: true))
+    }
+
+    @Test func clipboardHintOnlyOnAnEmptyField() {
+        var d = draft()
+        d.clipboardHasLink = true
+        #expect(d.clipboardHint == "Link on clipboard: press ⌘V")
+        d.type("x")
+        #expect(d.clipboardHint == nil)
+        d.setText("")
+        d.paste(before: "", after: linear)
+        #expect(d.clipboardHint == nil)
+    }
+
+    // MARK: ⇧Return (Linear touches 2 and 3)
+
+    @Test func addAnotherKeepsTheDateChipAndSaysWhatWasAdded() {
+        var d = draft("Call bank fri")
+        d.paste(before: d.text, after: d.text + " " + linear)
+        let fri = CalendarDay(year: 2026, month: 12, day: 11)
+        #expect(d.save(keepOpen: true) == .save(title: "Call bank", due: fri, url: URL(string: linear), close: false))
+        #expect(d.text == "")
+        #expect(d.link == nil)
+        #expect(d.chipText == "Fri 11 Dec")
+        #expect(d.added == "Call bank")
+        #expect(d.announcement == "Added: Call bank")
+        #expect(hints(d) == "⌫ Remove date | Esc Close")
+        d.type("Pay rent")
+        #expect(d.added == nil)
+        #expect(d.save(keepOpen: false) == .save(title: "Pay rent", due: fri, url: nil, close: true))
+        #expect(d.chipText == nil)
+    }
+
+    @Test func keptDateGivesWayToATypedOneAndGoesWithBackspace() {
+        var d = draft("A fri")
+        _ = d.save(keepOpen: true)
+        d.type("B tomorrow")
+        #expect(d.chipText == "Fri 11 Dec")
+        d.setText("B next fri")
+        #expect(d.chipText == "Fri 18 Dec")
+        var e = draft("A fri")
+        _ = e.save(keepOpen: true)
+        e.removeLastChip()
+        #expect(e.chipText == nil)
+        e.type("B")
+        #expect(e.save(keepOpen: false) == .save(title: "B", due: nil, url: nil, close: true))
+    }
+
+    @Test func addAnotherWithoutADateKeepsNone() {
+        var d = draft("A")
+        _ = d.save(keepOpen: true)
+        #expect(d.chipText == nil)
+        d.dismissAdded()
+        #expect(d.added == nil)
+    }
+
+    @Test func escDiscardsTheKeptDateToo() {
+        var d = draft("A fri")
+        _ = d.save(keepOpen: true)
+        #expect(d.discard() == nil)
+        #expect(d.chipText == nil)
+    }
+}
+
+/// The ⌘N card's side of M5, through `ListState`.
+@MainActor @Suite struct ListStateLinkTests {
+    let linear = "https://linear.app/acme/issue/ENG-482/fix-webhook-retry"
+
+    @Test func pasteIntoTheCardIsAPasteNotTyping() {
+        // Review features should-fix 2: pasted words are not read as a date.
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.state.pasteIntoDraft(before: "", after: "Plan for Friday")
+        #expect(h.state.editor?.draft?.match == nil)
+        h.returnKey()
+        #expect(h.due("Plan for Friday") == nil)
+    }
+
+    @Test func cardPasteMakesALinkedTaskAndAsksForAFetchOnlyWhenOn() {
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        #expect(h.state.pasteIntoDraft(before: "", after: linear) == nil)
+        h.esc()
+        h.state.fetchLinkTitles = true
+        h.newTask()
+        #expect(h.state.pasteIntoDraft(before: "", after: "https://github.com/acme/web/pull/7") != nil)
+        h.returnKey()
+        #expect(h.record("acme/web#7")?.url == URL(string: "https://github.com/acme/web/pull/7"))
+    }
+
+    @Test func lateFetchRenamesTheSavedTaskOnlyIfItsTitleIsUnchanged() {
+        var h = Harness()
+        h.state.fetchLinkTitles = true
+        h.show(.inbox)
+        h.newTask()
+        let request = h.state.pasteIntoDraft(before: "", after: linear)!
+        h.returnKey()
+        let page = LinkFetch(html: "<title>Webhook retry</title>", finalURL: nil, status: 200)
+        h.run { $0.linkFetched(request, page, $1) }
+        #expect(h.record("Webhook retry")?.url == URL(string: linear))
+        #expect(h.undoName == "Undo New Task")
+        // Renamed by hand first: left alone.
+        h.newTask()
+        let r2 = h.state.pasteIntoDraft(before: "", after: "https://example.com/a/b")!
+        h.setDraft("Mine")
+        h.returnKey()
+        h.run { $0.linkFetched(r2, page, $1) }
+        #expect(h.record("Mine") != nil)
+    }
+
+    @Test func fetchForTheOpenCardGoesToItsDraft() {
+        var h = Harness()
+        h.state.fetchLinkTitles = true
+        h.newTask()
+        let request = h.state.pasteIntoDraft(before: "", after: linear)!
+        h.run { $0.linkFetched(request, LinkFetch(html: "<title>Webhook retry</title>", finalURL: nil, status: 200), $1) }
+        #expect(h.editing == "Webhook retry")
+        #expect(h.last.changes.isEmpty)
+    }
+
+    @Test func undoOfADiscardMidFetchHasNoSpinner() {
+        var h = Harness()
+        h.state.fetchLinkTitles = true
+        h.newTask()
+        h.state.pasteIntoDraft(before: "", after: linear)
+        h.esc()
+        h.undo()
+        #expect(h.state.editor?.draft?.link != nil)
+        #expect(h.state.editor?.draft?.linkStatus == nil)
+    }
+
+    @Test func addAnotherInTheCardTakesTheDraftsOwnDecision() {
+        // Review features should-fix 1: one ⇧Return path for the panel and the card.
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("call bank fri")
+        h.run { [clock = h.clock] in $0.addAnother(now: clock, $1) }
+        #expect(h.due("call bank") == "2026-12-11")
+        #expect(h.state.view == .inbox)
+        #expect(h.state.editor?.isNew == true)
+        #expect(h.state.editor?.draft?.chipText == "Fri 11 Dec")
+        #expect(h.state.editor?.draft?.added == "call bank")
+        #expect(h.undoName == "Undo New Task")
+        h.type("pay rent")
+        h.closeQuietly()
+        #expect(h.due("pay rent") == "2026-12-11")
+    }
+
+    @Test func addAnotherWithNothingTypedDoesNothing() {
+        var h = Harness()
+        h.newTask()
+        let before = h.tasks.count
+        h.run { [clock = h.clock] in $0.addAnother(now: clock, $1) }
+        #expect(h.tasks.count == before)
+        #expect(h.state.editor?.isNew == true)
+    }
+
+    @Test func removeChipInTheCardTakesTheLinkFirst() {
+        var h = Harness()
+        h.newTask()
+        h.type("call fri ")
+        h.state.pasteIntoDraft(before: "call fri ", after: "call fri " + linear)
+        h.state.removeDraftChip()
+        #expect(h.state.editor?.draft?.link == nil)
+        #expect(h.state.editor?.draft?.chipText == "Fri 11 Dec")
+        h.state.removeDraftChip()
+        #expect(h.state.editor?.draft?.chipText == nil)
+    }
+
+    @Test func closingQuietlyKeepsTheWindowWhereItIs() {
+        // Review features should-fix 2 (the follow mutant); since the user's
+        // M5 decision no close moves the window.
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("call bank fri")
+        h.closeQuietly()
+        #expect(h.state.view == .inbox)
+        #expect(h.due("call bank") == "2026-12-11")
+    }
+
+    @Test func openNewCardTakesTheNewDay() {
+        // Review features should-fix 2: a day change reaches the open draft.
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.dayChanged(2026, 12, 11)
+        h.type("review fri")
+        #expect(h.state.editor?.draft?.chipText == "Fri 18 Dec")
+    }
+
+    @Test func openLinkTargetsAndMenu() {
+        var h = Harness()
+        h.show(.inbox)
+        h.select("acme/api#42 Crash on launch")
+        #expect(h.state.links(h.tasks) == [URL(string: "https://github.com/acme/api/issues/42")!])
+        #expect(h.state.menuState(h.tasks).openLinkEnabled)
+        h.select("Call the bank")
+        #expect(h.state.links(h.tasks).isEmpty)
+        #expect(!h.state.menuState(h.tasks).openLinkEnabled)
+        h.select("acme/api#42 Crash on launch", "Slack message (acme)", "Call the bank")
+        #expect(h.state.links(h.tasks).count == 2)
+        h.select("acme/api#42 Crash on launch")
+        h.popover()
+        #expect(!h.state.menuState(h.tasks).openLinkEnabled)
+    }
+}
+
+/// The fetch's own rules, and the URLSession fetcher against a stub
+/// `URLProtocol` (no network).
+@Suite(.serialized) struct LinkFetchTests {
+    @Test func gate() {
+        #expect(LinkFetch.shouldFetch(URL(string: "https://a.com")!, enabled: true))
+        #expect(LinkFetch.shouldFetch(URL(string: "HTTP://a.com")!, enabled: true))
+        #expect(!LinkFetch.shouldFetch(URL(string: "https://a.com")!, enabled: false))
+        #expect(!LinkFetch.shouldFetch(URL(string: "message://%3Ca@b%3E")!, enabled: true))
+        #expect(!LinkFetch.shouldFetch(URL(string: "slack://channel?id=1")!, enabled: true))
+    }
+
+    @Test func redirectsOnlyToWebSchemes() {
+        #expect(LinkFetch.allowsRedirect(to: URL(string: "https://b.com")))
+        #expect(!LinkFetch.allowsRedirect(to: URL(string: "file:///etc/passwd")))
+        #expect(!LinkFetch.allowsRedirect(to: URL(string: "ftp://b.com")))
+        #expect(!LinkFetch.allowsRedirect(to: nil))
+    }
+
+    @Test func decodeByCharset() {
+        #expect(LinkFetch.decode(Data("café".utf8), charset: nil) == "café")
+        #expect(LinkFetch.decode(Data([0x63, 0x61, 0x66, 0xE9]), charset: "iso-8859-1") == "café")
+        #expect(LinkFetch.decode(Data("x".utf8), charset: "no-such-charset") == nil)
+        // Cut mid-character at the cap.
+        #expect(LinkFetch.decode(Data("ab".utf8) + Data([0xC3]), charset: "utf-8") == "ab")
+    }
+
+    @Test func configurationHasNoCookiesNoCacheAndTheTimeout() {
+        let c = LinkFetch.configuration()
+        #expect(c.httpCookieStorage == nil)
+        #expect(!c.httpShouldSetCookies)
+        #expect(c.urlCache == nil)
+        #expect(c.timeoutIntervalForResource == 5)
+    }
+
+    func fetcher() -> SessionLinkFetcher {
+        SessionLinkFetcher(configuration: LinkFetch.configuration(protocolClasses: [StubProtocol.self]))
+    }
+
+    @Test func fetchesTheHeadAndStatus() async {
+        StubProtocol.reset()
+        let r = await fetcher().fetch(URL(string: "https://stub.test/page")!)
+        #expect(r?.status == 200)
+        #expect(r.flatMap(\.html).flatMap(LinkRules.pageTitle) == "Stub page")
+        #expect(StubProtocol.requests == ["https://stub.test/page"])
+    }
+
+    @Test func stopsAtTheEndOfTheHeadOnAHugeBody() async {
+        StubProtocol.reset()
+        let r = await fetcher().fetch(URL(string: "https://stub.test/huge")!)
+        #expect(r?.html.map { $0.utf8.count <= LinkFetch.maxBytes } == true)
+        #expect(r.flatMap(\.html).flatMap(LinkRules.pageTitle) == "Huge")
+    }
+
+    @Test func followsAWebRedirectAndReportsWhereItEnded() async {
+        StubProtocol.reset()
+        let r = await fetcher().fetch(URL(string: "https://stub.test/redirect")!)
+        #expect(r?.finalURL?.absoluteString == "https://stub.test/login")
+        #expect(StubProtocol.requests == ["https://stub.test/redirect", "https://stub.test/login"])
+        #expect(LinkRules.title(clipboard: nil, url: URL(string: "https://stub.test/redirect")!,
+                                fetched: r?.html.flatMap(LinkRules.pageTitle), finalURL: r?.finalURL, status: r?.status)
+                == "stub.test · redirect")
+    }
+
+    @Test func refusesARedirectToAnotherScheme() async {
+        StubProtocol.reset()
+        let r = await fetcher().fetch(URL(string: "https://stub.test/to-file")!)
+        #expect(r?.status == 302)
+        #expect(StubProtocol.requests == ["https://stub.test/to-file"])
+    }
+
+    @Test func neverFetchesANonWebLink() async {
+        StubProtocol.reset()
+        #expect(await fetcher().fetch(URL(string: "file:///etc/hosts")!) == nil)
+        #expect(StubProtocol.requests.isEmpty)
+    }
+}
+
+/// Serves fixtures for any host: /page, /huge (a head, then 2 MB), /redirect
+/// (302 to /login), /to-file (302 to file:), anything else 404.
+final class StubProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var requests: [String] = []
+    static func reset() { requests = [] }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url, let client else { return }
+        Self.requests.append(url.absoluteString)
+        func respond(_ status: Int, _ headers: [String: String] = [:], _ body: Data = Data()) {
+            let r = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                                    headerFields: ["Content-Type": "text/html; charset=utf-8"].merging(headers) { $1 })!
+            client.urlProtocol(self, didReceive: r, cacheStoragePolicy: .notAllowed)
+            client.urlProtocol(self, didLoad: body)
+            client.urlProtocolDidFinishLoading(self)
+        }
+        func redirect(to target: String) {
+            let r = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": target])!
+            client.urlProtocol(self, wasRedirectedTo: URLRequest(url: URL(string: target)!), redirectResponse: r)
+            // Refused: the redirect response is the answer.
+            if !LinkFetch.allowsRedirect(to: URL(string: target)) {
+                client.urlProtocol(self, didReceive: r, cacheStoragePolicy: .notAllowed)
+                client.urlProtocolDidFinishLoading(self)
+            }
+        }
+        switch url.path() {
+        case "/page": respond(200, [:], Data("<html><head><title>Stub page</title></head><body>x</body></html>".utf8))
+        case "/huge": respond(200, [:], Data("<html><head><title>Huge</title></head>".utf8) + Data(repeating: 0x41, count: 2_000_000))
+        case "/redirect": redirect(to: "https://stub.test/login")
+        case "/login": respond(200, [:], Data("<title>Acme</title>".utf8))
+        case "/to-file": redirect(to: "file:///etc/hosts")
+        default: respond(404)
+        }
+    }
+
+    override func stopLoading() {}
+}

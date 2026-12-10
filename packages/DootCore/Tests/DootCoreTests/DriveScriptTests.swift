@@ -128,4 +128,23 @@ import Testing
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect active maybe") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect hotkey pressed") }
     }
+
+    @Test func parsesLinkSteps() throws {
+        let steps = try DriveStep.parse("""
+        paste https://linear.app/a/issue/ENG-1
+        paste see https://a.com | A page
+        clipboard link
+        expect link "linear.app/a/issue/ENG-1"
+        expect link none
+        expect added "Call"
+        expect fetches 1
+        expect requests 2
+        expect opened none
+        """)
+        #expect(steps == [.paste("https://linear.app/a/issue/ENG-1", title: nil), .paste("see https://a.com", title: "A page"),
+                          .clipboard(true), .expect(.link("linear.app/a/issue/ENG-1")), .expect(.link(nil)),
+                          .expect(.added("Call")), .expect(.fetches(1)), .expect(.requests(2)), .expect(.opened(nil))])
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("clipboard maybe") }
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect fetches x") }
+    }
 }

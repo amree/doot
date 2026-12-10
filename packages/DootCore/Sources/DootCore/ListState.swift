@@ -33,6 +33,17 @@ public struct ListState: Equatable, Sendable {
     /// changes or the day ends, as a Done row stays (DECISIONS, M4.5 review
     /// fixes). So a second P toggles the same row back.
     public private(set) var keptInPlace: Set<UUID> = []
+    /// New tasks saved in a view their date does not belong to ("call bank
+    /// fri" in the Inbox): they stay in that view, grey with their date,
+    /// until the view changes or the day ends, as a started row does
+    /// (confirmed by the user, M5; it replaced "Return follows the task").
+    public private(set) var keptNew: [UUID: ViewKind] = [:]
+
+    /// A row kept where it is though its home is elsewhere: drawn grey.
+    public func isKeptInPlace(_ id: UUID) -> Bool { keptInPlace.contains(id) || keptNew[id] != nil }
+
+    /// Settings > Fetch Link Titles, handed to the new task's draft.
+    public var fetchLinkTitles = false
 
     /// The open card.
     public enum Editor: Equatable, Sendable {
@@ -87,7 +98,7 @@ public struct ListState: Equatable, Sendable {
 
     func info(_ t: TaskRecord) -> TaskInfo {
         TaskInfo(id: t.id, status: t.status, due: t.due?.start(in: calendar), createdAt: t.createdAt,
-                 completedAt: t.completedAt)
+                 completedAt: t.completedAt, keptIn: keptNew[t.id])
     }
 
     /// The sections of a view (this one by default), top to bottom.
@@ -111,7 +122,7 @@ public struct ListState: Equatable, Sendable {
 
     public func menuState(_ tasks: [TaskRecord]) -> MenuState {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
-                  popover: datePopoverID != nil)
+                  popover: datePopoverID != nil, hasLink: !links(tasks).isEmpty)
     }
 
     // MARK: Navigation and clock
@@ -141,6 +152,7 @@ public struct ListState: Equatable, Sendable {
         today = now
         keptInProgress = []
         keptInPlace = []
+        keptNew = [:]
         if case .newTask(let id, var d) = editor {
             d.today = now
             editor = .newTask(id: id, draft: d)
@@ -155,13 +167,47 @@ public struct ListState: Equatable, Sendable {
     public mutating func newTask(id: UUID = UUID(), now: Date, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { s, w in
             s.closeEditor(&w)
-            s.datePopoverID = nil
-            if s.view == .done { s.show(.inbox, &w) }
-            let due = ViewRules.newTaskDue(s.view, now: s.today, calendar: s.calendar).map { CalendarDay($0, calendar: s.calendar) }
-            w.write(.insert(TaskRecord(id: id, title: "", due: due, createdAt: now)))
-            s.selection = [id]
-            s.editor = .newTask(id: id, draft: CaptureDraft(today: s.today, calendar: s.calendar, defaultDue: due))
+            s.openNew(id: id, now: now, draft: CaptureDraft(today: s.today, calendar: s.calendar), &w)
         }
+    }
+
+    /// ⇧Return in a new task's card: save it by the draft's own ⇧Return
+    /// decision (`CaptureDraft.save(keepOpen: true)`, the panel's too: the
+    /// date chip carries over, "Added: …") and open the next new task below.
+    /// The window stays in this view. Nothing typed: nothing happens (the
+    /// owner beeps), as in the panel.
+    public mutating func addAnother(id: UUID = UUID(), now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            guard case .newTask(let old, var draft) = s.editor, var record = w.record(old) else {
+                s.closeEditor(&w)
+                return s.openNew(id: id, now: now, draft: CaptureDraft(today: s.today, calendar: s.calendar), &w)
+            }
+            draft.defaultDue = record.due
+            guard case .save(let title, let due, let url, _) = draft.save(keepOpen: true) else { return }
+            (record.title, record.due, record.url) = (title, due, url)
+            s.keepNew(record)
+            w.write(.update(record))
+            w.register("New Task", .remove([old]))
+            s.editor = nil
+            s.openNew(id: id, now: now, draft: draft, &w)
+        }
+    }
+
+    /// A new task whose date belongs in another view stays in this one.
+    private mutating func keepNew(_ record: TaskRecord) {
+        if ViewRules.home(info(record), now: today, calendar: calendar) != view { keptNew[record.id] = view }
+    }
+
+    /// Adds a row dated to stay in this view (PLAN 3.4) and opens `draft` on it.
+    private mutating func openNew(id: UUID, now: Date, draft: CaptureDraft, _ w: inout Work) {
+        datePopoverID = nil
+        if view == .done { show(.inbox, &w) }
+        let due = ViewRules.newTaskDue(view, now: today, calendar: calendar).map { CalendarDay($0, calendar: calendar) }
+        w.write(.insert(TaskRecord(id: id, title: "", due: due, createdAt: now)))
+        selection = [id]
+        var d = draft
+        (d.today, d.calendar, d.defaultDue) = (today, calendar, due)
+        editor = .newTask(id: id, draft: d)
     }
 
     /// Return or double-click on a row: open it as a card (the selected row
@@ -176,23 +222,55 @@ public struct ListState: Equatable, Sendable {
         }
     }
 
-    /// The title field's text.
-    public mutating func setDraft(_ text: String) {
-        editor?.text = text
+    /// The title field's text. A new task's draft may ask for a link fetch.
+    @discardableResult
+    public mutating func setDraft(_ text: String) -> CaptureDraft.FetchRequest? {
+        guard editor?.isNew == true else { editor?.text = text; return nil }
+        return editDraft { $0.setText(text) } ?? nil
     }
 
-    /// ⌫ at the start of a new task's title, or the chip's x.
-    public mutating func removeDraftDate() {
-        guard case .newTask(let id, var d) = editor else { return }
-        d.removeDate()
-        editor = .newTask(id: id, draft: d)
+    /// The date chip's x.
+    public mutating func removeDraftDate() { editDraft { $0.removeDate() } }
+    /// The link chip's x.
+    public mutating func removeDraftLink() { editDraft { $0.removeLink() } }
+    /// ⌫ at the start of a new task's title: the link chip, then the date.
+    public mutating func removeDraftChip() { editDraft { $0.removeLastChip() } }
+    /// The "Added: …" line timed out.
+    public mutating func dismissAdded() { editDraft { $0.dismissAdded() } }
+
+    /// A paste into a new task's title: the pasted words are not read as a
+    /// date, and a link becomes the chip (`CaptureDraft.paste`).
+    @discardableResult
+    public mutating func pasteIntoDraft(before: String, after: String, clipboardTitle: String? = nil) -> CaptureDraft.FetchRequest? {
+        guard editor?.isNew == true else { return setDraft(after) }
+        return editDraft { $0.paste(before: before, after: after, clipboardTitle: clipboardTitle) } ?? nil
     }
 
-    /// ⌘V into a new task's title: the pasted words are not read as a date.
-    public mutating func pasteIntoDraft(before: String, after: String) {
-        guard case .newTask(let id, var d) = editor else { return setDraft(after) }
-        d.paste(before: before, after: after)
+    /// A link fetch came back: the open draft takes it if it still waits for
+    /// it; else a saved task with that link whose title is still the
+    /// provisional one is renamed (paste, then Return before the fetch
+    /// ended). No undo step: the user did not do it.
+    public mutating func linkFetched(_ request: CaptureDraft.FetchRequest, _ result: LinkFetch?,
+                                     _ tasks: [TaskRecord]) -> ListEffect {
+        if editDraft({ $0.fetched(request, result) }) == true { return ListEffect() }
+        guard let title = CaptureDraft.lateTitle(request, result) else { return ListEffect() }
+        let changes = tasks.filter { $0.url == request.url && $0.title == request.provisional && $0.id != editingID }
+            .map { t -> StoreChange in var t = t; t.title = title; return .update(t) }
+        return ListEffect(changes: changes)
+    }
+
+    /// The links ⌘O opens: those of the open card, else of the selected rows.
+    public func links(_ tasks: [TaskRecord]) -> [URL] {
+        targets(nil, tasks).compactMap(\.url)
+    }
+
+    @discardableResult
+    private mutating func editDraft<R>(_ change: (inout CaptureDraft) -> R) -> R? {
+        guard case .newTask(let id, var d) = editor else { return nil }
+        d.fetchEnabled = fetchLinkTitles
+        let r = change(&d)
         editor = .newTask(id: id, draft: d)
+        return r
     }
 
     /// The undo of a discarded new task opens its card on the next turn.
@@ -203,14 +281,10 @@ public struct ListState: Equatable, Sendable {
     /// Return, ⌘↩, focus leaving the field, quitting, closing the window:
     /// keep the title (Esc is `cancelEditor`). An empty new task is
     /// discarded; an emptied existing title is left as it was. A new task's
-    /// typed date wins over the view's; with `follow` (Return, ⌘↩) the
-    /// window then shows the task in its view, as undo does.
-    public mutating func closeEditor(_ tasks: [TaskRecord], follow: Bool = false) -> ListEffect {
-        run(tasks) { s, w in
-            let id = s.editingID
-            s.closeEditor(&w)
-            if follow, let id, w.record(id) != nil, !s.rows(w.tasks).contains(id) { s.reveal([id], &w) }
-        }
+    /// typed date wins over the view's, and the task stays in this view
+    /// (`keptNew`) with the selection on it.
+    public mutating func closeEditor(_ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in s.closeEditor(&w) }
     }
 
     /// Esc in the card (decided 2026-12-10, no confirmation; undo instead).
@@ -223,7 +297,8 @@ public struct ListState: Equatable, Sendable {
             guard let editor = s.editor, let record = w.record(editor.id) else { return s.closeEditor(&w) }
             switch editor {
             case .newTask(let id, var draft):
-                let snapshot = draft
+                var snapshot = draft
+                snapshot.cancelFetch()
                 let typed = draft.discard()
                 var fields = record
                 fields.title = typed ?? ""
@@ -333,8 +408,8 @@ public struct ListState: Equatable, Sendable {
     /// with a date phrase, in the views of its day. No undo step and no
     /// selection change: the capture happens in another app, and the main
     /// window stays as it was (RESEARCH Part 2, 3 and 7).
-    public static func capture(_ title: String, due: CalendarDay?, id: UUID = UUID(), now: Date) -> StoreChange {
-        .insert(TaskRecord(id: id, title: title, due: due, createdAt: now))
+    public static func capture(_ title: String, due: CalendarDay?, url: URL? = nil, id: UUID = UUID(), now: Date) -> StoreChange {
+        .insert(TaskRecord(id: id, title: title, due: due, url: url, createdAt: now))
     }
 
     // MARK: Inside one command
@@ -376,6 +451,7 @@ public struct ListState: Equatable, Sendable {
         lastSelection[view] = selection
         view = kind
         keptInPlace = []
+        keptNew = [:]
         selection = ListRules.ensureSelection(lastSelection[kind] ?? [], in: rows(w.tasks))
     }
 
@@ -387,8 +463,9 @@ public struct ListState: Equatable, Sendable {
         case .newTask(let id, var draft):
             // The record's date is the view's, or one ⌘T gave the open card.
             draft.defaultDue = record.due
-            if case .save(let title, let due, _) = draft.save(keepOpen: false) {
-                (record.title, record.due) = (title, due)
+            if case .save(let title, let due, let url, _) = draft.save(keepOpen: false) {
+                (record.title, record.due, record.url) = (title, due, url)
+                keepNew(record)
                 w.write(.update(record))
                 w.register("New Task", .remove([id]))
             } else {

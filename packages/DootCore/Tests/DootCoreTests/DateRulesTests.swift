@@ -72,10 +72,10 @@ import Testing
     }
 
     @Test func linkChip() {
-        #expect(ListRules.linkChipLabel(URL(string: "https://3.basecamp.com/123/buckets/456/todos/789")) == "3.basecamp.com/…/todos/789")
+        #expect(ListRules.linkChipLabel(URL(string: "https://3.basecamp.com/123/buckets/456/todos/789")) == "basecamp.com/…/todos/789")
         #expect(ListRules.linkChipLabel(URL(string: "https://linear.app/acme")) == "linear.app/acme")
         #expect(ListRules.linkChipLabel(URL(string: "https://www.github.com/")) == "github.com")
-        #expect(ListRules.linkChipLabel(URL(string: "message:abc")) == "message:abc")
+        #expect(ListRules.linkChipLabel(URL(string: "message:abc")) == "Mail")
         #expect(ListRules.linkChipLabel(nil) == nil)
     }
 }

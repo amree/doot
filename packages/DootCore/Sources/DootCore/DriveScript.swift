@@ -21,6 +21,11 @@ import Foundation
 ///     unhide               unhide Doot, as a click on its Dock icon does
 ///     settings reset       the capture shortcut, Fetch Link Titles and Launch
 ///                          at Login back to their defaults
+///     paste <text> | <title>   paste into the focused draft field as ⌘V
+///                          does, without the pasteboard; the optional title
+///                          is what the clipboard would have carried
+///     clipboard link       pretend a link is on the clipboard (or: none), for
+///                          the panel's hint; the pasteboard is never read
 ///     expect …             check the state; a mismatch exits non-zero (`Expectation`)
 public enum DriveStep: Equatable, Sendable {
     case seed(count: Int?)
@@ -40,6 +45,8 @@ public enum DriveStep: Equatable, Sendable {
     case menuItem(String)
     case settingsReset
     case unhide
+    case paste(String, title: String?)
+    case clipboard(Bool)
 
     /// `expect` lines. Titles may be quoted; `none` means nothing.
     public enum Expectation: Equatable, Sendable {
@@ -88,6 +95,16 @@ public enum DriveStep: Equatable, Sendable {
         /// `expect hotkey registered`: the capture hotkey's handler is registered
         /// and its shortcut is held as a system hotkey by this process.
         case hotkeyRegistered
+        /// `expect link "linear.app/…/ENG-482"` or `none`: the draft's link chip.
+        case link(String?)
+        /// `expect added "X"` or `none`: the draft's "Added: …" line.
+        case added(String?)
+        /// `expect fetches 1`: link fetches started since launch.
+        case fetches(Int)
+        /// `expect requests 2`: HTTP requests the stub served (redirects count).
+        case requests(Int)
+        /// `expect opened "https://…"` or `none`: the last link Open Link opened.
+        case opened(String?)
     }
 
     public struct KeyPress: Equatable, Sendable {
@@ -143,6 +160,13 @@ public enum DriveStep: Equatable, Sendable {
             case ("unhide", true): steps.append(.unhide)
             case ("activate", false): steps.append(.activate(rest))
             case ("menuitem", false): steps.append(.menuItem(rest))
+            case ("paste", false):
+                let parts = rest.components(separatedBy: " | ")
+                guard parts.count <= 2 else { throw fail }
+                steps.append(.paste(parts[0], title: parts.count == 2 ? parts[1] : nil))
+            case ("clipboard", false):
+                guard ["link", "none"].contains(rest) else { throw fail }
+                steps.append(.clipboard(rest == "link"))
             case ("settings", false):
                 guard rest == "reset" else { throw fail }
                 steps.append(.settingsReset)
@@ -197,6 +221,11 @@ public enum DriveStep: Equatable, Sendable {
         case "window": return .window(arg)
         case "mainwindow": return ["shown", "hidden"].contains(arg) ? .mainWindow(arg == "shown") : nil
         case "hotkey": return arg == "registered" ? .hotkeyRegistered : nil
+        case "link": return .link(optional)
+        case "added": return .added(optional)
+        case "fetches": return Int(arg).map(Expectation.fetches)
+        case "requests": return Int(arg).map(Expectation.requests)
+        case "opened": return .opened(optional)
         case "setting":
             let parts = arg.split(separator: " ").map(String.init)
             guard parts.count == 2, ["fetch", "login"].contains(parts[0]), ["on", "off"].contains(parts[1]) else { return nil }

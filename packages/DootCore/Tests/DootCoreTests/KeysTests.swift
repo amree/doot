@@ -25,6 +25,12 @@ import Testing
         #expect(action("v", shift: true) == .toField)
     }
 
+    @Test func cmdReturnSaves() {
+        // Linear touch 1: ⌘↩ is Return in the panel.
+        #expect(action("\r", keyCode: 36) == .save)
+        #expect(action("\r", keyCode: 36, shift: true) == .toField)
+    }
+
     @Test func cmdDeleteMatchesU7FAndU8() {
         #expect(action("\u{7f}") == .send("deleteToBeginningOfLine:"))
         #expect(action("\u{8}") == .send("deleteToBeginningOfLine:"))
@@ -50,7 +56,7 @@ import Testing
 @Suite struct ListKeysTests {
     @Test func bareKeysMap() {
         let map = ListKeys.keys.map { ListKeys.command($0, shiftOnly: true, editing: false, popover: false) }
-        #expect(map == [.toggleDone, .down, .up, .toggleInProgress, .dueToday, .datePopover])
+        #expect(map == [.toggleDone, .down, .up, .toggleInProgress, .dueToday, .datePopover, .openLink])
     }
 
     @Test func ignoredWhileCardOpen() {

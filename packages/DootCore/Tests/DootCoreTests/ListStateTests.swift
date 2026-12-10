@@ -190,8 +190,10 @@ import Testing
         #expect(h.state.editor?.isNew == true)
     }
 
-    @Test func newTaskReadsADateAndFollowsTheTaskToItsView() {
+    @Test func newTaskReadsADateAndStaysInPlace() {
         // User report: "call bank fri" via ⌘N stayed in the Inbox, words and all.
+        // User decision (M5): saved, it stays in the Inbox, grey with its
+        // date, until the view changes; then it is in Upcoming.
         var h = Harness()
         h.show(.inbox)
         h.newTask()
@@ -199,9 +201,45 @@ import Testing
         #expect(h.state.editor?.draft?.chipText == "Fri 11 Dec")
         h.returnKey()
         #expect(h.due("call bank") == "2026-12-11")
-        #expect(h.state.view == .upcoming)
+        #expect(h.state.view == .inbox)
         #expect(h.selected == ["call bank"])
+        #expect(h.state.isKeptInPlace(h.id("call bank")))
+        #expect(h.counts == [4, 4, 10])
         #expect(h.undoName == "Undo New Task")
+        h.show(.today)
+        h.show(.inbox)
+        #expect(!h.rows.contains("call bank"))
+        #expect(h.rows(.upcoming).contains("call bank"))
+        #expect(!h.state.isKeptInPlace(h.id("call bank")))
+    }
+
+    @Test func keptNewTaskLeavesAtTheDayChange() {
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("call bank fri")
+        h.returnKey()
+        h.dayChanged(2026, 12, 11)
+        #expect(!h.rows.contains("call bank"))
+    }
+
+    @Test func undoOfAKeptNewTaskRemovesIt() {
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("call bank fri")
+        h.returnKey()
+        h.undo()
+        #expect(h.record("call bank") == nil)
+        #expect(h.state.view == .inbox)
+    }
+
+    @Test func newTaskInItsOwnViewIsNotKept() {
+        var h = Harness()
+        h.newTask()
+        h.type("milk")
+        h.returnKey()
+        #expect(!h.state.isKeptInPlace(h.id("milk")))
     }
 
     @Test func newTaskOrdinalAndNextYear() {
@@ -542,7 +580,7 @@ import Testing
 
     @Test func listStateReportsWhatTheMenusNeed() {
         var h = Harness()
-        #expect(h.state.menuState(h.tasks) == MenuState(selected: 1, hasOverdue: true, view: .today))
+        #expect(h.state.menuState(h.tasks) == MenuState(selected: 1, hasOverdue: true, view: .today, hasLink: true))
         h.open()
         #expect(h.state.menuState(h.tasks).editing)
     }

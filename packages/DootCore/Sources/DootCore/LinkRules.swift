@@ -14,6 +14,9 @@ public enum LinkRules {
 
     static let schemes: Set<String> = ["http", "https", "message", "slack"]
 
+    /// Open Link opens only the schemes Doot stores (never `file:` or an app's own).
+    public static func canOpen(_ url: URL) -> Bool { schemes.contains(url.scheme?.lowercased() ?? "") }
+
     // NSDataDetector, like NSRegularExpression, is immutable and thread-safe.
     nonisolated(unsafe) static let detector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
@@ -436,14 +439,25 @@ public enum LinkRules {
     public static func title(
         clipboard: String?, url: URL, fetched: String? = nil, finalURL: URL? = nil, status: Int? = nil
     ) -> String {
-        // A clipboard "title" that is only a link (often the URL again) is none.
-        if let c = clipboard.flatMap(clean), split(c).map({ $0.text != nil }) ?? true {
-            return c
-        }
+        if let c = clipboardTitle(clipboard) { return c }
         if let f = fetched.flatMap(clean), (200..<300).contains(status ?? 200), !isLoginTitle(f),
            !isLoginRedirect(requested: url, final: finalURL) {
             return f
         }
         return hostTitle(url)
+    }
+
+    /// A title the clipboard carried, cleaned; nil when blank or only a
+    /// link (often the URL again).
+    public static func clipboardTitle(_ clipboard: String?) -> String? {
+        guard let c = clipboard.flatMap(clean), split(c).map({ $0.text != nil }) ?? true else { return nil }
+        return c
+    }
+
+    /// The page title a browser put on the pasteboard beside the link:
+    /// `public.url-name` (Safari, Chrome), else the first title of
+    /// `WebURLsWithTitlesPboardType` (an array of URLs, then of titles).
+    public static func pasteboardTitle(urlName: String?, urlsWithTitles: [[String]]?) -> String? {
+        clipboardTitle(urlName) ?? clipboardTitle((urlsWithTitles?.count ?? 0) > 1 ? urlsWithTitles?[1].first : nil)
     }
 }

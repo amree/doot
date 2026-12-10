@@ -45,9 +45,12 @@ public struct TaskInfo: Equatable, Sendable {
     public var due: Date?
     public var createdAt: Date
     public var completedAt: Date?
+    /// A new task saved in a view its date does not belong to stays in that
+    /// view until the view changes or the day ends (DECISIONS, M5).
+    public var keptIn: ViewKind?
 
-    public init(id: UUID, status: Status, due: Date?, createdAt: Date, completedAt: Date?) {
-        (self.id, self.status, self.due, self.createdAt, self.completedAt) = (id, status, due, createdAt, completedAt)
+    public init(id: UUID, status: Status, due: Date?, createdAt: Date, completedAt: Date?, keptIn: ViewKind? = nil) {
+        (self.id, self.status, self.due, self.createdAt, self.completedAt, self.keptIn) = (id, status, due, createdAt, completedAt, keptIn)
     }
 }
 
@@ -149,6 +152,7 @@ public enum ViewRules {
     /// (DECISIONS, M4.5 review fixes).
     public static func home(_ t: TaskInfo, markedDoneFromInProgress kept: Set<UUID> = [], keptInPlace: Set<UUID> = [],
                             now: Date, calendar cal: Calendar) -> ViewKind {
+        if let view = t.keptIn { return view }
         let started = t.status == .inProgress || (t.status == .done && kept.contains(t.id))
         if started, !keptInPlace.contains(t.id) { return .today }
         guard let due = t.due else { return .inbox }

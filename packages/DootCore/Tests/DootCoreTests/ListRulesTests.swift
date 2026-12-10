@@ -60,10 +60,10 @@ import Testing
         #expect(ListRules.move(["a"], in: [String](), by: 1) == nil)
     }
 
-    @Test func hostLabelDropsWww() {
-        #expect(ListRules.hostLabel(URL(string: "https://www.github.com/a")) == "github.com")
-        #expect(ListRules.hostLabel(URL(string: "https://acme.slack.com/x")) == "acme.slack.com")
-        #expect(ListRules.hostLabel(URL(string: "message:abc")) == nil)
-        #expect(ListRules.hostLabel(nil) == nil)
+    @Test func linkChipUsesTheRowsHostLabel() {
+        #expect(ListRules.linkChipLabel(URL(string: "https://www.github.com/a")) == "github.com/a")
+        #expect(ListRules.linkChipLabel(URL(string: "https://3.basecamp.com/1/buckets/2/todos/7")) == "basecamp.com/…/todos/7")
+        #expect(ListRules.linkChipLabel(URL(string: "message://%3Cabc@x%3E")) == "Mail")
+        #expect(ListRules.linkChipLabel(nil) == nil)
     }
 }

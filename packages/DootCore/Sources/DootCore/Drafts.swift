@@ -1,21 +1,32 @@
 import Foundation
 
-/// The draft of a new task: the capture panel's field, and (from the next
-/// round) the main window's ⌘N row. One implementation for both entry
-/// points (user rule, 2026-12-10): the text as typed, the ranges not read
-/// for dates, the date match, the footer hints and the save decision.
+/// The draft of a new task: the capture panel's field and the main window's
+/// ⌘N card. One implementation for both entry points (user rule,
+/// 2026-12-10): the text as typed, the ranges not read for dates, the date
+/// chip, the link chip and its title, the footer hints and the save decision.
 ///
 /// The text stays as typed; the last date phrase in it (PLAN 6) is shown as
 /// a chip and taken out of the title on save. Removing the chip leaves the
 /// words in the title, not read as a date again where they stand.
+///
+/// A pasted link becomes the link chip (PLAN 5). With nothing else in the
+/// field its title goes in as text: the clipboard's, else the host rule's at
+/// once, and the fetched one replaces it later unless the user changed it.
 @MainActor
 public struct CaptureDraft: Equatable {
     public private(set) var text = ""
     /// The date phrase the draft will save as its due day.
     public private(set) var match: DateParser.Match?
+    /// The date kept from the last task by ⇧Return (Linear touch 2): a chip
+    /// with no words in the text. A typed date wins over it.
+    public private(set) var keptDue: CalendarDay?
+    /// The link chip.
+    public private(set) var link: Link?
+    /// "Added: …" after ⇧Return (Linear touch 3), until the next edit.
+    public private(set) var added: String?
     /// What VoiceOver should say after the last edit: "Deadline set to
-    /// Friday 11 December" when the date changed to a new day, else nil.
-    /// The words stay put, so say that a date was found (RESEARCH Part 2, 6).
+    /// Friday 11 December" when the date changed to a new day, "Added: …"
+    /// after ⇧Return, else nil.
     public private(set) var announcement: String?
     /// "Today" for the parser and the chip, read at the next edit.
     public var today: Date
@@ -23,64 +34,186 @@ public struct CaptureDraft: Equatable {
     /// The due day when no date is typed: nil for the capture panel (the
     /// Inbox); the view's day for ⌘N in Today or Upcoming.
     public var defaultDue: CalendarDay?
+    /// Settings > Fetch Link Titles, set by the owner before each edit.
+    public var fetchEnabled = false
+    /// A web link is on the clipboard (`detectPatterns`, content unread):
+    /// the empty field says "Link on clipboard: press ⌘V" (PLAN 4, 8.3).
+    public var clipboardHasLink = false
     /// Where the text is not read for dates: phrases removed with ⌫, and
     /// pasted text (PLAN 6: only typed text is parsed). Moved with each edit;
     /// cleared with the text.
     private var ignored: [NSRange] = []
 
+    public struct Link: Equatable, Sendable {
+        public var url: URL
+        /// The title the draft put in the text and where it is now; nil when
+        /// the typed text is the title. Only an unchanged title is replaced.
+        public var title: String?
+        var titleRange: NSRange?
+        /// The fetch under way, if any.
+        public var fetch: FetchRequest?
+
+        /// The chip's label: "linear.app/…/ENG-482".
+        public var label: String { ListRules.linkChipLabel(url) ?? url.absoluteString }
+    }
+
+    /// A fetch the owner should start, then report with `fetched`.
+    public struct FetchRequest: Equatable, Sendable {
+        public let id: UUID
+        public let url: URL
+        /// The title in the text when it started: a late result renames a
+        /// saved task only while its title is still this.
+        public let provisional: String
+    }
+
     public init(today: Date, calendar: Calendar, defaultDue: CalendarDay? = nil) {
         (self.today, self.calendar, self.defaultDue) = (today, calendar, defaultDue)
     }
 
-    /// Every edit of the field: moves the ignored ranges through it, then reparses.
-    public mutating func setText(_ new: String) {
-        guard new != text else { return announcement = nil }
-        ignored = DateParser.shift(ignored, from: text, to: new)
-        text = new
-        reparse()
+    /// Every edit of the field: moves the ignored ranges through it, then
+    /// reparses. A link typed and followed by a space becomes the chip.
+    @discardableResult
+    public mutating func setText(_ new: String) -> FetchRequest? {
+        guard new != text else { announcement = nil; return nil }
+        let old = text
+        replace(with: new, ignoringInserted: false)
+        added = nil
+        return link == nil ? typedLink(old: old) : nil
     }
 
-    /// ⌫ at the start of the field, the chip's x: the words stay in the title.
+    /// Any paste (⌘V, Edit > Paste, right-click, a drop): date phrases in
+    /// what came in are not read (PLAN 6), and a link in it becomes the chip
+    /// with the rest of the paste in the title (Linear touch 4). `after` is
+    /// the field's text once the paste is in. `clipboardTitle` is the page
+    /// title the pasteboard carried, if read.
+    @discardableResult
+    public mutating func paste(before: String, after: String, clipboardTitle: String? = nil) -> FetchRequest? {
+        if before != text { replace(with: before, ignoringInserted: false) }
+        added = nil
+        let range = DateParser.pastedRange(before: before, after: after)
+        let pasted = (after as NSString).substring(with: range)
+        guard let split = LinkRules.split(pasted) else {
+            replace(with: after, ignoringInserted: true)
+            return nil
+        }
+        let rest = (after as NSString).replacingCharacters(in: range, with: split.text ?? "")
+        replace(with: rest, ignoringInserted: true)
+        return attach(split.url, clipboardTitle: clipboardTitle)
+    }
+
+    /// The fetch for the link chip came back. Replaces the title only if it
+    /// is still the one the draft put in. Returns false when the draft no
+    /// longer waits for it (saved, discarded, another link): the owner then
+    /// offers it to a saved task (`ListState.linkFetched`).
+    @discardableResult
+    public mutating func fetched(_ request: FetchRequest, _ result: LinkFetch?) -> Bool {
+        guard var l = link, l.fetch == request else { return false }
+        l.fetch = nil
+        let title = LinkRules.title(clipboard: nil, url: l.url, fetched: result?.html.flatMap(LinkRules.pageTitle),
+                                    finalURL: result?.finalURL, status: result?.status)
+        let ns = text as NSString
+        if let auto = l.title, let r = l.titleRange, NSMaxRange(r) <= ns.length, ns.substring(with: r) == auto, title != auto {
+            let new = ns.replacingCharacters(in: r, with: title)
+            link = nil
+            ignored = DateParser.shift(ignored, from: text, to: new)
+            ignored.append(NSRange(location: r.location, length: (title as NSString).length))
+            text = new
+            l.title = title
+            l.titleRange = NSRange(location: r.location, length: (title as NSString).length)
+            reparse()
+        }
+        link = l
+        return true
+    }
+
+    /// The new title for a saved task whose link fetch came back late:
+    /// nil when it is the same as what was saved.
+    public static func lateTitle(_ request: FetchRequest, _ result: LinkFetch?) -> String? {
+        let title = LinkRules.title(clipboard: nil, url: request.url, fetched: result?.html.flatMap(LinkRules.pageTitle),
+                                    finalURL: result?.finalURL, status: result?.status)
+        return title == request.provisional ? nil : title
+    }
+
+    /// Stops waiting for a fetch (an undo snapshot: no spinner forever).
+    public mutating func cancelFetch() {
+        link?.fetch = nil
+    }
+
+    /// The chip's x: the date goes, the words stay in the title.
     public mutating func removeDate() {
-        guard let match else { return announcement = nil }
-        ignored.append(match.range)
+        guard match != nil || keptDue != nil else { announcement = nil; return }
+        if let match { ignored.append(match.range) }
+        keptDue = nil
+        added = nil
         reparse()
     }
 
-    /// ⌘V: date phrases in what was pasted are not read (PLAN 6). `after` is
-    /// the field's text once the paste is in.
-    public mutating func paste(before: String, after: String) {
-        setText(after)
-        ignored.append(DateParser.pastedRange(before: before, after: after))
-        reparse()
+    /// The link chip's x: the link goes, its title stays as text.
+    public mutating func removeLink() {
+        link = nil
+        added = nil
+        announcement = nil
+    }
+
+    /// ⌫ at the start of the field: the last chip, the link then the date
+    /// (RESEARCH Part 2, 5).
+    public mutating func removeLastChip() {
+        link != nil ? removeLink() : removeDate()
+    }
+
+    /// Whether ⌫ at the start of the field removes a chip.
+    public var hasChip: Bool { link != nil || due != nil }
+
+    /// The "Added: …" line timed out.
+    public mutating func dismissAdded() {
+        added = nil
     }
 
     public mutating func clear() {
         ignored = []
         text = ""
+        link = nil
+        keptDue = nil
+        added = nil
         reparse()
     }
 
     public enum Save: Equatable, Sendable {
         /// Save this task; `close` false keeps the panel open, emptied.
-        case save(title: String, due: CalendarDay?, close: Bool)
+        case save(title: String, due: CalendarDay?, url: URL?, close: Bool)
         /// Nothing to save: close.
         case close
         /// Nothing to save and asked to stay open: beep.
         case beep
     }
 
-    /// Return (`keepOpen` false) and ⇧Return. A blank field saves nothing;
-    /// Return then just closes. Saving or closing empties the draft.
+    /// Return and ⌘↩ (`keepOpen` false), ⇧Return. A blank field with no link
+    /// saves nothing; Return then just closes. A link with no text saves its
+    /// host title. A link typed and never followed by a space is found here.
+    /// ⇧Return keeps the date chip and says what was added (Linear touches
+    /// 2 and 3); everything else empties.
     public mutating func save(keepOpen: Bool) -> Save {
-        guard let title = DateParser.title(text, removing: match) else {
+        var title = DateParser.title(text, removing: match)
+        var url = link?.url
+        if url == nil, let t = title, let split = LinkRules.split(t) {
+            url = split.url
+            title = split.text ?? LinkRules.hostTitle(split.url)
+        }
+        if title == nil, let url { title = LinkRules.hostTitle(url) }
+        guard let title else {
             if keepOpen { return .beep }
             clear()
             return .close
         }
-        let due = match?.day ?? defaultDue
+        let due = self.due ?? defaultDue
+        let kept = self.due
         clear()
-        return .save(title: title, due: due, close: !keepOpen)
+        if keepOpen {
+            keptDue = kept
+            added = title
+            announcement = "Added: \(title)"
+        }
+        return .save(title: title, due: due, url: url, close: !keepOpen)
     }
 
     /// Esc: empties the draft and returns what was typed, trimmed, if
@@ -91,15 +224,30 @@ public struct CaptureDraft: Equatable {
         return typed.isEmpty ? nil : typed
     }
 
+    /// The date the chip shows: the typed one, else the one ⇧Return kept.
+    public var due: CalendarDay? { match?.day ?? keptDue }
+
     /// The chip: "Fri 11 Dec".
     public var chipText: String? {
-        match.map { DateParser.chipText($0.day, now: today, calendar: calendar) }
+        due.map { DateParser.chipText($0, now: today, calendar: calendar) }
     }
 
     /// The chip's date, said in words for VoiceOver.
     public var spokenDate: String? {
-        match.map { DateRules.format($0.day.start(in: calendar), "EEEE d MMMM", calendar) }
+        due.map { DateRules.format($0.start(in: calendar), "EEEE d MMMM", calendar) }
     }
+
+    /// Beside the link chip while its title is fetched (canvas "Capture,
+    /// link pasted").
+    public var linkStatus: String? { link?.fetch == nil ? nil : "Fetching title…" }
+
+    /// The chips row's line for an empty field with a link on the clipboard
+    /// (canvas "Capture, empty").
+    public var clipboardHint: String? {
+        clipboardHasLink && isBlank && link == nil && due == nil ? "Link on clipboard: press ⌘V" : nil
+    }
+
+    private var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
 
     public struct Hint: Equatable, Sendable {
         public var keys: [String]
@@ -108,16 +256,63 @@ public struct CaptureDraft: Equatable {
 
     /// The footer's hints for the current state (RESEARCH Part 1, 3; Part 2, 5).
     public var hints: [Hint] {
-        if text.allSatisfy(\.isWhitespace) { return [Hint(keys: ["Esc"], label: "Close")] }
-        let save = [Hint(keys: ["↩"], label: "Save"), Hint(keys: ["⇧↩"], label: "Save and add another"),
-                    Hint(keys: ["Esc"], label: "Discard")]
-        return match == nil ? save : [Hint(keys: ["⌘←", "⌫"], label: "Remove date")] + save
+        let start = isBlank ? ["⌫"] : ["⌘←", "⌫"]
+        let remove = link != nil ? [Hint(keys: start, label: "Remove link")]
+            : due != nil ? [Hint(keys: start, label: "Remove date")] : []
+        if isBlank && link == nil { return remove + [Hint(keys: ["Esc"], label: "Close")] }
+        return remove + [Hint(keys: ["↩"], label: "Save"), Hint(keys: ["⇧↩"], label: "Save and add another"),
+                         Hint(keys: ["Esc"], label: "Discard")]
+    }
+
+    // MARK: Inside
+
+    /// The text becomes `new`; the ignored ranges and the link's title move
+    /// through the edit. With `ignoringInserted` what came in is not read
+    /// for dates.
+    private mutating func replace(with new: String, ignoringInserted: Bool) {
+        ignored = DateParser.shift(ignored, from: text, to: new)
+        if ignoringInserted { ignored.append(DateParser.pastedRange(before: text, after: new)) }
+        if let r = link?.titleRange { link?.titleRange = DateParser.shift([r], from: text, to: new).first }
+        text = new
+        reparse()
+    }
+
+    /// The link becomes the chip. With nothing else in the field its title
+    /// goes in: the clipboard's (no fetch), else the host rule's, and a
+    /// fetch is asked for when the setting allows it.
+    private mutating func attach(_ url: URL, clipboardTitle: String?) -> FetchRequest? {
+        link = Link(url: url)
+        guard isBlank else { return nil }
+        let clip = LinkRules.clipboardTitle(clipboardTitle)
+        let title = clip ?? LinkRules.hostTitle(url)
+        replace(with: title, ignoringInserted: true)
+        link?.title = title
+        link?.titleRange = NSRange(location: 0, length: (title as NSString).length)
+        guard clip == nil, LinkFetch.shouldFetch(url, enabled: fetchEnabled) else { return nil }
+        let request = FetchRequest(id: UUID(), url: url, provisional: title)
+        link?.fetch = request
+        return request
+    }
+
+    /// A link typed by hand becomes the chip once a space follows it.
+    private mutating func typedLink(old: String) -> FetchRequest? {
+        let e = DateParser.edit(from: old, to: text)
+        let ns = text as NSString
+        guard e.removed == 0, e.inserted == 1, ns.substring(with: NSRange(location: e.location, length: 1)) == " " else { return nil }
+        // The word before the space.
+        let head = ns.substring(to: e.location)
+        let start = (head.lastIndex(where: \.isWhitespace).map { head.index(after: $0) } ?? head.startIndex)
+        let word = String(head[start...])
+        guard let split = LinkRules.split(word), split.text == nil else { return nil }
+        let wordRange = NSRange(location: (String(head[..<start]) as NSString).length, length: (word as NSString).length + 1)
+        replace(with: ns.replacingCharacters(in: wordRange, with: ""), ignoringInserted: false)
+        return attach(split.url, clipboardTitle: nil)
     }
 
     private mutating func reparse() {
         let old = match
         match = DateParser.parse(text, now: today, calendar: calendar, mode: .title, ignoring: ignored)
-        announcement = spokenDate.flatMap { match?.day != old?.day ? "Deadline set to \($0)" : nil }
+        announcement = match.flatMap { m in m.day != old?.day ? spokenDate.map { "Deadline set to \($0)" } : nil }
     }
 }
 

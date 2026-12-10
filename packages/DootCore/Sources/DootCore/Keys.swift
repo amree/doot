@@ -5,10 +5,10 @@ import Foundation
 /// than Shift. They are not menu key equivalents, so a text field always gets
 /// its letters.
 public enum ListKeys {
-    public enum Command: Equatable, Sendable { case toggleDone, down, up, toggleInProgress, dueToday, datePopover }
+    public enum Command: Equatable, Sendable { case toggleDone, down, up, toggleInProgress, dueToday, datePopover, openLink }
 
-    /// The keys the list routes here: Space, J, K, P, T, D.
-    public static let keys: [Character] = [" ", "j", "k", "p", "t", "d"]
+    /// The keys the list routes here: Space, J, K, P, T, D, O.
+    public static let keys: [Character] = [" ", "j", "k", "p", "t", "d", "o"]
 
     /// What one of `keys` does; nil = leave it to the list.
     public static func command(_ key: Character, shiftOnly: Bool, editing: Bool, popover: Bool) -> Command? {
@@ -19,6 +19,7 @@ public enum ListKeys {
         case "k": return .up
         case "p": return .toggleInProgress
         case "t": return .dueToday
+        case "o": return .openLink
         default: return .datePopover
         }
     }
@@ -42,6 +43,8 @@ public enum CaptureKeys {
         case send(String)
         /// ⌘V: paste, then mark what came in as not read for dates.
         case paste
+        /// ⌘↩: save, as Return does (Linear touch 1).
+        case save
         /// Hand the key press to the field editor.
         case toField
     }
@@ -64,6 +67,7 @@ public enum CaptureKeys {
         case (false, false, false, "c"): return .send("copy:")
         case (false, false, false, "v"): return .paste
         case (false, false, false, "a"): return .send("selectAll:")
+        case (false, false, false, "\r"): return .save
         case (false, false, false, "z"): return .send("undo:")
         case (true, false, false, "z"): return .send("redo:")
         case (false, false, true, " "): return .send("orderFrontCharacterPalette:")

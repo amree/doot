@@ -48,17 +48,14 @@ public enum ListRules {
         return order[min(max(from + delta, 0), order.count - 1)]
     }
 
-    /// The grey label beside a linked task: the host without "www.".
-    public static func hostLabel(_ url: URL?) -> String? {
-        guard let host = url?.host(), !host.isEmpty else { return nil }
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-    }
-
-    /// The link chip on an open card: host and path, with the middle of a
-    /// long path elided ("3.basecamp.com/…/todos/789").
+    /// The link chip: the host label (`LinkRules.hostLabel`, so it agrees
+    /// with the row) and the path, with the middle of a long path elided
+    /// ("basecamp.com/…/todos/789"). Mail and Slack app links show only
+    /// their label.
     public static func linkChipLabel(_ url: URL?) -> String? {
         guard let url else { return nil }
-        guard let host = hostLabel(url) else { return url.absoluteString }
+        guard let host = LinkRules.hostLabel(url) else { return url.absoluteString }
+        if ["message", "slack"].contains(url.scheme?.lowercased()) { return host }
         let parts = url.path().split(separator: "/").map(String.init)
         if parts.count <= 2 { return ([host] + parts).joined(separator: "/") }
         return "\(host)/…/\(parts.suffix(2).joined(separator: "/"))"
