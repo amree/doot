@@ -1,6 +1,6 @@
-# Doot: status (2026-12-10)
+# Doot: status (2026-12-11)
 
-v1 (milestones 0 to 6) is built. The local parts of M7 (icon) and M8 (App Store prep) are done. Nothing has been signed with the team, deployed or sent to Apple.
+v1 (milestones 0 to 6) is built. The local parts of M7 (icon) and M8 (App Store prep) are done, and the release tooling is in: `make preflight`, `make archive`, `make upload` (2026-12-11). Version 1.0.0, [CHANGELOG.md](CHANGELOG.md). Nothing has been signed with the team, deployed or sent to Apple.
 
 ## What works
 
@@ -29,9 +29,10 @@ make install                                     # same, copied to /Applications
 ## Still needs a human
 
 **To ship (in order)**
-2. [ ] The final icon in Icon Composer, following [docs/ICON.md](docs/ICON.md); then check it in the Dock (light, dark, clear, tinted).
+1. [x] Release tooling: `make preflight` passes on `make app`'s output; `make archive` (preflight on the app inside the exported .pkg) and `make upload` added from WorkedEnough, not run. Playbook in [docs/RELEASE.md](docs/RELEASE.md).
+2. [ ] The final icon in Icon Composer, following [docs/ICON.md](docs/ICON.md) (the beads are already moved apart to 344 / 680); then check it in the Dock (light, dark, clear, tinted).
 3. [ ] Reserve the name: register `dev.amree.doot.mac`, create the app record, put the App Apple ID in docs/RELEASE.md.
-4. [ ] Real signing with team X39HY3TPLT and a TestFlight smoke test (`make archive` / `make upload` still to be added from WorkedEnough).
+4. [ ] `make upload` (1Password unlocked, Xcode signed in): the first team-signed archive, then a TestFlight smoke test. If preflight stops on an entitlement Xcode added, see the Playbook.
 5. [ ] `make site`, the first deploy (it creates the DNS record); check `/`, `/privacy` and `/support` return 200.
 6. [ ] App Store Connect: listing, screenshots (look at all seven first), review contact with a phone number, App Privacy set to Data Not Collected; then the screen recording (docs/appstore/REVIEW_NOTES.md) and Submit.
 
@@ -55,7 +56,7 @@ The full lists, by milestone: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Next release steps
 
-Final icon, name and app record, add `archive`/`upload` (WorkedEnough's Makefile) and upload to TestFlight, `make site`, the App Store Connect metadata and recording, then Submit for Review. For updates, follow the Playbook in WorkedEnough's docs/RELEASE.md (PLAN 12.1).
+Final icon, name and app record, `make upload` to TestFlight, `make site`, the App Store Connect metadata (What's New in docs/appstore/LISTING.md, if the first version offers it) and recording, then Submit for Review. For this and every update, follow the Playbook in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Left open after the final review (docs/reviews/release.md)
 - The dark ⌘N card still draws a darker box behind the title (it shows in store shot 5). Fix it, then re-run `make store-shots`.

@@ -17,6 +17,19 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 7. App icon | Local part done: the placeholder `Doot.icon` renders crisply at every size in the built app; [ICON.md](ICON.md) has the Icon Composer steps. The final layered icon is a person's job. |
 | 8. App Store preparation | Local part done: privacy manifest in both builds, `make store-shots` and `make site`, seven real screenshots, listing, review notes, site files. Signing, the site deploy, App Store Connect and the submission are a person's (below). |
 
+## Release tooling (2026-12-11)
+
+### Verified
+
+- [x] `make preflight` (`scripts/preflight.sh`): every check passes on `make app`'s output (sandbox and network.client only, hardened runtime, privacy manifest, Info.plist keys, icon in `Assets.car`, no debug strings, no quarantine, bundle ID as in `project.yml`). On the unsigned Xcode Debug build it fails on entitlements, runtime and the debug strings, as it should.
+- [x] `make archive` and `make upload` in the Makefile (WorkedEnough's, plus preflight on the exported app). `make -n` only; neither was run.
+- [x] Icon beads at 344 / 680 in every SVG and the favicon; the compiled `Doot.icns` shows two shapes at 32 px.
+- [x] 1.0.0 in Info.plist, `project.yml` and LISTING.md; `CHANGELOG.md`; What's New in LISTING.md (388 characters).
+
+### Still needs a human
+
+- [ ] **`make upload`**: the first team-signed archive. Check preflight passes on the exported app; a ✗ on entitlements means Xcode added a key beyond the two the script allows.
+
 ## Trash review fixes (docs/reviews/trash.md, 2026-12-10)
 
 ### Verified
@@ -378,7 +391,7 @@ The local, non-code parts of the first submission (PLAN 12, 12.1). Nothing here 
 ### Needs the user
 
 - [ ] **Name reservation and app record**: see Milestone 0 above. Put the App Apple ID here.
-- [ ] **Real signing**: see Milestone 0 above; then `make upload` (Playbook) and a TestFlight smoke test.
+- [ ] **Real signing**: `make upload` (Playbook) and a TestFlight smoke test.
 - [ ] **Deploy the site first**, before the recording and the submission (the notes paste https://doot.amree.dev, and Apple checks the privacy and support URLs): `npx wrangler deploy` from the repo root. The first deploy creates the doot.amree.dev DNS record, so a person runs it. Then check `/`, `/privacy` and `/support` return 200 and register the extensionless URLs with Apple. `support@amree.dev` already routes (WorkedEnough).
 - [ ] **App Store Connect**: price Free, all territories; Productivity; age rating 4+; listing text, screenshots, review contact (add a phone number) and notes from LISTING.md and REVIEW_NOTES.md; **App Privacy → Data Not Collected** (web form only).
 - [ ] **Screen recording** from REVIEW_NOTES.md, on the signed build; attach it.
