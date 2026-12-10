@@ -19,33 +19,50 @@ public enum LinkRules {
 
     /// The first link in `text` (http, https, Mail's `message:`, `slack:`)
     /// and the remaining words. Every link is removed from the words, and a
-    /// Markdown link `[label](url)` leaves its label. `nil` with no link.
-    public static func split(_ text: String) -> Split? {
-        var found: [(range: Range<String.Index>, url: URL)] = []
+    /// Markdown link `[label](url)` leaves its label, and the punctuation
+    /// wrapped around a link goes with it ("see <link>." leaves "see").
+    /// Only the first 64 KB of a paste is read. `nil` with no link.
+    public static func split(_ pasted: String) -> Split? {
+        let text = String(pasted.prefix(64 * 1024))
+        // `range` is the link itself, `tail` the end of what is removed with
+        // it (the trailing punctuation `trimmed` dropped).
+        var found: [(range: Range<String.Index>, tail: String.Index, url: URL)] = []
+        func add(_ r: Range<String.Index>) {
+            // The detector ends some matches before a long token (a JWT, a
+            // signed share link), so carry on through the characters a link
+            // can hold, then trim.
+            let stop = text[r.upperBound...].firstIndex(where: { c in
+                !(c.isASCII && (c.isLetter || c.isNumber || "-._~%/?#&=+:@!$*,;".contains(c)))
+            }) ?? text.endIndex
+            let t = trimmed(text, r.lowerBound..<stop)
+            // Closing wrappers and punctuation after it go with it too.
+            let tail = text[stop...].firstIndex(where: { !")>]}\"'”’.,;:!?*`".contains($0) }) ?? text.endIndex
+            if let url = link(String(text[t])) { found.append((t, tail, url)) }
+        }
         for m in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-            guard let r = Range(m.range, in: text) else { continue }
-            let t = trimmed(text, r)
-            if let url = link(String(text[t])) { found.append((t, url)) }
+            if let r = Range(m.range, in: text) { add(r) }
         }
         // Mail's "message:%3C…%3E" without slashes reads as an email address
         // to the detector, so it is found by hand.
-        for m in text.matches(of: /(?i)message:%3C[^\s]+/) {
-            let t = trimmed(text, m.range)
-            if let url = link(String(text[t])) { found.append((t, url)) }
-        }
+        for m in text.matches(of: /(?i)message:%3C[^\s]+/) { add(m.range) }
         found.sort { $0.range.lowerBound < $1.range.lowerBound }
         guard let first = found.first else { return nil }
 
         var rest = ""
         var cursor = text.startIndex
         for f in found where f.range.lowerBound >= cursor {
-            var start = f.range.lowerBound, end = f.range.upperBound, label = ""
+            var start = f.range.lowerBound, end = f.tail, label = ""
             let before = text[cursor..<start]
-            if before.hasSuffix("]("), text[end...].hasPrefix(")"),
+            if before.hasSuffix("]("), text[f.range.upperBound...].hasPrefix(")"),
                let open = before.dropLast(2).lastIndex(of: "[") {
                 label = String(text[text.index(after: open)..<text.index(start, offsetBy: -2)])
                 start = open
-                end = text.index(after: end)
+                end = text.index(after: f.range.upperBound)
+            } else {
+                // Wrappers straight before the link: "<", "(", quotes, "note:".
+                while start > cursor, "(<[{\"'“‘*`:".contains(text[text.index(before: start)]) {
+                    start = text.index(before: start)
+                }
             }
             rest += text[cursor..<start] + " " + label + " "
             cursor = end
@@ -106,7 +123,7 @@ public enum LinkRules {
     /// Zero-width joiners stay, for emoji and Indic scripts. `nil` if empty.
     public static func clean(_ s: String) -> String? {
         var scalars = String.UnicodeScalarView()
-        for c in s.unicodeScalars.prefix(4000) {
+        for c in s.unicodeScalars.drop(while: { $0.properties.isWhitespace }).prefix(4000) {
             if (0x202A...0x202E).contains(c.value) || (0x2066...0x2069).contains(c.value) { continue }
             scalars.append(c.properties.generalCategory == .control ? " " : c)
         }
@@ -293,19 +310,33 @@ public enum LinkRules {
         return out
     }
 
-    static let entities: [String: String] = [
+    /// The Latin-1 entities, U+00A0 to U+00FF in order (HTML 4).
+    static let latin1 = """
+        nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn \
+        sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave \
+        Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml \
+        ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN \
+        szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute \
+        icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml \
+        yacute thorn yuml
+        """.split(separator: " ").map(String.init)
+
+    static let entities: [String: String] = Dictionary(uniqueKeysWithValues: latin1.enumerated().map {
+        ($1, String(Character(Unicode.Scalar(UInt8(0xA0 + $0)))))
+    }).merging([
         "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ",
         "ndash": "–", "mdash": "—", "middot": "·", "hellip": "…", "bull": "•",
         "lsquo": "‘", "rsquo": "’", "ldquo": "“", "rdquo": "”", "laquo": "«", "raquo": "»",
-        "copy": "©", "reg": "®", "trade": "™",
-    ]
+        "trade": "™", "euro": "€", "dagger": "†", "permil": "‰", "larr": "←", "rarr": "→",
+        "oelig": "œ", "OElig": "Œ", "scaron": "š", "Scaron": "Š", "zwj": "\u{200D}", "zwnj": "\u{200C}",
+    ]) { a, _ in a }
 
-    // ponytail: common named entities only ("&eacute;" stays raw), and the
-    // body is read as UTF-8; add a full table or charset sniffing when a
-    // real page shows the gap.
+    // ponytail: Latin-1 plus common punctuation, not all 2,000 HTML5 names;
+    // add the rest when a real page needs them. The app decodes the body by
+    // the response's charset and passes `fetched: nil` when that fails.
     /// Named and numeric entities, in one pass so "&amp;lt;" stays "&lt;".
     static func decodeEntities(_ s: String) -> String {
-        s.replacing(/&(#[xX]?[0-9a-fA-F]{1,8}|[a-zA-Z]{1,10});/) { m in
+        s.replacing(/&(#[xX]?[0-9a-fA-F]{1,8}|[a-zA-Z][a-zA-Z0-9]{1,9});/) { m in
             let name = String(m.output.1)
             if name.hasPrefix("#") {
                 let hex = name.dropFirst().first.map { $0 == "x" || $0 == "X" } ?? false
@@ -360,32 +391,35 @@ public enum LinkRules {
         }
     }
 
-    static let loginPathWords: Set<String> = [
-        "login", "signin", "sso", "auth", "oauth", "oauth2", "saml", "saml2", "authorize", "servicelogin", "logon",
-    ]
+    /// A path segment that is a login page wherever it appears, once its
+    /// extension and separators are gone ("wp-login.php", "Log-In", "sign_in").
+    static let loginSegments: Set<String> = ["login", "signin", "logon", "signon", "wplogin", "servicelogin"]
+    /// Words that mean a login only as the first segment ("/sso/start",
+    /// "/oauth/authorize"); "/docs/auth" is an article.
+    static let loginRoots: Set<String> = ["sso", "auth", "oauth", "oauth2", "saml", "saml2", "authorize"]
 
-    /// The plan's redirect rule: the fetch ended on a login page. Either the
-    /// final path has a login word the requested path lacked (words split on
-    /// anything but letters and digits: "/wp-login.php", "/account/log-in",
-    /// "/sso/start"; "/authors" and "/espresso" pass, and "next-auth" in both
-    /// cancels out), or it moved to a login host ("login.", "auth.",
-    /// "accounts.", "sso.", "id."). Slack's "/?redir=…" has no path and is
-    /// caught by its title "Slack" instead.
+    /// The plan's redirect rule: the fetch ended on a login page. Either a
+    /// path segment the requested path lacked is a login segment ("/wp-login.php",
+    /// "/account/log-in", "/Login.aspx"; not "/blog/how-to-login"), or the
+    /// first segment is a login root ("/sso/start"; not "/docs/auth"), or it
+    /// moved to a login host ("login.", "auth.", "accounts.", "sso.").
+    /// Slack's "/?redir=…" has no path and is caught by its title "Slack".
     public static func isLoginRedirect(requested: URL, final: URL?) -> Bool {
         guard let final else { return false }
         if let host = final.host()?.lowercased(), host != requested.host()?.lowercased(),
-           ["login.", "auth.", "accounts.", "sso.", "id."].contains(where: { host.hasPrefix($0) }) {
+           ["login.", "auth.", "accounts.", "sso."].contains(where: { host.hasPrefix($0) }) {
             return true
         }
-        func words(_ u: URL) -> Set<String> {
-            Set(u.path().lowercased().split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init))
+        func segments(_ u: URL) -> [String] {
+            u.path().lowercased().split(separator: "/").map { seg in
+                let stem = seg.split(separator: ".").first ?? seg
+                return String(stem.filter { $0.isLetter || $0.isNumber })
+            }
         }
-        let finalWords = words(final)
-        let new = finalWords.subtracting(words(requested))
-        if !new.isDisjoint(with: loginPathWords) { return true }
-        // "log-in", "sign_in": the pair, with at least one half new.
-        return finalWords.contains("in") && !new.isDisjoint(with: ["log", "sign", "in"])
-            && !finalWords.isDisjoint(with: ["log", "sign"])
+        let asked = Set(segments(requested))
+        let path = segments(final)
+        if let root = path.first, loginRoots.contains(root), !asked.contains(root) { return true }
+        return path.contains { loginSegments.contains($0) && !asked.contains($0) }
     }
 
     // MARK: Decision

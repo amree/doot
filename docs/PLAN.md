@@ -157,12 +157,12 @@ Goal: a pasted URL becomes a usable title within a second or so, and the user ca
 
 1. **Title already on the clipboard.** When a link is copied from a browser the pasteboard usually carries the page title alongside the URL. If it is there, use it and stop. This beats login walls because the browser was logged in. **Verify** in M5 which browsers and apps supply it.
 2. **Per-host URL rule.** Instant, offline, and correct for pages behind a login. Shown immediately as the provisional title.
-3. **Network fetch** with `LPMetadataProvider`, 5 second timeout. Replaces the provisional title only if the result passes the login-page check and the user has not edited the title in the meantime.
+3. **Network fetch**: a plain `URLSession` GET of the page's HTML only, about 5 second timeout. Replaces the provisional title only if the response is 2xx, the result passes the login-page check, and the user has not edited the title in the meantime.
 4. **Fallback**: host plus last path component, for example "basecamp.com · todos/7392".
 
-**LinkPresentation vs URLSession.** `LPMetadataProvider` is chosen: it is the native API, one call returns the title and the final URL, and it handles redirects, encodings and Open Graph tags. A hand-rolled `URLSession` fetch of `<title>` / `og:title` is lighter and easier to bound, but means writing charset detection, entity decoding and partial-body parsing. It is the fallback plan if LinkPresentation is too slow or awkward under strict concurrency (**verify** in M5).
+**URLSession, not LinkPresentation** (decided 2026-12-10, DECISIONS). The fetch is a plain `URLSession` GET of the HTML only: an ephemeral session with no cookies, about a 5 second timeout, the body capped at about 512 KB and read only up to `</head>`, redirects followed only to http and https. `LPMetadataProvider` is not used, because it also fetches icons and images from other hosts, and it gives neither the HTTP status nor both titles, which the login-page check needs. The app decodes the body by the response's charset (no title when that fails); `LinkRules.pageTitle` in `DootCore` reads `og:title`, then `<title>`, and decodes entities. No fetch for `message:` or `slack:` links.
 
-**Login-page check.** Discard a fetched title when the final URL differs from the requested one and its path contains `login`, `signin`, `sso` or `auth`, or when the title is generic ("Sign in", "Log in", "Login", or just the product name such as "Slack" or "Linear").
+**Login-page check.** Discard a fetched title when the response is not 2xx, when the fetch ended on a login page (a path segment such as `login`, `signin`, `wp-login.php`, a first segment such as `sso` or `oauth`, or a `login.` / `accounts.` host), or when either `og:title` or `<title>` is generic ("Sign in", "Log in", "Just a moment...", "Page not found", or just the product name such as "Slack" or "Linear"). The exact rules are `LinkRules` in `DootCore` (DECISIONS, milestone 5).
 
 **Per-host rules (v1).** A small table of host pattern to function, so adding a service is one entry.
 
