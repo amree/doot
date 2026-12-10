@@ -362,8 +362,11 @@ struct CaptureView: View {
                               made: { capture.noteView = $0 })
                         .padding(.leading, titleX)
                 }
+                // At the title's text, as in both cards (review trash.md should-fix 3;
+                // the canvas Capture frames put them under the circle: DECISIONS).
                 DraftChips(draft: capture.draft, removeDate: capture.removeDate, removeLink: capture.removeLink)
                     .frame(height: 24)
+                    .padding(.leading, titleX)
             }
             .draftColumn()
             .padding(.horizontal, 24)
