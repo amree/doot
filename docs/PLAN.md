@@ -321,7 +321,7 @@ One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recor
 
 ### 8.3.1 Notes (M6)
 
-One plain-text note per task (RESEARCH Part 5, option B). In the card it sits under the title; in the capture panel it is hidden until Tab. Tab and ⇧Tab move between the title and the note, Return in the note is a new line, ⌘↩ saves and ⇧⌘↩ saves and adds another. A row with a note shows a small grey glyph; search matches notes; undo covers note edits.
+One plain-text note per task (RESEARCH Part 5, option B). In the card it sits under the title; in the capture panel it is hidden until Tab. Tab or ↓ moves from the title to the note (↓ puts the cursor at its start), ⇧Tab or ↑ on the note's first line moves back (cursor at the end of the title), and with the title focused the footer says "↓ Note". Return in the note is a new line, ⌘↩ saves and ⇧⌘↩ saves and adds another. A row with a note shows a small grey glyph; search matches notes; undo covers note edits.
 
 ### 8.5 Human Interface Guidelines
 

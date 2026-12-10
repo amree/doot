@@ -57,10 +57,10 @@ import Testing
     }
 
     @Test func hintsEmptyTextAndDate() {
-        #expect(hints(draft()) == "Esc Close")
-        #expect(hints(draft("  ")) == "Esc Close")
-        #expect(hints(draft("Buy milk")) == "↩ Save | ⇧↩ Save and add another | Esc Discard")
-        #expect(hints(draft("Buy milk fri")) == "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard")
+        #expect(hints(draft()) == "↓ Note | Esc Close")
+        #expect(hints(draft("  ")) == "↓ Note | Esc Close")
+        #expect(hints(draft("Buy milk")) == "↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard")
+        #expect(hints(draft("Buy milk fri")) == "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard")
     }
 
     @Test func chipFollowsTyping() {
@@ -124,7 +124,7 @@ import Testing
         d.removeDate()
         #expect(d.match == nil)
         #expect(d.text == "Friday standup notes")
-        #expect(hints(d) == "↩ Save | ⇧↩ Save and add another | Esc Discard")
+        #expect(hints(d) == "↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard")
         d.type(" v2")
         #expect(d.match == nil)
         d.setText("Friday standup notes v")

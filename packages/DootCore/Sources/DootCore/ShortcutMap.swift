@@ -58,7 +58,7 @@ public enum ShortcutMap {
             ("Esc", "Leave the search, back to the view"),
         ]),
         g("A task open as a card", [
-            ("Tab  ⇧Tab", "Between the title and the note"),
+            ("Tab ↓  ⇧Tab ↑", "Between the title and the note (↑ from the note's first line)"),
             ("Return", "Close (in the title); a new line in the note"),
             ("⌘↩", "Close and keep the changes"),
             ("Esc", "Close and revert"),
@@ -66,7 +66,7 @@ public enum ShortcutMap {
         g("Capture panel and new task", [
             ("Return  ⌘↩", "Save"),
             ("⇧Return  ⇧⌘↩", "Save and add another"),
-            ("Tab  ⇧Tab", "Between the title and the note"),
+            ("Tab ↓  ⇧Tab ↑", "Between the title and the note (↑ from the note's first line)"),
             ("⌘V", "Paste: a link becomes the link chip"),
             ("⌫ at the start", "Remove the link, then the date"),
             ("Esc", "Discard"),

@@ -115,3 +115,31 @@ import Testing
         #expect(!MenuState(selected: 1).closeEnabled)
     }
 }
+
+@Suite struct DraftKeysTests {
+    @Test func titleToNote() {
+        // ↓ puts the cursor at the start of the note, Tab where it was left.
+        #expect(DraftKeys.fromTitle("moveDown:", shift: false) == .toNote(atStart: true))
+        #expect(DraftKeys.fromTitle("insertTab:", shift: false) == .toNote(atStart: false))
+        // ⇧Tab and the field's own keys (⇧↓ selects, ↑, Return) stay in the field.
+        #expect(DraftKeys.fromTitle("insertTab:", shift: true) == nil)
+        #expect(DraftKeys.fromTitle("moveDownAndModifySelection:", shift: true) == nil)
+        #expect(DraftKeys.fromTitle("moveUp:", shift: false) == nil)
+        #expect(DraftKeys.fromTitle("insertNewline:", shift: false) == nil)
+    }
+
+    @Test func noteToTitle() {
+        let up = { (first: Bool, empty: Bool) in DraftKeys.fromNote("moveUp:", shift: false, empty: empty, onFirstLine: first) }
+        // ↑ leaves only from the first line; below it, it moves up in the note.
+        #expect(up(true, false) == .toTitle)
+        #expect(up(false, false) == nil)
+        #expect(DraftKeys.fromNote("insertBacktab:", shift: true, empty: false, onFirstLine: false) == .toTitle)
+        // Some ⇧Tab events arrive as Tab with Shift held.
+        #expect(DraftKeys.fromNote("insertTab:", shift: true, empty: false, onFirstLine: false) == .toTitle)
+        #expect(DraftKeys.fromNote("insertTab:", shift: false, empty: false, onFirstLine: true) == .stay)
+        #expect(DraftKeys.fromNote("deleteBackward:", shift: false, empty: true, onFirstLine: true) == .toTitle)
+        #expect(DraftKeys.fromNote("deleteBackward:", shift: false, empty: false, onFirstLine: true) == nil)
+        #expect(DraftKeys.fromNote("moveDown:", shift: false, empty: false, onFirstLine: true) == nil)
+        #expect(DraftKeys.fromNote("moveUpAndModifySelection:", shift: true, empty: false, onFirstLine: true) == nil)
+    }
+}

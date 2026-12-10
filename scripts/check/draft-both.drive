@@ -9,7 +9,7 @@ type Wrap presents dec 2
 expect chip "Thu, 2 Dec 2027"
 type 4
 expect chip "Thu 24 Dec"
-expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 key cmd+left
 key delete
 expect chip none
@@ -27,7 +27,7 @@ type Wrap gifts dec 2
 expect chip "Thu, 2 Dec 2027"
 type 4
 expect chip "Thu 24 Dec"
-expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 key cmd+left
 key delete
 expect chip none
@@ -46,7 +46,7 @@ type fri
 key space
 paste see https://example.com/a now
 expect link "example.com/a"
-expect hints "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 key shift+return
 expect chip "Fri 11 Dec"
 expect added "see now"
@@ -56,7 +56,7 @@ type fri
 key space
 paste see https://example.com/a now
 expect link "example.com/a"
-expect hints "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 key shift+return
 expect chip "Fri 11 Dec"
 expect added "see now"

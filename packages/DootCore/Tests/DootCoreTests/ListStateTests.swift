@@ -315,9 +315,9 @@ import Testing
     @Test func newTaskHintsAreThePanels() {
         var h = Harness()
         h.newTask()
-        #expect(h.state.editor?.draft?.hints.map(\.label) == ["Close"])
+        #expect(h.state.editor?.draft?.hints.map(\.label) == ["Note", "Close"])
         h.type("call fri")
-        #expect(h.state.editor?.draft?.hints.map(\.label) == ["Remove date", "Save", "Save and add another", "Discard"])
+        #expect(h.state.editor?.draft?.hints.map(\.label) == ["Remove date", "Save", "Save and add another", "Note", "Discard"])
     }
 
     @Test func newTaskWhileEditingCommitsPreviousTitleFirst() {

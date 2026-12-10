@@ -81,3 +81,40 @@ public enum CaptureKeys {
         }
     }
 }
+
+/// Moving between a draft's title and its note (RESEARCH Part 5, 3), the
+/// same in the capture panel, the ⌘N card and an open task's card. The
+/// keys arrive as the text system's action names, so a modified arrow
+/// (⇧↓ selects, ⌘↓ goes to the end) is another name and stays in the field.
+public enum DraftKeys {
+    public enum Move: Equatable, Sendable {
+        /// To the note: ↓ with the cursor at its start (the next line),
+        /// Tab with it where it was.
+        case toNote(atStart: Bool)
+        /// To the title, cursor at its end.
+        case toTitle
+        /// Swallowed: Tab in the note, the last stop.
+        case stay
+    }
+
+    /// The title field's key; nil = the field handles it.
+    public static func fromTitle(_ selector: String, shift: Bool) -> Move? {
+        switch selector {
+        case "moveDown:": .toNote(atStart: true)
+        case "insertTab:" where !shift: .toNote(atStart: false)
+        default: nil
+        }
+    }
+
+    /// The note's key; nil = the note handles it. `onFirstLine`: the cursor
+    /// is on the note's first line as drawn (a wrapped line counts).
+    public static func fromNote(_ selector: String, shift: Bool, empty: Bool, onFirstLine: Bool) -> Move? {
+        switch selector {
+        case "moveUp:" where onFirstLine: .toTitle
+        case "insertBacktab:": .toTitle
+        case "insertTab:": shift ? .toTitle : .stay
+        case "deleteBackward:" where empty: .toTitle
+        default: nil
+        }
+    }
+}

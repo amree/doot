@@ -307,9 +307,12 @@ public struct CaptureDraft: Equatable {
         let start = isBlank ? ["⌫"] : ["⌘←", "⌫"]
         let remove = link != nil ? [Hint(keys: start, label: "Remove link")]
             : due != nil ? [Hint(keys: start, label: "Remove date")] : []
-        if isBlank && link == nil && isNoteBlank { return remove + [Hint(keys: ["Esc"], label: "Close")] }
+        // The title has the keys: say how to reach the note (user report,
+        // 2026-12-10: only Tab worked, and nothing said so).
+        let note = Hint(keys: ["↓"], label: "Note")
+        if isBlank && link == nil && isNoteBlank { return remove + [note, Hint(keys: ["Esc"], label: "Close")] }
         return remove + [Hint(keys: ["↩"], label: "Save"), Hint(keys: ["⇧↩"], label: "Save and add another"),
-                         Hint(keys: ["Esc"], label: "Discard")]
+                         note, Hint(keys: ["Esc"], label: "Discard")]
     }
 
     // MARK: Inside

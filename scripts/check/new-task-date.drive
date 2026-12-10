@@ -8,10 +8,10 @@ key cmd+1
 expect view "Inbox"
 key cmd+n
 expect focus text
-expect hints "Esc Close"
+expect hints "↓ Note | Esc Close"
 type call bank fri
 expect chip "Fri 11 Dec"
-expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 key return
 expect editing none
 expect view "Inbox"

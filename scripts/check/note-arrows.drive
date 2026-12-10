@@ -1,0 +1,59 @@
+# ↓ from the title to the note (cursor at its start), ↑ from the note's
+# first line back to the title (cursor at its end), in the open card, the
+# ⌘N card and the panel. Key routing only: the rules are DraftKeysTests.
+seed
+key cmd+1
+key down
+key down
+expect selected "Call the bank"
+key return
+expect focus text
+key tab
+type second line
+key shift+tab
+# ↓: the note, cursor at its start.
+key down
+expect focus note
+type 1
+expect note "1second line"
+key return
+# ↑ on the second line stays in the note; on the first it goes to the title.
+key up
+expect focus note
+key up
+expect focus text
+type !
+expect editing "Call the bank!"
+key esc
+# The ⌘N card.
+key cmd+n
+type Call the plumber
+expect hints "↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
+key down
+expect focus note
+type Q
+key left
+key up
+expect focus text
+type s
+expect editing "Call the plumbers"
+key esc
+# The panel: ↓ opens the note; ↑ in an empty note closes it again.
+hotkey
+type Buy milk
+expect hints "↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
+key down
+expect focus note
+key up
+expect focus panel
+type !
+expect capture "Buy milk!"
+key down
+type 2 litres
+key up
+expect focus panel
+key down
+type x
+expect note "x2 litres"
+key esc
+expect panel closed

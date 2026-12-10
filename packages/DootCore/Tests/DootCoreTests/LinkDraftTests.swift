@@ -208,11 +208,11 @@ import Testing
     @Test func backspaceRemovesTheLinkThenTheDate() {
         var d = draft("call fri")
         d.paste(before: d.text, after: d.text + " " + linear)
-        #expect(hints(d) == "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard")
+        #expect(hints(d) == "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard")
         d.removeLastChip()
         #expect(d.link == nil)
         #expect(d.chipText == "Fri 11 Dec")
-        #expect(hints(d) == "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard")
+        #expect(hints(d) == "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard")
         d.removeLastChip()
         #expect(d.chipText == nil)
         #expect(d.text == "call fri")
@@ -222,7 +222,7 @@ import Testing
         var d = draft()
         d.paste(before: "", after: linear)
         d.setText("")
-        #expect(hints(d) == "⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard")
+        #expect(hints(d) == "⌫ Remove link | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard")
         #expect(d.save(keepOpen: false) == .save(title: "ENG-482 Fix webhook retry", due: nil, url: URL(string: linear), note: "", close: true))
     }
 
@@ -249,7 +249,7 @@ import Testing
         #expect(d.chipText == "Fri 11 Dec")
         #expect(d.added == "Call bank")
         #expect(d.announcement == "Added: Call bank")
-        #expect(hints(d) == "⌫ Remove date | Esc Close")
+        #expect(hints(d) == "⌫ Remove date | ↓ Note | Esc Close")
         d.type("Pay rent")
         #expect(d.added == nil)
         #expect(d.save(keepOpen: false) == .save(title: "Pay rent", due: fri, url: nil, note: "", close: true))

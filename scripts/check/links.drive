@@ -14,7 +14,7 @@ hotkey
 paste https://linear.app/acme/issue/ENG-482/fix-webhook-retry
 expect link "linear.app/…/ENG-482"
 expect capture "ENG-482 Fix webhook retry"
-expect hints "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "⌘← ⌫ Remove link | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 expect fetches 1
 wait 1.5
 expect capture "Fetched linear.app/acme/issue/ENG-482/fix-webhook-retry"

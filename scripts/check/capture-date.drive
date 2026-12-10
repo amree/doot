@@ -5,11 +5,11 @@ seed
 hotkey
 expect panel open
 expect chip none
-expect hints "Esc Close"
+expect hints "↓ Note | Esc Close"
 # Text with no date: the save hints.
 type Buy milk
 expect chip none
-expect hints "↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 key esc
 # Typed one key at a time: the chip follows the text. "fri" on the way to
 # "friday" is already Friday, and so is "friday".
@@ -21,7 +21,7 @@ key esc
 hotkey
 type ENG-123 Fix login redirect fri
 expect chip "Fri 11 Dec"
-expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "⌘← ⌫ Remove date | ↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 type  3pm
 expect chip "Fri 11 Dec"
 expect capture "ENG-123 Fix login redirect fri 3pm"
@@ -69,7 +69,7 @@ key cmd+left
 key delete
 expect chip none
 expect capture "Friday standup notes"
-expect hints "↩ Save | ⇧↩ Save and add another | Esc Discard"
+expect hints "↩ Save | ⇧↩ Save and add another | ↓ Note | Esc Discard"
 key cmd+right
 type  v2
 expect chip none

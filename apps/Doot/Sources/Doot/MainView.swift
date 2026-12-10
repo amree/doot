@@ -443,7 +443,7 @@ struct TaskRow: View {
                     cancel: { model.cancelEditor() },
                     removeChip: {},
                     endEditing: { CardFields.closeIfLeft(id, model) },
-                    tab: { fields.focusNote() }),
+                    toNote: { fields.focusNote(atStart: $0) }),
                     made: { fields.field = $0; fields.focusTitle() })
             }
             .frame(height: 22)
@@ -543,13 +543,14 @@ final class CardFields {
         (field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location: end, length: 0))
     }
 
-    func focusNote(tries: Int = 20) {
+    /// Cursor at the note's start (↓ from the title) or its end (Tab).
+    func focusNote(atStart: Bool = false, tries: Int = 20) {
         guard let note, let window = note.window else {
-            if tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.focusNote(tries: tries - 1) } }
+            if tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.focusNote(atStart: atStart, tries: tries - 1) } }
             return
         }
         window.makeFirstResponder(note)
-        note.setSelectedRange(NSRange(location: (note.string as NSString).length, length: 0))
+        note.setSelectedRange(NSRange(location: atStart ? 0 : (note.string as NSString).length, length: 0))
     }
 
     /// Whether a card's title or note has the keys in the main window. A
@@ -595,7 +596,7 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                     cancel: { model.cancelEditor() },
                     removeChip: { model.removeDraftChip() },
                     endEditing: { CardFields.closeIfLeft(id, model) },
-                    tab: { fields.focusNote() }),
+                    toNote: { fields.focusNote(atStart: $0) }),
                     made: { f in
                         fields.field = f
                         fields.focusTitle()

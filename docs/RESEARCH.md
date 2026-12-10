@@ -205,6 +205,7 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Action | Shortcut | Scope | Notes |
 |---|---|---|---|
 | Edit the title | type | E | The title field has focus on open, cursor at the end. |
+| Title to note and back | `Tab` or `↓`; `⇧Tab`, or `↑` on the note's first line | E, C | Part 5, 3. Text-field keys, not menu equivalents: the list's `↑` `↓` move the selection only while the list has focus. |
 | Change status | `⌘K`, `⇧⌘K`, `⌥⌘K` | E | The status chip is a button, so Tab does not reach it by default; the menu commands act on the open task. |
 | Change date | `⇧⌘D`, `⌘T`, `⇧⌘T`, `⇧⌘I` | E | `⇧⌘D` opens the popover anchored to the date chip. |
 | Open link | `⌘O` | E | |
@@ -883,8 +884,8 @@ Scopes as in Part 2: C = capture panel, E = a task open as a card. "Note" below 
 
 | Action | Shortcut | Scope | Notes |
 |---|---|---|---|
-| Title to note | `Tab` | C, E | In C it opens the note area. The note is the next key view after the title, so the same key works with Keyboard navigation on. |
-| Note to title | `⇧Tab` | C, E | In C, `⌫` in an empty note does the same and closes the area. |
+| Title to note | `Tab` or `↓` | C, E | In C it opens the note area. The note is the next key view after the title, so the same key works with Keyboard navigation on. `↓` (added 2026-12-10, user report) puts the cursor at the start of the note; the title is one line, so `↓` had nothing to do there. With the title focused the footer says "↓ Note". |
+| Note to title | `⇧Tab`, or `↑` on the note's first line | C, E | In C, `⌫` in an empty note does the same and closes the area. `↑` counts the first line as drawn (a wrapped line below it moves up inside the note) and puts the cursor at the end of the title. |
 | New line | Return (`⇧Return` too) | Note | As in every multi-line editor, Things' notes and Linear's description included. |
 | Save and close | `⌘↩` | C | From the note, and from the title as an alias, so one key always saves. Plain Return still saves from the title. |
 | Save and add another | `⇧⌘↩` | C | From the note, and from the title as an alias. `⇧Return` still does it from the title. |
@@ -894,6 +895,7 @@ Scopes as in Part 2: C = capture panel, E = a task open as a card. "Note" below 
 Clashes, checked against the Part 2 and Part 4 maps:
 
 - **Tab.** Bound only in scope M (list ↔ sidebar). In C nothing uses it. In E the title is the only text field and the chips are buttons, which Tab skips by default, so Tab is free there. **Verify** in a build that Tab from an open card's title does not escape to the sidebar today; with the note as the next key view it cannot.
+- **`↓` and `↑`** (added 2026-12-10). In the title `↓` only moved the cursor to the end, and `↑` in the note only moves up a line, except on the first line, where it moved to the start. The list's `↑` `↓` (Part 2, 2) act only when the list has focus, the search field's `↓` only in the search field, and the date popover's `↓` only in its own field, so none of them can see these. `⇧↓`, `⌥↓` and `⌘↓` are other text commands (select, end of paragraph, end of text) and stay in the field.
 - **Return.** Its meaning now depends on the field: save or close in the title, new line in the note. This is the one real cost. The footer says so: with the note focused the hints read "⌘↩ Save · ⇧⌘↩ Save and add another · ⇧⇥ Title · Esc Discard".
 - **`⇧Return`.** Save and add another in the title, a line break in the note. Not a clash in either field, but the reason `⇧⌘↩` exists.
 - **`⌘↩`.** Already "close and keep" in E; new in C with the same sense (commit), and the same key Linear uses. `CapturePanel.performKeyEquivalent` swallows every Command key but six (DECISIONS M3), so `⌘↩` and `⇧⌘↩` must be added to what it lets through.

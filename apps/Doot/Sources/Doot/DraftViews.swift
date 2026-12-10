@@ -20,8 +20,9 @@ struct DraftFieldActions {
     var removeChip: () -> Void
     /// The field stopped being edited (focus left it).
     var endEditing: () -> Void = {}
-    /// Tab: to the note (nil: Tab does what it always does).
-    var tab: (() -> Void)?
+    /// Tab or ↓: to the note, `true` with the cursor at its start (↓)
+    /// (nil: the keys do what they always do).
+    var toNote: ((_ atStart: Bool) -> Void)?
 }
 
 /// The title field: an `NSTextField`, so Return, ⇧Return and Esc arrive as
@@ -138,15 +139,16 @@ struct DraftField: NSViewRepresentable {
                 actions.submit(NSApp.currentEvent?.modifierFlags.contains(.shift) == true)
             case #selector(NSResponder.cancelOperation(_:)):
                 actions.cancel()
-            case #selector(NSResponder.insertTab(_:)) where actions.tab != nil
-                && NSApp.currentEvent?.modifierFlags.contains(.shift) != true:
-                actions.tab?()
             // ⌫ at the start of the field removes the last chip (PLAN 7).
             case #selector(NSResponder.deleteBackward(_:))
                 where hasChip && textView.selectedRange() == NSRange(location: 0, length: 0):
                 actions.removeChip()
+            // Tab and ↓ to the note (DraftKeys).
             default:
-                return false
+                guard let toNote = actions.toNote, case .toNote(let atStart) = DraftKeys.fromTitle(
+                    NSStringFromSelector(selector), shift: NSApp.currentEvent?.modifierFlags.contains(.shift) == true)
+                else { return false }
+                toNote(atStart)
             }
             return true
         }
@@ -238,7 +240,8 @@ final class DraftFieldCell: NSTextFieldCell {
 /// What the note reports. The owner applies each to its draft.
 struct DraftNoteActions {
     var text: (String) -> Void
-    /// ⇧Tab, or ⌫ in an empty note: back to the title.
+    /// ⇧Tab, ↑ on the first line, or ⌫ in an empty note: back to the
+    /// title, cursor at its end.
     var backToTitle: () -> Void
     var cancel: () -> Void
     /// ⌘↩ (`false`) and ⇧⌘↩ (`true`) where no menu item takes them first.
@@ -319,16 +322,31 @@ struct DraftNote: NSViewRepresentable {
         private var shiftHeld: Bool { NSApp.currentEvent?.modifierFlags.contains(.shift) == true }
 
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            switch selector {
-            case #selector(NSResponder.insertBacktab(_:)): actions.backToTitle()
-            // Some ⇧Tab events arrive as Tab with Shift held.
-            case #selector(NSResponder.insertTab(_:)) where shiftHeld: actions.backToTitle()
-            case #selector(NSResponder.insertTab(_:)): break // the note is the last stop
-            case #selector(NSResponder.deleteBackward(_:)) where textView.string.isEmpty: actions.backToTitle()
-            case #selector(NSResponder.cancelOperation(_:)): actions.cancel()
-            default: return false
+            if selector == #selector(NSResponder.cancelOperation(_:)) {
+                actions.cancel()
+                return true
+            }
+            // ⇧Tab, ⌫ in an empty note, ↑ on its first line: to the title (DraftKeys).
+            switch DraftKeys.fromNote(NSStringFromSelector(selector), shift: shiftHeld, empty: textView.string.isEmpty,
+                                      onFirstLine: Self.onFirstLine(textView)) {
+            case .toTitle: actions.backToTitle()
+            case .stay: break
+            case .toNote, nil: return false
             }
             return true
+        }
+
+        /// The cursor is on the first line as drawn: a wrapped first
+        /// paragraph's second line is not (↑ moves up inside the note).
+        static func onFirstLine(_ view: NSTextView) -> Bool {
+            let caret = view.selectedRange().location
+            guard caret > 0, let layout = view.layoutManager else { return true }
+            let glyph = layout.glyphIndexForCharacter(at: caret)
+            // Past the last glyph (the cursor at the end): the last line's.
+            let rect = glyph < layout.numberOfGlyphs ? layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+                : layout.extraLineFragmentTextContainer != nil ? layout.extraLineFragmentRect
+                : layout.lineFragmentRect(forGlyphAt: layout.numberOfGlyphs - 1, effectiveRange: nil)
+            return rect.minY <= layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY
         }
     }
 }

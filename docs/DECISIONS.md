@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-10 (user report: title to note, the card title's box)
+
+**Decided by Claude overnight, user may revisit:**
+- **`↓` in a title goes to the note, cursor at its start; `↑` on the note's first line goes back, cursor at the end of the title.** Tab and ⇧Tab are unchanged (Tab keeps the cursor where the note left it). "First line" is the first line as drawn, so a wrapped first paragraph's second line moves up inside the note. The routing is `DraftKeys` (DootCore), used by the title field and the note in the capture panel, the ⌘N card and an open task's card. No clash: the list's, the search field's and the date popover's `↓` each act only in their own focused view (RESEARCH Part 5, 3).
+- **The footer hint is "↓ Note"**, not "⇥ Note": `↓` is the new key and works from anywhere in the one-line title. It is in `CaptureDraft.hints` whenever the title has the keys, so the panel and the ⌘N card show it from one place. An open existing task's card has no footer (only its ⌘↩ badge) and gets none.
+- **The card title's dark box was the field editor's own background**, turned back on by the cell at each edit (so `drawsBackground = false` on the field did not reach it). `DraftFieldEditor` now never draws one.
+
 ## 2026-12-10 (release prep: local part of M7 and M8)
 
 **Decided by Claude overnight, user may revisit:**

@@ -178,16 +178,18 @@ final class CaptureController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Tab in the title: the note area opens and takes the keys.
-    func openNote() {
+    /// Tab or ↓ in the title: the note area opens and takes the keys; ↓
+    /// puts the cursor at its start.
+    func openNote(atStart: Bool = false) {
         edit { $0.openNote() }
         DispatchQueue.main.async { [weak self] in
             guard let self, let noteView = self.noteView else { return }
             self.panel.makeFirstResponder(noteView)
+            if atStart { noteView.setSelectedRange(NSRange(location: 0, length: 0)) }
         }
     }
 
-    /// ⇧Tab in the note, or ⌫ in an empty one: back to the title; an empty
+    /// ⇧Tab or ↑ on the first line in the note, or ⌫ in an empty one: back to the title; an empty
     /// note closes its area.
     func backToTitle() {
         edit { $0.leaveNote() }
@@ -269,7 +271,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
             submit: { [weak self] in self?.save(keepOpen: $0) },
             cancel: { [weak self] in self?.close() },
             removeChip: { [weak self] in self?.edit { $0.removeLastChip() } },
-            tab: { [weak self] in self?.openNote() })
+            toNote: { [weak self] in self?.openNote(atStart: $0) })
     }
 
     /// The footer's hints for the current state (RESEARCH Part 1, 3; Part 2, 5).
