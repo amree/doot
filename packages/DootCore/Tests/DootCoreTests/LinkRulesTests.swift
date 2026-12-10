@@ -60,7 +60,8 @@ private func u(_ s: String) -> URL { URL(string: s)! }
     @Test func unknownSchemesAreText() {
         #expect(LinkRules.split("ftp://files.example.com/a") == nil)
         #expect(LinkRules.split("javascript:alert(1)") == nil)
-        #expect(LinkRules.split("http://localhost") == nil)
+        #expect(LinkRules.split("http://intranet/page") == nil)
+        #expect(LinkRules.split("mailto:me@example.com") == nil)
     }
 }
 
@@ -156,13 +157,26 @@ private func u(_ s: String) -> URL { URL(string: s)! }
 @Suite struct LinkLoginTests {
     @Test(arguments: ["Log in", "Sign in · Slack", "Basecamp: Sign in", "Login", "Log in to Linear",
                       "Sign in to GitHub · GitHub", "Slack", "Linear", "  ", "Page not found · GitHub",
-                      "Sign in - Google Accounts", "Sign up | Basecamp"])
+                      "Sign in - Google Accounts", "Sign up | Basecamp",
+                      // every login word and product name
+                      "Log on", "SignIn", "Sign-in · Acme", "Sign on", "Single sign-on", "SSO", "Please sign in",
+                      "Log In or Sign Up", "Authentication required", "Not Found", "404", "403 Forbidden",
+                      "Forbidden", "Access denied", "Just a moment...", "Attention Required! | Cloudflare",
+                      "Basecamp", "GitHub", "Google", "Gmail", "Notion", "Jira", "Figma", "Atlassian",
+                      // prefixes and separators
+                      "Login to Acme", "Sign in with Google", "Sign in – Acme", "Sign in — Acme", "Sign in • Acme",
+                      "Notion – The all-in-one workspace", "Notion | Where teams and agents work together",
+                      "Linear — plan and build"])
     func rejected(_ title: String) {
         #expect(LinkRules.isLoginTitle(title))
     }
 
     @Test(arguments: ["Sign in button broken · Issue #42 · acme/web", "Fix login redirect",
-                      "ENG-482 Fix webhook retry", "Slack outage postmortem", "How we log in users: a guide"])
+                      "ENG-482 Fix webhook retry", "Slack outage postmortem", "How we log in users: a guide",
+                      "Not found: user avatar · Issue #4 · acme/web", "SSO: migrate to Okta · Issue #12 · acme/web",
+                      "404 · handle missing pages · Pull Request #3", "Log in to Heroku fails with 2FA · Issue #9",
+                      "Sign in with Apple broken", "Login - redesign the form",
+                      "GitHub - acme/web: Fix things"])
     func accepted(_ title: String) {
         #expect(!LinkRules.isLoginTitle(title))
     }
@@ -193,7 +207,8 @@ private func u(_ s: String) -> URL { URL(string: s)! }
     @Test func clipboardThatIsTheURLOrLoginIsIgnored() {
         #expect(LinkRules.title(clipboard: linear.absoluteString, url: linear) == "ENG-482 Fix webhook retry")
         #expect(LinkRules.title(clipboard: "  ", url: linear) == "ENG-482 Fix webhook retry")
-        #expect(LinkRules.title(clipboard: "Log in", url: linear) == "ENG-482 Fix webhook retry")
+        // PLAN 5: a clipboard title is used and the search stops; no login check.
+        #expect(LinkRules.title(clipboard: "Login: fix redirect", url: linear, fetched: "Real fetched") == "Login: fix redirect")
         #expect(LinkRules.title(clipboard: linear.absoluteString + "/", url: linear) == "ENG-482 Fix webhook retry")
     }
 
@@ -221,5 +236,177 @@ private func u(_ s: String) -> URL { URL(string: s)! }
     @Test func noRuleNoFetchFallsBack() {
         #expect(LinkRules.title(clipboard: nil, url: u("https://example.com/docs/setup")) == "example.com · docs/setup")
         #expect(LinkRules.title(clipboard: nil, url: u("message://%3Cx@y.com%3E")) == "Email")
+    }
+}
+
+@Suite struct LinkReviewFixTests {
+    // MARK: split
+
+    @Test func markdownLinkKeepsLabel() {
+        let s = LinkRules.split("see [the doc](https://example.com/doc) now")
+        #expect(s?.url == u("https://example.com/doc"))
+        #expect(s?.text == "see the doc now")
+    }
+
+    @Test func linksInsideWordsAndMarkup() {
+        #expect(LinkRules.split("note:https://example.com/a")?.url == u("https://example.com/a"))
+        #expect(LinkRules.split("*https://example.com/a*")?.url == u("https://example.com/a"))
+        #expect(LinkRules.split("`https://example.com/a`")?.url == u("https://example.com/a"))
+    }
+
+    @Test func everyLinkLeavesTheText() {
+        let s = LinkRules.split("https://a.com/x https://b.com/y")
+        #expect(s?.url == u("https://a.com/x"))
+        #expect(s?.text == nil)
+        #expect(LinkRules.split("- https://example.com/a")?.text == nil)
+        #expect(LinkRules.split("read https://a.com/x and https://b.com/y")?.text == "read and")
+    }
+
+    @Test func trailingPunctuationEachKind() {
+        for (paste, want) in [("x https://a.com/b; and", "https://a.com/b"), ("x https://a.com/b: and", "https://a.com/b"),
+                              ("“https://a.com/b”", "https://a.com/b"), ("‘https://a.com/b’", "https://a.com/b"),
+                              ("[https://a.com/b]", "https://a.com/b"), ("{https://a.com/b}", "https://a.com/b"),
+                              ("https://a.com/x(y)z]", "https://a.com/x(y)z"), ("https://a.com/x[y]", "https://a.com/x[y]")] {
+            #expect(LinkRules.split(paste)?.url == u(want), "\(paste)")
+        }
+    }
+
+    @Test func mailAngleFormAndBareSchemes() {
+        #expect(LinkRules.split("message:<abc@example.com>")?.url.absoluteString == "message:%3Cabc@example.com%3E")
+        #expect(LinkRules.split("slack://") == nil)
+        #expect(LinkRules.split("dev http://localhost:3000/x")?.url == u("http://localhost:3000/x"))
+        #expect(LinkRules.split("dev http://127.0.0.1:3000/x")?.url == u("http://127.0.0.1:3000/x"))
+    }
+
+    @Test func manyClosingBracketsIsFast() {
+        let paste = "https://a.com/" + String(repeating: ")", count: 40_000)
+        let t = ContinuousClock().measure { #expect(LinkRules.split(paste)?.url == u("https://a.com/")) }
+        #expect(t < .milliseconds(500))
+    }
+
+    // MARK: host rules
+
+    @Test func githubNeedsANumber() {
+        #expect(LinkRules.hostTitle(u("https://github.com/acme/web/issues/new")) == "github.com · issues/new")
+        #expect(LinkRules.hostTitle(u("https://github.com/acme/web/pull/new/branch")) == "github.com · new/branch")
+        #expect(LinkRules.hostTitle(u("https://github.com/acme/web/issues/+5")) == "github.com · issues/+5")
+    }
+
+    @Test func lookalikeHostsFallBack() {
+        #expect(LinkRules.hostTitle(u("https://notslack.com/archives/C1/p1")) == "notslack.com · C1/p1")
+        #expect(LinkRules.hostTitle(u("https://notbasecamp.com/todos/1")) == "notbasecamp.com · todos/1")
+    }
+
+    @Test func basecampEveryKind() {
+        let base = "https://3.basecamp.com/123/buckets/456/"
+        #expect(LinkRules.hostTitle(u("https://basecamp.com/123/buckets/456/todos/1")) == "Basecamp to-do")
+        #expect(LinkRules.hostTitle(u(base + "todolists/1")) == "Basecamp to-do list")
+        #expect(LinkRules.hostTitle(u(base + "documents/1")) == "Basecamp document")
+        #expect(LinkRules.hostTitle(u(base + "uploads/1")) == "Basecamp file")
+        #expect(LinkRules.hostTitle(u(base + "schedule_entries/7/occurrences/20261210T000000Z")) == "Basecamp event")
+        #expect(LinkRules.hostTitle(u(base + "todolists/12/todos/789")) == "Basecamp to-do")
+        #expect(LinkRules.hostTitle(u(base + "todos/789/edit")) == "Basecamp to-do")
+        #expect(LinkRules.hostTitle(u("https://basecamp.com/1234567/projects/89-launch/todos/123-write-copy")) == "Basecamp to-do")
+    }
+
+    @Test func gmailIsEmail() {
+        #expect(LinkRules.hostTitle(u("https://mail.google.com/mail/u/0/#inbox/FMfcgzQXJtest")) == "Email")
+    }
+
+    // MARK: cleaning
+
+    @Test func cleanStripsControlAndBidiAndCaps() {
+        #expect(LinkRules.clean("a\u{0}b\u{202E}c\u{2066}d") == "a bcd")
+        #expect(LinkRules.clean("one\ntwo\tthree") == "one two three")
+        #expect(LinkRules.clean(String(repeating: "A", count: 1_000_000))?.count == 300)
+        #expect(LinkRules.clean("👩‍💻 dev") == "👩‍💻 dev")
+        #expect(LinkRules.clean("\u{7}\u{202E}") == nil)
+    }
+
+    @Test func everyTitleIsCleaned() {
+        let gh = u("https://github.com/acme/web/issues/42")
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: String(repeating: "A", count: 1_000_000)).count == 300)
+        #expect(LinkRules.title(clipboard: String(repeating: "B", count: 1_000_000), url: gh).count == 300)
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: "a\u{0}b\u{202E}c") == "a bc")
+        #expect(LinkRules.pageTitle(html: "<title>&#0;nul &#x202E;rtl</title>") == "nul rtl")
+        #expect(LinkRules.hostTitle(u("https://example.com/a/%0A%0Ainjected")) == "example.com · a/ injected")
+        #expect(LinkRules.hostTitle(u("https://linear.app/acme/issue/ENG-482/%0Aevil%E2%80%AEtxt")) == "ENG-482 eviltxt")
+        #expect(LinkRules.hostTitle(u("https://example.com/" + String(repeating: "a", count: 3000))).count == 300)
+        #expect(LinkRules.split("fix \u{202E}this https://a.com/x")?.text == "fix this")
+    }
+
+    // MARK: pages
+
+    @Test func caseInsensitiveTags() {
+        #expect(LinkRules.pageTitle(html: "<TITLE>Upper</TITLE>") == "Upper")
+        #expect(LinkRules.pageTitle(html: #"<meta PROPERTY="OG:TITLE" CONTENT="Caps">"#) == "Caps")
+        #expect(LinkRules.pageTitle(html: "<meta property=og:title content=Bare><title>t</title>") == "Bare")
+    }
+
+    @Test func quotedGreaterThanAndLookalikeTags() {
+        #expect(LinkRules.pageTitle(html: #"<meta property="og:title" content="a > b">"#) == "a > b")
+        #expect(LinkRules.pageTitle(html: "<titles>no</titles><title>yes</title>") == "yes")
+        #expect(LinkRules.pageTitle(html: #"<metadata property="og:title" content="no"><title>yes</title>"#) == "yes")
+    }
+
+    @Test func stopsAtHeadEnd() {
+        #expect(LinkRules.pageTitle(html: "<head></head><body><svg><title>Close icon</title></svg>") == nil)
+        #expect(LinkRules.pageTitle(html: "<head><title>Real</title></head><svg><title>Close</title></svg>") == "Real")
+    }
+
+    @Test func onlyTheFirst256KBIsRead() {
+        let pad = String(repeating: " ", count: 300 * 1024)
+        #expect(LinkRules.pageTitle(html: pad + "<title>late</title>") == nil)
+        #expect(LinkRules.pageTitle(html: "<title>early</title>" + pad) == "early")
+    }
+
+    @Test func everyEntity() {
+        let html = "<title>&#X41;&#65; &lt;&gt;&apos;&quot; &ndash;&mdash;&middot;&hellip;&bull; &lsquo;&rsquo;&ldquo;&rdquo;&laquo;&raquo; &copy;&reg;&trade;</title>"
+        #expect(LinkRules.pageTitle(html: html) == "AA <>'\" –—·…• ‘’“”«» ©®™")
+    }
+
+    @Test func loginInEitherTitleRejectsThePage() {
+        // GitHub's login page: a marketing og:title over "Sign in to GitHub".
+        #expect(LinkRules.pageTitle(html: #"<title>Sign in to GitHub · GitHub</title><meta property="og:title" content="Build software better, together">"#) == nil)
+        // Notion's 404: <title>Notion with a tagline og:title.
+        #expect(LinkRules.pageTitle(html: #"<title>Notion</title><meta property="og:title" content="Notion | Where teams and agents work together">"#) == nil)
+    }
+
+    @Test(arguments: [
+        "<title>x " , "<meta ", "<meta content=\"", "<meta>", "<title><title></title", "&amp;&#x41;&lt", "<a href='x'>",
+    ])
+    func hostilePageIsFast(_ unit: String) {
+        let html = String(repeating: unit, count: 1_000_000 / unit.utf8.count)
+        _ = LinkRules.pageTitle(html: html)  // warm up
+        let t = ContinuousClock().measure { _ = LinkRules.pageTitle(html: html) }
+        #expect(t < .milliseconds(50), "\(unit): \(t)")
+    }
+
+    // MARK: redirects and status
+
+    @Test func loginRedirectByPathWordsAndHost() {
+        let asked = u("https://example.com/docs/42")
+        for final in ["https://example.com/wp-login.php", "https://example.com/Login.aspx", "https://example.com/signin.html",
+                      "https://example.com/account/log-in", "https://example.com/saml2/idp", "https://accounts.google.com/ServiceLogin",
+                      "https://login.example.com/", "https://auth.example.com/u/x", "https://example.com/users/sign_in",
+                      "https://example.com/sign-in", "https://example.com/auth/x", "https://example.com/saml/x",
+                      "https://example.com/oauth/authorize", "https://example.com/Login"] {
+            #expect(LinkRules.isLoginRedirect(requested: asked, final: u(final)), "\(final)")
+        }
+        let gh = u("https://github.com/acme/auth/issues/3")
+        #expect(!LinkRules.isLoginRedirect(requested: gh, final: u("https://github.com/acme/auth/issues/3?x=1")))
+        #expect(LinkRules.isLoginRedirect(requested: gh, final: u("https://github.com/login")))
+        #expect(!LinkRules.isLoginRedirect(requested: u("https://example.com/log/in/guide"), final: u("https://example.com/log/in/guide/")))
+        #expect(!LinkRules.isLoginRedirect(requested: u("https://a.example.com/x"), final: u("https://identity.example.com/x")))
+    }
+
+    @Test func badStatusFallsBack() {
+        let gh = u("https://github.com/acme/web/issues/42")
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: "Real", status: 200) == "Real")
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: "Real", status: 204) == "Real")
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: "Sorry, we don't have anything", status: 404) == "acme/web#42")
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: "Oops", status: 503) == "acme/web#42")
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: "Moved", status: 301) == "acme/web#42")
+        #expect(LinkRules.title(clipboard: nil, url: gh, fetched: "Just a moment...") == "acme/web#42")
     }
 }

@@ -7,57 +7,111 @@ public enum LinkRules {
     /// A link found in text, and what is left of the text without it.
     public struct Split: Equatable, Sendable {
         public let url: URL
-        /// The rest of the text, whitespace collapsed; `nil` when the paste
-        /// was only the link.
+        /// The rest of the text, cleaned; `nil` when no letter or digit is
+        /// left (the paste was only links, or a link and a list bullet).
         public let text: String?
     }
 
     static let schemes: Set<String> = ["http", "https", "message", "slack"]
 
-    /// The first link in `text` (http, https, Mail's `message:`, `slack:`),
-    /// with wrapping quotes, brackets and trailing punctuation removed, and
-    /// the remaining words. `nil` when there is no link.
+    // NSDataDetector, like NSRegularExpression, is immutable and thread-safe.
+    nonisolated(unsafe) static let detector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
+    /// The first link in `text` (http, https, Mail's `message:`, `slack:`)
+    /// and the remaining words. Every link is removed from the words, and a
+    /// Markdown link `[label](url)` leaves its label. `nil` with no link.
     public static func split(_ text: String) -> Split? {
-        let tokens = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline })
-        for (i, token) in tokens.enumerated() {
-            guard let url = link(in: String(token)) else { continue }
-            var rest = tokens
-            rest.remove(at: i)
-            return Split(url: url, text: CaptureRules.title(rest.joined(separator: " ")))
+        var found: [(range: Range<String.Index>, url: URL)] = []
+        for m in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let r = Range(m.range, in: text) else { continue }
+            let t = trimmed(text, r)
+            if let url = link(String(text[t])) { found.append((t, url)) }
         }
-        return nil
+        // Mail's "message:%3C…%3E" without slashes reads as an email address
+        // to the detector, so it is found by hand.
+        for m in text.matches(of: /(?i)message:%3C[^\s]+/) {
+            let t = trimmed(text, m.range)
+            if let url = link(String(text[t])) { found.append((t, url)) }
+        }
+        found.sort { $0.range.lowerBound < $1.range.lowerBound }
+        guard let first = found.first else { return nil }
+
+        var rest = ""
+        var cursor = text.startIndex
+        for f in found where f.range.lowerBound >= cursor {
+            var start = f.range.lowerBound, end = f.range.upperBound, label = ""
+            let before = text[cursor..<start]
+            if before.hasSuffix("]("), text[end...].hasPrefix(")"),
+               let open = before.dropLast(2).lastIndex(of: "[") {
+                label = String(text[text.index(after: open)..<text.index(start, offsetBy: -2)])
+                start = open
+                end = text.index(after: end)
+            }
+            rest += text[cursor..<start] + " " + label + " "
+            cursor = end
+        }
+        rest += text[cursor...]
+        let words = rest.contains(where: { $0.isLetter || $0.isNumber }) ? clean(rest) : nil
+        return Split(url: first.url, text: words)
     }
 
-    static func link(in token: String) -> URL? {
-        var s = Substring(token)
-        while let c = s.first, "(<[{\"'“‘".contains(c) { s = s.dropFirst() }
-        guard let colon = s.firstIndex(of: ":"),
-              schemes.contains(s[..<colon].lowercased())
-        else { return nil }
-        // "slack:general" is text; a link has "//", or Mail's "message:<id>".
-        let rest = s[s.index(after: colon)...].lowercased()
-        guard rest.count > 2, rest.hasPrefix("//")
-            || (s[..<colon].lowercased() == "message" && (rest.hasPrefix("<") || rest.hasPrefix("%3c")))
-        else { return nil }
-        // Trailing punctuation belongs to the sentence, except a closing
-        // bracket that pairs with one inside the link (Wikipedia URLs).
-        while let c = s.last {
-            if ".,;:!?\"'”’".contains(c) { s = s.dropLast(); continue }
-            if let open = ["]": "[", ")": "(", "}": "{", ">": "<"][c],
-               s.filter({ $0 == c }).count > s.filter({ String($0) == open }).count {
-                s = s.dropLast(); continue
+    /// A detected link without the sentence's trailing punctuation; a
+    /// closing bracket stays when it pairs with one inside the link
+    /// (Wikipedia). Brackets are counted once, so this is linear.
+    static func trimmed(_ text: String, _ r: Range<String.Index>) -> Range<String.Index> {
+        let pairs: [Character: Character] = [")": "(", "]": "[", "}": "{", ">": "<"]
+        var counts: [Character: Int] = [:]
+        for c in text[r] where pairs[c] != nil || pairs.values.contains(c) { counts[c, default: 0] += 1 }
+        var end = r.upperBound
+        while end > r.lowerBound {
+            let c = text[text.index(before: end)]
+            if ".,;:!?\"'”’*`".contains(c) {
+            } else if let open = pairs[c], counts[c, default: 0] > counts[open, default: 0] {
+                counts[c, default: 0] -= 1
+            } else {
+                break
             }
-            break
+            end = text.index(before: end)
         }
-        let raw = String(s)
+        return r.lowerBound..<end
+    }
+
+    /// A URL for a detected link with an allowed scheme, or `nil`. Web links
+    /// need a dotted host or localhost; `message:` and `slack:` need "//",
+    /// or for Mail "<" or "%3C" straight after the colon ("slack:general"
+    /// is text).
+    static func link(_ raw: String) -> URL? {
+        guard let colon = raw.firstIndex(of: ":") else { return nil }
+        let scheme = raw[..<colon].lowercased()
+        let rest = raw[raw.index(after: colon)...].lowercased()
+        guard schemes.contains(scheme), rest.count > 2 else { return nil }
+        guard rest.hasPrefix("//")
+            || (scheme == "message" && (rest.hasPrefix("<") || rest.hasPrefix("%3c")))
+        else { return nil }
         let url = URL(string: raw) ?? URL(string: raw.replacingOccurrences(of: "<", with: "%3C")
             .replacingOccurrences(of: ">", with: "%3E"))
         guard let url else { return nil }
-        let scheme = url.scheme?.lowercased()
         if scheme == "http" || scheme == "https" {
-            guard let host = url.host(), host.contains(".") else { return nil }
+            guard let host = url.host()?.lowercased(), host.contains(".") || host == "localhost" else { return nil }
         }
         return url
+    }
+
+    // MARK: Cleaning
+
+    /// Every title Doot takes from outside (clipboard, page, URL path) goes
+    /// through this: control characters become spaces, bidi embedding,
+    /// override and isolate marks go (so a title cannot read backwards),
+    /// whitespace collapses, and the result is cut to 300 characters.
+    /// Zero-width joiners stay, for emoji and Indic scripts. `nil` if empty.
+    public static func clean(_ s: String) -> String? {
+        var scalars = String.UnicodeScalarView()
+        for c in s.unicodeScalars.prefix(4000) {
+            if (0x202A...0x202E).contains(c.value) || (0x2066...0x2069).contains(c.value) { continue }
+            scalars.append(c.properties.generalCategory == .control ? " " : c)
+        }
+        guard let t = CaptureRules.title(String(scalars)) else { return nil }
+        return t.count <= 300 ? t : CaptureRules.title(String(t.prefix(300)))
     }
 
     // MARK: Host rules
@@ -80,12 +134,18 @@ public enum LinkRules {
 
     /// The offline title for a link: the host's rule when one applies, else
     /// the label plus the last two path parts ("basecamp.com · todos/7392").
+    /// Cleaned, so a crafted path cannot put line breaks in a title.
     public static func hostTitle(_ url: URL) -> String {
-        if let title = ruleTitle(url) { return title }
         let label = hostLabel(url) ?? url.absoluteString
+        if let title = ruleTitle(url).flatMap(clean) { return title }
         let parts = url.path(percentEncoded: false).split(separator: "/").suffix(2)
-        return parts.isEmpty ? label : "\(label) · \(parts.joined(separator: "/"))"
+        return (parts.isEmpty ? nil : clean("\(label) · \(parts.joined(separator: "/"))")) ?? clean(label) ?? label
     }
+
+    static let basecampKinds = [
+        "todos": "to-do", "todolists": "to-do list", "messages": "message", "documents": "document",
+        "uploads": "file", "cards": "card", "schedule_entries": "event",
+    ]
 
     static func ruleTitle(_ url: URL) -> String? {
         switch url.scheme?.lowercased() {
@@ -104,19 +164,17 @@ public enum LinkRules {
             return words.isEmpty ? id : "\(id) \(words.prefix(1).uppercased())\(words.dropFirst())"
         }
         if host == "github.com", path.count >= 4, ["issues", "pull"].contains(path[2]),
-           Int(path[3]) != nil {
+           !path[3].isEmpty, path[3].allSatisfy({ $0.isASCII && $0.isNumber }) {
             return "\(path[0])/\(path[1])#\(path[3])"
         }
         if host.hasSuffix(".slack.com"), ["archives", "client"].contains(path.first) {
             let workspace = host.dropLast(".slack.com".count)
             return workspace == "app" ? "Slack message" : "Slack message (\(workspace))"
         }
+        if host == "mail.google.com" { return "Email" }
         if host == "basecamp.com" || host.hasSuffix(".basecamp.com") {
-            let kinds = ["todos": "to-do", "todolists": "to-do list", "messages": "message",
-                         "documents": "document", "uploads": "file", "cards": "card",
-                         "schedule_entries": "event"]
-            // The kind is the last word part of the path, before the id.
-            let kind = path.last(where: { Int($0) == nil }).flatMap { kinds[$0] }
+            // The last kind in the path, so "/todolists/1/todos/2/edit" is a to-do.
+            let kind = path.last(where: { basecampKinds[$0] != nil }).flatMap { basecampKinds[$0] }
             return kind.map { "Basecamp \($0)" } ?? "Basecamp"
         }
         return nil
@@ -124,26 +182,113 @@ public enum LinkRules {
 
     // MARK: Fetched pages
 
-    /// The title of a fetched page: `og:title`, else `<title>`, with
-    /// entities decoded and whitespace collapsed. `nil` when neither has text.
+    /// The title of a fetched page: `og:title`, else `<title>`, entities
+    /// decoded and cleaned. `nil` when neither has text, or when either one
+    /// is a login or error title (a login page often has a marketing
+    /// `og:title`). Linear time: it reads the first 256 KB, up to `</head>`,
+    /// with plain substring searches and no regex.
     public static func pageTitle(html: String) -> String? {
-        for tag in html.matches(of: /(?i)<meta\b[^>]*>/) {
-            let attrs = attributes(String(tag.output))
-            if (attrs["property"] ?? attrs["name"])?.lowercased() == "og:title",
-               let title = attrs["content"].flatMap({ CaptureRules.title(decodeEntities($0)) }) {
-                return title
+        let raw = Array(html.utf8.prefix(256 * 1024))
+        // memchr to each "<", then an ASCII case-insensitive compare.
+        func find(_ s: StaticString, from: Int, to: Int) -> Range<Int>? {
+            let n = s.utf8CodeUnitCount
+            return raw.withUnsafeBufferPointer { hay -> Range<Int>? in
+                guard let base = hay.baseAddress else { return nil }
+                var k = from
+                while k + n <= to {
+                    guard let at = index(of: 0x3C, in: base, from: k, to: to) else { return nil }
+                    var m = 1
+                    while m < n, at + m < to, base[at + m] | 0x20 == s.utf8Start[m] { m += 1 }
+                    if m == n { return at..<(at + n) }
+                    k = at + 1
+                }
+                return nil
             }
         }
-        if let m = html.firstMatch(of: /(?is)<title\b[^>]*>(.*?)<\/title>/) {
-            return CaptureRules.title(decodeEntities(String(m.output.1)))
+        func isTagBoundary(_ k: Int) -> Bool {
+            guard k < raw.count else { return false }
+            switch raw[k] {
+            case 0x20, 0x09, 0x0A, 0x0D, 0x0C, 0x2F, 0x3E: return true
+            default: return false
+            }
         }
-        return nil
+        let end = find("</head", from: 0, to: raw.count)?.lowerBound ?? raw.count
+
+        var og: String?
+        var i = 0
+        while og == nil, let m = find("<meta", from: i, to: end) {
+            i = m.upperBound
+            guard isTagBoundary(i) else { continue }
+            guard let close = tagEnd(raw, from: i, to: end) else { break }
+            let attrs = close > i + 1 ? attributes(raw[i..<close]) : [:]
+            if (attrs["property"] ?? attrs["name"])?.lowercased() == "og:title" { og = attrs["content"] ?? "" }
+            i = close
+        }
+
+        var title: String?
+        var j = 0
+        while title == nil, let t = find("<title", from: j, to: end) {
+            j = t.upperBound
+            guard isTagBoundary(j) else { continue }
+            guard let open = tagEnd(raw, from: j, to: end),
+                  let close = find("</title", from: open + 1, to: end) else { break }
+            title = String(decoding: raw[(open + 1)..<close.lowerBound], as: UTF8.self)
+        }
+
+        let candidates = [og, title].compactMap { $0.flatMap { clean(decodeEntities(String($0.prefix(2000)))) } }
+        if candidates.contains(where: isLoginTitle) { return nil }
+        return candidates.first
     }
 
-    static func attributes(_ tag: String) -> [String: String] {
+    static func index(of byte: UInt8, in base: UnsafePointer<UInt8>, from: Int, to: Int) -> Int? {
+        guard from < to, let hit = memchr(base + from, Int32(byte), to - from) else { return nil }
+        return base.distance(to: hit.assumingMemoryBound(to: UInt8.self))
+    }
+
+    /// The `>` that ends a tag, skipping any inside quoted values.
+    static func tagEnd(_ b: [UInt8], from: Int, to: Int) -> Int? {
+        b.withUnsafeBufferPointer { buf -> Int? in
+            guard let base = buf.baseAddress else { return nil }
+            var k = from
+            while let gt = index(of: 0x3E, in: base, from: k, to: to) {
+                let dq = index(of: 0x22, in: base, from: k, to: gt)
+                let sq = index(of: 0x27, in: base, from: k, to: dq ?? gt)
+                guard let q = sq ?? dq else { return gt }
+                guard let close = index(of: base[q], in: base, from: q + 1, to: to) else { return nil }
+                k = close + 1
+            }
+            return nil
+        }
+    }
+
+    /// A tag's attributes, names lowercased, values quoted or bare. First wins.
+    static func attributes(_ s: ArraySlice<UInt8>) -> [String: String] {
+        func isSpace(_ c: UInt8) -> Bool { c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0x0C }
         var out: [String: String] = [:]
-        for m in tag.matches(of: /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/) {
-            out[m.output.1.lowercased()] = String(m.output.2 ?? m.output.3 ?? "")
+        var k = s.startIndex
+        while k < s.endIndex {
+            while k < s.endIndex, isSpace(s[k]) || s[k] == 0x2F { k += 1 }
+            let nameStart = k
+            while k < s.endIndex, !isSpace(s[k]), s[k] != 0x3D, s[k] != 0x2F { k += 1 }
+            let name = String(decoding: s[nameStart..<k], as: UTF8.self).lowercased()
+            while k < s.endIndex, isSpace(s[k]) { k += 1 }
+            guard k < s.endIndex, s[k] == 0x3D else { continue }
+            k += 1
+            while k < s.endIndex, isSpace(s[k]) { k += 1 }
+            let value: ArraySlice<UInt8>
+            if k < s.endIndex, s[k] == 0x22 || s[k] == 0x27 {
+                let q = s[k]
+                k += 1
+                let start = k
+                while k < s.endIndex, s[k] != q { k += 1 }
+                value = s[start..<k]
+                if k < s.endIndex { k += 1 }
+            } else {
+                let start = k
+                while k < s.endIndex, !isSpace(s[k]) { k += 1 }
+                value = s[start..<k]
+            }
+            if !name.isEmpty, out[name] == nil { out[name] = String(decoding: value, as: UTF8.self) }
         }
         return out
     }
@@ -155,11 +300,12 @@ public enum LinkRules {
         "copy": "©", "reg": "®", "trade": "™",
     ]
 
-    // ponytail: common named entities only ("&eacute;" stays raw); pages
-    // usually send UTF-8 text, LPMetadataProvider decodes the rest.
+    // ponytail: common named entities only ("&eacute;" stays raw), and the
+    // body is read as UTF-8; add a full table or charset sniffing when a
+    // real page shows the gap.
     /// Named and numeric entities, in one pass so "&amp;lt;" stays "&lt;".
     static func decodeEntities(_ s: String) -> String {
-        s.replacing(/&(#[xX]?[0-9a-fA-F]+|[a-zA-Z]+);/) { m in
+        s.replacing(/&(#[xX]?[0-9a-fA-F]{1,8}|[a-zA-Z]{1,10});/) { m in
             let name = String(m.output.1)
             if name.hasPrefix("#") {
                 let hex = name.dropFirst().first.map { $0 == "x" || $0 == "X" } ?? false
@@ -177,52 +323,90 @@ public enum LinkRules {
     // MARK: Login pages
 
     static let loginWords: Set<String> = [
-        "log in", "login", "log on", "sign in", "signin", "sign on", "sign up", "single sign-on",
-        "sso", "authentication required", "page not found", "not found", "404", "access denied",
+        "log in", "login", "log on", "sign in", "signin", "sign-in", "sign on", "sign up",
+        "single sign-on", "sso", "please sign in", "log in or sign up", "authentication required",
+        "page not found", "not found", "404", "403 forbidden", "forbidden", "access denied",
+        "just a moment...", "attention required!",
     ]
     static let productNames: Set<String> = [
-        "slack", "linear", "basecamp", "github", "google", "notion", "jira", "figma", "atlassian",
+        "slack", "linear", "basecamp", "github", "google", "gmail", "notion", "jira", "figma", "atlassian",
     ]
 
-    /// A title that names a login wall, an error page or only the product:
-    /// "Log in", "Sign in · Slack", "Basecamp: Sign in", "Log in to Linear",
-    /// "Linear". A segment must be the login phrase on its own, so
-    /// "Sign in button broken · Issue #42" passes.
+    /// A title that names a login wall, an error or challenge page, or only
+    /// the product: "Log in", "Sign in · Slack", "Basecamp: Sign in", "Log
+    /// in to Linear", "Just a moment...", "Linear", "Notion – The all-in-one
+    /// workspace". A login segment counts only in a short title (at most
+    /// three segments, the others at most two words each), so "Sign in
+    /// button broken · Issue #42" and "Login - redesign the form" pass.
     public static func isLoginTitle(_ title: String) -> Bool {
-        let t = (CaptureRules.title(title) ?? "").lowercased()
-        if t.isEmpty || productNames.contains(t) || loginWords.contains(t) { return true }
-        let segments = t.split(separator: /\s*[·|:–—•]\s*|\s+-\s+/).map { $0.trimmingCharacters(in: .whitespaces) }
-        return segments.contains { seg in
-            loginWords.contains(seg)
-                || ["log in to ", "sign in to ", "login to ", "sign in with "].contains { seg.hasPrefix($0) }
+        guard let t = clean(title)?.lowercased() else { return true }
+        if productNames.contains(t) || loginWords.contains(t) { return true }
+        let segments = t.split(separator: /\s*[·|:–—•]\s*|\s+-\s+/)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard segments.count <= 3 else { return false }
+        // "Notion | Where teams work": the product, then a tagline.
+        if segments.count == 2, productNames.contains(segments[0]) { return true }
+        func words(_ s: String) -> Int { s.split(separator: " ").count }
+        func isLogin(_ seg: String) -> Bool {
+            if loginWords.contains(seg) { return true }
+            for p in ["log in to ", "sign in to ", "login to "] where seg.hasPrefix(p) {
+                return words(String(seg.dropFirst(p.count))) <= 3
+            }
+            if seg.hasPrefix("sign in with ") { return words(String(seg.dropFirst(13))) == 1 }
+            return false
+        }
+        return segments.indices.contains { i in
+            isLogin(segments[i]) && segments.indices.allSatisfy { $0 == i || words(segments[$0]) <= 2 }
         }
     }
 
-    /// The plan's redirect rule: the fetch ended somewhere else, on a path
-    /// with a login segment ("/login", "/sso/start", "/oauth/authorize")
-    /// that the requested path did not have. Whole segments, so "/authors"
-    /// and "/espresso" pass, and so does a link that only lost its fragment.
+    static let loginPathWords: Set<String> = [
+        "login", "signin", "sso", "auth", "oauth", "oauth2", "saml", "saml2", "authorize", "servicelogin", "logon",
+    ]
+
+    /// The plan's redirect rule: the fetch ended on a login page. Either the
+    /// final path has a login word the requested path lacked (words split on
+    /// anything but letters and digits: "/wp-login.php", "/account/log-in",
+    /// "/sso/start"; "/authors" and "/espresso" pass, and "next-auth" in both
+    /// cancels out), or it moved to a login host ("login.", "auth.",
+    /// "accounts.", "sso.", "id."). Slack's "/?redir=…" has no path and is
+    /// caught by its title "Slack" instead.
     public static func isLoginRedirect(requested: URL, final: URL?) -> Bool {
-        guard let final, final != requested else { return false }
-        func segments(_ u: URL) -> Set<String> { Set(u.path().lowercased().split(separator: "/").map(String.init)) }
-        let login: Set = ["login", "signin", "sign_in", "sign-in", "sso", "auth", "oauth", "saml", "authorize"]
-        return !segments(final).subtracting(segments(requested)).isDisjoint(with: login)
+        guard let final else { return false }
+        if let host = final.host()?.lowercased(), host != requested.host()?.lowercased(),
+           ["login.", "auth.", "accounts.", "sso.", "id."].contains(where: { host.hasPrefix($0) }) {
+            return true
+        }
+        func words(_ u: URL) -> Set<String> {
+            Set(u.path().lowercased().split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init))
+        }
+        let finalWords = words(final)
+        let new = finalWords.subtracting(words(requested))
+        if !new.isDisjoint(with: loginPathWords) { return true }
+        // "log-in", "sign_in": the pair, with at least one half new.
+        return finalWords.contains("in") && !new.isDisjoint(with: ["log", "sign", "in"])
+            && !finalWords.isDisjoint(with: ["log", "sign"])
     }
 
     // MARK: Decision
 
     /// The task title for a pasted link, in PLAN 5's order: the title the
-    /// clipboard carried, then a fetched title that is not a login page,
-    /// then the host rule or its fallback. Call with `fetched: nil` for the
-    /// provisional title, and again when the fetch returns. Typed text from
-    /// a mixed paste (`Split.text`) is the title outright and skips this.
-    public static func title(clipboard: String?, url: URL, fetched: String? = nil, finalURL: URL? = nil) -> String {
+    /// clipboard carried (used as it is, cleaned; no login check, since the
+    /// browser was logged in), then a fetched title, then the host rule or
+    /// its fallback. A fetched title is used only when the HTTP status is
+    /// 2xx (`status` nil means unknown, taken as fine), the fetch did not end
+    /// on a login page, and the title is not a login title. Call with
+    /// `fetched: nil` for the provisional title, and again when the fetch
+    /// returns. Typed text from a mixed paste (`Split.text`) is the title
+    /// outright and skips this.
+    public static func title(
+        clipboard: String?, url: URL, fetched: String? = nil, finalURL: URL? = nil, status: Int? = nil
+    ) -> String {
         // A clipboard "title" that is only a link (often the URL again) is none.
-        if let c = clipboard.flatMap(CaptureRules.title), split(c).map({ $0.text != nil }) ?? true,
-           !isLoginTitle(c) {
+        if let c = clipboard.flatMap(clean), split(c).map({ $0.text != nil }) ?? true {
             return c
         }
-        if let f = fetched.flatMap(CaptureRules.title), !isLoginTitle(f),
+        if let f = fetched.flatMap(clean), (200..<300).contains(status ?? 200), !isLoginTitle(f),
            !isLoginRedirect(requested: url, final: finalURL) {
             return f
         }
