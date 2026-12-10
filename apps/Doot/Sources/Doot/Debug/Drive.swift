@@ -228,6 +228,12 @@ enum Drive {
             pasteTitle = nil
         case .clipboard(let link):
             CaptureController.fakeClipboardLink = link
+        case .size(let w, let h):
+            // Top left kept, as a drag of the bottom-right corner does.
+            let top = window.frame.maxY
+            window.setContentSize(NSSize(width: w, height: h))
+            window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
+            try? await Task.sleep(for: .seconds(0.4))
         case .menu:
             // What a person sees on opening each menu.
             MenuState.refreshMainMenu()
@@ -559,6 +565,7 @@ enum Drive {
         case .unhide: "unhide"
         case .paste(let t, let title): "paste \"\(t)\"" + (title.map { " title \"\($0)\"" } ?? "")
         case .clipboard(let link): "clipboard \(link ? "link" : "none")"
+        case .size(let w, let h): "size \(w) \(h)"
         }
     }
 }

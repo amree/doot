@@ -136,6 +136,7 @@ wait 0.5           seconds
 seed 30            insert 30 numbered tasks, for long-list cases
 seed demo          the store screenshots' neutral demo tasks (scripts/store-shots.drive)
 shot path.png      screenshot of the main window
+size 720 500       resize the main window's content (top left kept), for narrow-width checks
 menu               print every menu item with its shortcut and enabled state
 appearance light   force the app's appearance (light, dark, system); the system's is untouched
 now 2026-12-11     move the clock to 9:00 that day and post the day-change notification

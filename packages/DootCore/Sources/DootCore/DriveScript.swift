@@ -27,6 +27,7 @@ import Foundation
 ///                          is what the clipboard would have carried
 ///     clipboard link       pretend a link is on the clipboard (or: none), for
 ///                          the panel's hint; the pasteboard is never read
+///     size 720 500         resize the main window to this content size (top left kept)
 ///     expect …             check the state; a mismatch exits non-zero (`Expectation`)
 public enum DriveStep: Equatable, Sendable {
     case seed(count: Int?)
@@ -49,6 +50,7 @@ public enum DriveStep: Equatable, Sendable {
     case unhide
     case paste(String, title: String?)
     case clipboard(Bool)
+    case size(width: Int, height: Int)
 
     /// `expect` lines. Titles may be quoted; `none` means nothing.
     public enum Expectation: Equatable, Sendable {
@@ -179,6 +181,10 @@ public enum DriveStep: Equatable, Sendable {
             case ("settings", false):
                 guard rest == "reset" else { throw fail }
                 steps.append(.settingsReset)
+            case ("size", false):
+                let n = rest.split(separator: " ").compactMap { Int($0) }
+                guard n.count == 2, rest.split(separator: " ").count == 2 else { throw fail }
+                steps.append(.size(width: n[0], height: n[1]))
             case ("wait", false):
                 guard let s = Double(rest), s >= 0 else { throw fail }
                 steps.append(.wait(s))

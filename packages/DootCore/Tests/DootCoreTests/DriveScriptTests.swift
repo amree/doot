@@ -157,4 +157,10 @@ import Testing
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("clipboard maybe") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect fetches x") }
     }
+
+    @Test func parsesSize() throws {
+        #expect(try DriveStep.parse("size 720 500") == [.size(width: 720, height: 500)])
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("size 720") }
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("size wide 500") }
+    }
 }
