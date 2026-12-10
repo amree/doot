@@ -55,5 +55,5 @@ Re-sign, final icon, name and app record, add `archive`/`upload` (WorkedEnough's
 
 ## Left open after the final review (docs/reviews/release.md)
 - The dark ⌘N card still draws a darker box behind the title (it shows in store shot 5). Fix it, then re-run `make store-shots`.
-- Decisions made for you overnight: grep `docs/DECISIONS.md` for "decided by Claude overnight" (11 entries) and confirm or change each one.
+- Decisions made for you overnight: grep `docs/DECISIONS.md` for "decided by Claude overnight" (12 entries; the newest: ↓/↑ between title and note with a "↓ Note" hint, the narrow-window search button at 520 pt of list, the 660 pt minimum window) and confirm or change each one.
 - Re-signing rewrites every hash, so hashes cited in docs/reviews and DECISIONS will stop resolving.

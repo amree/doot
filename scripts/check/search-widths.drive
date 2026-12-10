@@ -50,3 +50,24 @@ key down
 expect focus list
 key esc
 expect focus list
+# After the field collapses (empty Esc; a search ended from the results),
+# a card opened and closed still leaves the list its keys.
+size 900 560
+key cmd+f
+key esc
+key return
+expect editing "ENG-482 Fix webhook retry"
+key esc
+key j
+expect selected "Reply to landlord about renewal"
+size 400 560
+key cmd+f
+type renew
+key down
+key esc
+expect view "Today"
+key return
+expect editing "Reply to landlord about renewal"
+key esc
+key j
+expect selected "Send November invoice"

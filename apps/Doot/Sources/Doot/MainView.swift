@@ -34,6 +34,8 @@ struct MainView: View {
         } detail: {
             TaskList(model: model, sections: sections, focus: $focus)
                 .navigationSplitViewColumnWidth(min: Self.minListWidth, ideal: 680)
+                // The column minimum alone was not enforced (a 420 pt list seen).
+                .frame(minWidth: Self.minListWidth)
                 .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
                 // While searching the results belong to no view (RESEARCH Part 4, 2).
                 .navigationTitle(model.isSearching ? "Search" : model.view.title)
@@ -70,7 +72,8 @@ struct MainView: View {
                                         // Esc there (search.drive). A search left
                                         // from the results: onChange(isSearching).
                                         endEditing: { if model.query.isEmpty { searchActive = false } })
-                                .frame(width: SearchToolbar.fieldWidth(listWidth: listWidth))
+                                .frame(minWidth: SearchToolbar.narrowField, idealWidth: SearchToolbar.fieldWidth(listWidth: listWidth),
+                                       maxWidth: SearchToolbar.fieldWidth(listWidth: listWidth))
                         } else {
                             Button("Search", systemImage: "magnifyingglass") { model.beginSearch() }
                                 .help("Search all tasks (⌘F)")
@@ -99,9 +102,8 @@ struct MainView: View {
         // ↑ ↓ keep moving through the views; → or Return enters the list.
         .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
         .onChange(of: model.listFocusRequest) { focus = .list }
-        // `.search` matches no view: it takes SwiftUI's focus off the list,
-        // so the list's `focus = .list` after the field (or a card) is a
-        // change that SwiftUI acts on; without it Esc in the results was lost.
+        // `.search` matches no view: it takes SwiftUI's focus off the list
+        // while the field has the keys, as before the narrow-window change.
         // A search ended from the results (Esc, a view key): the field,
         // unfocused and empty, collapses again in a narrow window.
         .onChange(of: model.isSearching) { _, searching in

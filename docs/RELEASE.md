@@ -25,10 +25,12 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [x] **Narrow window**: below 520 pt of list width the search field is a magnifying-glass button beside +, both trailing; ⌘F expands it to a 150 pt field with focus, ↓ and Return reach the results, Esc with nothing typed collapses it, and a search ended from the results collapses it too. Minimum window 660 pt. Screenshots at the minimum (collapsed and expanded), 900 and 1400, light and dark: `.build/drive/toolbar-*.png` (`scripts/toolbar-screenshots.drive`). The ⌘N card's footer drops hints instead of wrapping at the minimum.
 - [x] **↓ / ↑ between title and note** in an open card, the ⌘N card and the panel, cursor at the note's start and the title's end; ↑ on a note's second line stays in the note. "↓ Note" in the footer of the panel and the ⌘N card.
 - [x] **The dark box behind the ⌘N card's title is gone** (drive shot in dark; store shot 5 re-taken from new sources with `store-shots.drive` on the Xcode debug build, then `make store-shots`; all seven looked at).
+- [x] `make snapshots` looked at (search, card): the offscreen toolbar overlapped + and the field with a fixed field width; a flexible frame fixed it.
 - [x] `make build`, `make xcbuild`, and `make app` to a scratch path: no `--drive`, `--snapshots` or `DOOT_STORE` in the release binary.
 
 ### Still needs a human
 
+- [ ] **Drag the sidebar wide at the minimum window width** (the list should stay at least 440 pt).
 - [ ] **Click the magnifying glass** in a narrow window (drive presses ⌘F, which calls the same `beginSearch`), and drag the window narrower and wider with a search typed.
 - [ ] Flaky once in four `make check` runs: `capture-over-card.drive` (passed alone twice and in the next full run); the 452 pt saved window height that broke `card.drive` is fixed (drive now starts at 900 x 600).
 
