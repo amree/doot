@@ -104,7 +104,10 @@ struct Harness {
     }
     mutating func type(_ text: String) { state.setDraft((state.editor?.text ?? "") + text) }
     mutating func setDraft(_ text: String) { state.setDraft(text) }
-    mutating func returnKey() { run { $0.closeEditor($1) } }
+    mutating func returnKey() { run { $0.closeEditor($1, follow: true) } }
+    /// Focus leaving the field, quitting, closing the window.
+    mutating func closeQuietly() { run { $0.closeEditor($1) } }
+    mutating func removeDate() { state.removeDraftDate() }
     mutating func esc() { run { $0.cancelEditor($1) } }
     mutating func space() { run { [clock] in $0.toggleDone(now: clock, $1) } }
     mutating func p() { run { [clock] in $0.toggleInProgress(now: clock, $1) } }

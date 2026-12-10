@@ -138,21 +138,21 @@ import Testing
         var h = Harness()
         h.newTask()
         #expect(h.editing == "")
-        h.type("Today task")
+        h.type("Write report")
         h.returnKey()
-        #expect(h.due("Today task") == "2026-12-10")
-        #expect(h.selected == ["Today task"])
+        #expect(h.due("Write report") == "2026-12-10")
+        #expect(h.selected == ["Write report"])
     }
 
     @Test func newTaskDueTomorrowInUpcoming() {
         var h = Harness()
         h.show(.upcoming)
         h.newTask()
-        h.type("Upcoming task")
+        h.type("Plan party")
         h.returnKey()
-        #expect(h.due("Upcoming task") == "2026-12-11")
+        #expect(h.due("Plan party") == "2026-12-11")
         #expect(h.state.view == .upcoming)
-        #expect(h.selected == ["Upcoming task"])
+        #expect(h.selected == ["Plan party"])
         #expect(h.rows.count == 11)
     }
 
@@ -160,10 +160,10 @@ import Testing
         var h = Harness()
         h.show(.inbox)
         h.newTask()
-        h.type("Inbox task")
+        h.type("Sort mail")
         h.returnKey()
-        #expect(h.due("Inbox task") == nil)
-        #expect(h.rows.last == "Inbox task")
+        #expect(h.due("Sort mail") == nil)
+        #expect(h.rows.last == "Sort mail")
     }
 
     @Test func newTaskInDoneSwitchesToInbox() {
@@ -171,9 +171,9 @@ import Testing
         h.show(.done)
         h.newTask()
         #expect(h.state.view == .inbox)
-        h.type("Inbox task")
+        h.type("Sort mail")
         h.returnKey()
-        #expect(h.due("Inbox task") == nil)
+        #expect(h.due("Sort mail") == nil)
         #expect(h.rows.count == 4)
         #expect(h.counts == [4, 4, 10])
     }
@@ -190,15 +190,96 @@ import Testing
         #expect(h.state.editor?.isNew == true)
     }
 
-    @Test func newTaskKeepsTypedTextAsIsExceptTrim() {
-        // ⌘N keeps today's rules this round: no date parsing, no collapsing.
+    @Test func newTaskReadsADateAndFollowsTheTaskToItsView() {
+        // User report: "call bank fri" via ⌘N stayed in the Inbox, words and all.
         var h = Harness()
         h.show(.inbox)
         h.newTask()
-        h.type("  Buy  milk fri ")
+        h.type("call bank fri")
+        #expect(h.state.editor?.draft?.chipText == "Fri 11 Dec")
         h.returnKey()
-        #expect(h.record("Buy  milk fri") != nil)
-        #expect(h.due("Buy  milk fri") == nil)
+        #expect(h.due("call bank") == "2026-12-11")
+        #expect(h.state.view == .upcoming)
+        #expect(h.selected == ["call bank"])
+        #expect(h.undoName == "Undo New Task")
+    }
+
+    @Test func newTaskOrdinalAndNextYear() {
+        var h = Harness()
+        h.newTask()
+        h.type("Do something on 1st of January next year")
+        h.returnKey()
+        #expect(h.due("Do something") == "2027-01-01")
+    }
+
+    @Test func newTaskWithoutADateKeepsTheViewsAndCollapsesSpaces() {
+        var h = Harness()
+        h.newTask()
+        h.type("  Buy   milk ")
+        h.returnKey()
+        #expect(h.due("Buy milk") == "2026-12-10")
+        #expect(h.state.view == .today)
+    }
+
+    @Test func removedChipKeepsTheWordsAndTheViewsDate() {
+        var h = Harness()
+        h.newTask()
+        h.type("Friday notes")
+        h.removeDate()
+        #expect(h.state.editor?.draft?.match == nil)
+        h.returnKey()
+        #expect(h.due("Friday notes") == "2026-12-10")
+    }
+
+    @Test func leavingTheViewSavesTheDateWithoutFollowing() {
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("call fri")
+        h.show(.today)
+        #expect(h.state.view == .today)
+        #expect(h.due("call") == "2026-12-11")
+    }
+
+    @Test func dateGivenToTheOpenNewCardIsKept() {
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("milk")
+        h.dueToday()
+        #expect(h.due("milk") == "2026-12-10")
+    }
+
+    @Test func editingAnExistingTitleDoesNotReadDates() {
+        var h = Harness()
+        h.show(.inbox)
+        h.open()
+        h.type(" fri")
+        h.returnKey()
+        #expect(h.record("acme/api#42 Crash on launch fri")?.due == nil)
+    }
+
+    @Test func undoOfDiscardBringsBackTheWholeDraft() {
+        // Refactor review: undo restores the removed chip too, not just the text.
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("Friday notes")
+        h.removeDate()
+        h.esc()
+        h.undo()
+        #expect(h.editing == "Friday notes")
+        #expect(h.state.editor?.draft?.match == nil)
+        h.returnKey()
+        #expect(h.due("Friday notes") == nil)
+    }
+
+    @Test func newTaskHintsAreThePanels() {
+        var h = Harness()
+        h.newTask()
+        #expect(h.state.editor?.draft?.hints.map(\.label) == ["Close"])
+        h.type("call fri")
+        #expect(h.state.editor?.draft?.hints.map(\.label) == ["Remove date", "Save", "Save and add another", "Discard"])
     }
 
     @Test func newTaskWhileEditingCommitsPreviousTitleFirst() {
@@ -391,7 +472,8 @@ import Testing
         let effect = h.state.perform(step, h.tasks)
         let id = h.state.selection.first!
         #expect(h.state.editor == nil)
-        #expect(effect.reopen == .newTask(id: id, text: "Buy milk"))
+        #expect(effect.reopen?.id == id)
+        #expect(effect.reopen?.draft?.text == "Buy milk")
         #expect(effect.changes.count == 1)
         guard case .insert(let r) = effect.changes.first else { Issue.record("not an insert"); return }
         #expect(r.title == "")
@@ -437,7 +519,7 @@ import Testing
         var h = Harness()
         h.newTask()
         h.type("Buy milk")
-        h.returnKey()
+        h.closeQuietly()
         #expect(h.statusOf("Buy milk") == .todo)
         #expect(!h.tasks.contains { $0.title.isEmpty })
     }
@@ -445,7 +527,7 @@ import Testing
     @Test func quitWithBlankNewTaskLeavesNoRow() {
         var h = Harness()
         h.newTask()
-        h.returnKey()
+        h.closeQuietly()
         #expect(h.tasks.count == 20)
         #expect(!h.tasks.contains { $0.title.isEmpty })
     }
@@ -454,7 +536,7 @@ import Testing
         var h = Harness()
         h.open()
         h.type(" EDITED")
-        h.returnKey()
+        h.closeQuietly()
         #expect(h.record("ENG-482 Fix webhook retry EDITED") != nil)
     }
 

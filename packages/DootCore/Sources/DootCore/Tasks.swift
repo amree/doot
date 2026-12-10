@@ -50,10 +50,11 @@ public struct UndoStep: Equatable, Sendable {
         case reinsert([TaskRecord])
         /// Delete these tasks.
         case remove(Set<UUID>)
-        /// Undo of Esc on a new task with text: back, open with the text.
-        case reopenNew(TaskRecord)
+        /// Undo of Esc on a new task with text: back, open with its whole
+        /// draft (text, removed and pasted ranges, chip).
+        case reopenNew(TaskRecord, draft: CaptureDraft)
         /// Its redo: discard it again.
-        case discardNew(TaskRecord)
+        case discardNew(TaskRecord, draft: CaptureDraft)
     }
 
     public init(name: String, parts: [Part]) {

@@ -39,9 +39,9 @@ public struct ListState: Equatable, Sendable {
         /// An existing task's title.
         case title(TitleDraft)
         /// A task made by ⌘N that has not been closed yet: discarded if left
-        /// empty. Its text keeps today's rules (trimmed, no date parsing);
-        /// the next round moves it onto `CaptureDraft`.
-        case newTask(id: UUID, text: String)
+        /// empty. Its title is a `CaptureDraft`, the capture panel's draft
+        /// (user rule: one implementation): date chip, removal, strip on save.
+        case newTask(id: UUID, draft: CaptureDraft)
 
         public var id: UUID {
             switch self {
@@ -50,19 +50,25 @@ public struct ListState: Equatable, Sendable {
             }
         }
 
-        public var text: String {
+        @MainActor public var text: String {
             get {
                 switch self {
                 case .title(let d): d.text
-                case .newTask(_, let t): t
+                case .newTask(_, let d): d.text
                 }
             }
             set {
                 switch self {
                 case .title(var d): d.text = newValue; self = .title(d)
-                case .newTask(let id, _): self = .newTask(id: id, text: newValue)
+                case .newTask(let id, var d): d.setText(newValue); self = .newTask(id: id, draft: d)
                 }
             }
+        }
+
+        /// The new task's draft, if this is one.
+        public var draft: CaptureDraft? {
+            if case .newTask(_, let d) = self { return d }
+            return nil
         }
 
         public var isNew: Bool {
@@ -135,6 +141,10 @@ public struct ListState: Equatable, Sendable {
         today = now
         keptInProgress = []
         keptInPlace = []
+        if case .newTask(let id, var d) = editor {
+            d.today = now
+            editor = .newTask(id: id, draft: d)
+        }
         ensureSelection(in: rows(tasks))
     }
 
@@ -150,7 +160,7 @@ public struct ListState: Equatable, Sendable {
             let due = ViewRules.newTaskDue(s.view, now: s.today, calendar: s.calendar).map { CalendarDay($0, calendar: s.calendar) }
             w.write(.insert(TaskRecord(id: id, title: "", due: due, createdAt: now)))
             s.selection = [id]
-            s.editor = .newTask(id: id, text: "")
+            s.editor = .newTask(id: id, draft: CaptureDraft(today: s.today, calendar: s.calendar, defaultDue: due))
         }
     }
 
@@ -171,6 +181,20 @@ public struct ListState: Equatable, Sendable {
         editor?.text = text
     }
 
+    /// ⌫ at the start of a new task's title, or the chip's x.
+    public mutating func removeDraftDate() {
+        guard case .newTask(let id, var d) = editor else { return }
+        d.removeDate()
+        editor = .newTask(id: id, draft: d)
+    }
+
+    /// ⌘V into a new task's title: the pasted words are not read as a date.
+    public mutating func pasteIntoDraft(before: String, after: String) {
+        guard case .newTask(let id, var d) = editor else { return setDraft(after) }
+        d.paste(before: before, after: after)
+        editor = .newTask(id: id, draft: d)
+    }
+
     /// The undo of a discarded new task opens its card on the next turn.
     public mutating func reopen(_ editor: Editor) {
         self.editor = editor
@@ -178,9 +202,15 @@ public struct ListState: Equatable, Sendable {
 
     /// Return, ⌘↩, focus leaving the field, quitting, closing the window:
     /// keep the title (Esc is `cancelEditor`). An empty new task is
-    /// discarded; an emptied existing title is left as it was.
-    public mutating func closeEditor(_ tasks: [TaskRecord]) -> ListEffect {
-        run(tasks) { $0.closeEditor(&$1) }
+    /// discarded; an emptied existing title is left as it was. A new task's
+    /// typed date wins over the view's; with `follow` (Return, ⌘↩) the
+    /// window then shows the task in its view, as undo does.
+    public mutating func closeEditor(_ tasks: [TaskRecord], follow: Bool = false) -> ListEffect {
+        run(tasks) { s, w in
+            let id = s.editingID
+            s.closeEditor(&w)
+            if follow, let id, w.record(id) != nil, !s.rows(w.tasks).contains(id) { s.reveal([id], &w) }
+        }
     }
 
     /// Esc in the card (decided 2026-12-10, no confirmation; undo instead).
@@ -192,13 +222,14 @@ public struct ListState: Equatable, Sendable {
         run(tasks) { s, w in
             guard let editor = s.editor, let record = w.record(editor.id) else { return s.closeEditor(&w) }
             switch editor {
-            case .newTask(let id, let text):
-                let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            case .newTask(let id, var draft):
+                let snapshot = draft
+                let typed = draft.discard()
                 var fields = record
-                fields.title = typed
-                s.editor = .newTask(id: id, text: "")
+                fields.title = typed ?? ""
+                s.editor = .newTask(id: id, draft: draft)
                 s.closeEditor(&w)
-                if !typed.isEmpty { w.register("Discard New Task", .reopenNew(fields)) }
+                if typed != nil { w.register("Discard New Task", .reopenNew(fields, draft: snapshot)) }
             case .title(let draft):
                 s.editor = nil
                 guard case .revert(let typed) = draft.cancel(current: record.title) else { return }
@@ -291,8 +322,8 @@ public struct ListState: Equatable, Sendable {
                     s.replace(records, kept: kept, inPlace: inPlace, name: step.name, &w)
                 case .reinsert(let records): s.insert(records, name: step.name, &w)
                 case .remove(let ids): s.delete(ids, name: step.name, &w)
-                case .reopenNew(let record): s.reopenNew(record, name: step.name, &w)
-                case .discardNew(let record): s.discardNew(record, name: step.name, &w)
+                case .reopenNew(let record, let draft): s.reopenNew(record, draft: draft, name: step.name, &w)
+                case .discardNew(let record, let draft): s.discardNew(record, draft: draft, name: step.name, &w)
                 }
             }
         }
@@ -353,16 +384,17 @@ public struct ListState: Equatable, Sendable {
         self.editor = nil
         guard var record = w.record(editor.id) else { return }
         switch editor {
-        case .newTask(let id, let text):
-            let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if title.isEmpty {
+        case .newTask(let id, var draft):
+            // The record's date is the view's, or one ⌘T gave the open card.
+            draft.defaultDue = record.due
+            if case .save(let title, let due, _) = draft.save(keepOpen: false) {
+                (record.title, record.due) = (title, due)
+                w.write(.update(record))
+                w.register("New Task", .remove([id]))
+            } else {
                 let order = rows(w.tasks)
                 w.write(.delete(id))
                 selection = ListRules.selection(afterRemoving: [id], from: order).map { [$0] } ?? []
-            } else {
-                record.title = title
-                w.write(.update(record))
-                w.register("New Task", .remove([id]))
             }
         case .title(let draft):
             guard case .rename(let title) = draft.commit(current: record.title) else { return }
@@ -474,21 +506,21 @@ public struct ListState: Equatable, Sendable {
 
     /// Back, open with its text, still new (so Esc discards it again and
     /// Return saves it as "New Task"). The card opens on the next turn.
-    private mutating func reopenNew(_ record: TaskRecord, name: String, _ w: inout Work) {
+    private mutating func reopenNew(_ record: TaskRecord, draft: CaptureDraft, name: String, _ w: inout Work) {
         closeEditor(&w)
         var stored = record
         stored.title = ""
         w.write(.insert(stored))
         reveal([record.id], &w)
         selection = [record.id]
-        w.reopen = .newTask(id: record.id, text: record.title)
-        w.register(name, .discardNew(record))
+        w.reopen = .newTask(id: record.id, draft: draft)
+        w.register(name, .discardNew(record, draft: draft))
     }
 
-    private mutating func discardNew(_ record: TaskRecord, name: String, _ w: inout Work) {
+    private mutating func discardNew(_ record: TaskRecord, draft: CaptureDraft, name: String, _ w: inout Work) {
         editor?.text = ""
         closeEditor(&w)
-        w.register(name, .reopenNew(record))
+        w.register(name, .reopenNew(record, draft: draft))
     }
 
     /// Undo and redo select what they restored or changed. When none of it is
