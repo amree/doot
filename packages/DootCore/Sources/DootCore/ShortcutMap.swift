@@ -1,0 +1,76 @@
+import Foundation
+
+/// The keyboard shortcuts window (Help > Keyboard Shortcuts, ⌘/): the whole
+/// map of RESEARCH Part 2, 2 with Parts 4 and 5's additions, by where the
+/// keys work.
+public enum ShortcutMap {
+    public struct Item: Hashable, Sendable {
+        public let keys: String
+        public let action: String
+    }
+
+    public struct Group: Hashable, Sendable {
+        public let title: String
+        public let items: [Item]
+    }
+
+    private static func g(_ title: String, _ items: [(String, String)]) -> Group {
+        Group(title: title, items: items.map { Item(keys: $0.0, action: $0.1) })
+    }
+
+    public static let groups: [Group] = [
+        g("Anywhere", [
+            ("⌥Space", "Open or close the capture panel (Settings changes it)"),
+        ]),
+        g("Main window", [
+            ("⌘N", "New task"),
+            ("⌘F", "Search all tasks"),
+            ("⌘1 – ⌘4", "Inbox, Today, Upcoming, Done"),
+            ("⌘}  ⌘{", "Next and previous view"),
+            ("⌘0", "Show the main window"),
+            ("⌃⌘S", "Hide or show the sidebar"),
+            ("Tab  ⇧Tab", "Between the sidebar and the list"),
+            ("⌘,", "Settings"),
+            ("⌘/", "This window"),
+            ("⌘Z  ⇧⌘Z", "Undo and redo"),
+        ]),
+        g("Tasks", [
+            ("↑ ↓  J K", "Move the selection"),
+            ("⇧↑ ⇧↓  ⌘A", "Extend the selection, select all"),
+            ("Return", "Open the task as a card"),
+            ("Space  ⌘K", "Done or not done"),
+            ("P  ⇧⌘K", "In progress or not"),
+            ("⌥⌘K", "Mark as Todo"),
+            ("D  ⇧⌘D", "Set date…"),
+            ("T  ⌘T", "Due today"),
+            ("⇧⌘T", "Due tomorrow"),
+            ("⇧⌘I", "Clear date (to the Inbox)"),
+            ("⇧⌘R", "Reschedule overdue to today"),
+            ("O  ⌘O", "Open the link"),
+            ("⌫  ⌘⌫", "Delete"),
+        ]),
+        g("Search", [
+            ("↓  Return", "From the field into the results"),
+            ("Esc", "Leave the search, back to the view"),
+        ]),
+        g("A task open as a card", [
+            ("Tab  ⇧Tab", "Between the title and the note"),
+            ("Return", "Close (in the title); a new line in the note"),
+            ("⌘↩", "Close and keep the changes"),
+            ("Esc", "Close and revert"),
+        ]),
+        g("Capture panel and new task", [
+            ("Return  ⌘↩", "Save"),
+            ("⇧Return  ⇧⌘↩", "Save and add another"),
+            ("Tab  ⇧Tab", "Between the title and the note"),
+            ("⌘V", "Paste: a link becomes the link chip"),
+            ("⌫ at the start", "Remove the link, then the date"),
+            ("Esc", "Discard"),
+        ]),
+        g("Date popover", [
+            ("Return", "Set the typed date"),
+            ("↓ ↑", "Presets, then the calendar"),
+            ("Esc", "Close without a change"),
+        ]),
+    ]
+}

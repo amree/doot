@@ -28,7 +28,9 @@ import Testing
     @Test func cmdReturnSaves() {
         // Linear touch 1: ⌘↩ is Return in the panel.
         #expect(action("\r", keyCode: 36) == .save)
-        #expect(action("\r", keyCode: 36, shift: true) == .toField)
+        // ⇧⌘↩ saves and adds another (RESEARCH Part 5, 3), from the note too.
+        #expect(action("\r", keyCode: 36, shift: true) == .saveAndAddAnother)
+        #expect(action("\r", keyCode: 36, option: true) == .toField)
     }
 
     @Test func cmdDeleteMatchesU7FAndU8() {

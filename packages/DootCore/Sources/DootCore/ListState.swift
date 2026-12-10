@@ -192,7 +192,6 @@ public struct ListState: Equatable, Sendable {
             if s.isSearching {
                 s.selection = s.rows(w.tasks).first.map { [$0] } ?? []
             } else if was {
-                s.query = ""
                 s.restoreViewSelection(w.tasks)
             }
         }
@@ -321,6 +320,9 @@ public struct ListState: Equatable, Sendable {
     public mutating func setNoteFocused(_ focused: Bool) {
         editDraft { $0.noteFocused = focused }
     }
+
+    /// The owner said the draft's announcement.
+    public mutating func draftAnnounced() { editDraft { $0.announced() } }
 
     /// The date chip's x.
     public mutating func removeDraftDate() { editDraft { $0.removeDate() } }

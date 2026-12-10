@@ -45,6 +45,9 @@ public enum CaptureKeys {
         case paste
         /// ⌘↩: save, as Return does (Linear touch 1).
         case save
+        /// ⇧⌘↩: save and add another, as ⇧Return does in the title; the
+        /// one key for it from the note, where ⇧Return is a new line.
+        case saveAndAddAnother
         /// Hand the key press to the field editor.
         case toField
     }
@@ -68,6 +71,7 @@ public enum CaptureKeys {
         case (false, false, false, "v"): return .paste
         case (false, false, false, "a"): return .send("selectAll:")
         case (false, false, false, "\r"): return .save
+        case (true, false, false, "\r"): return .saveAndAddAnother
         case (false, false, false, "z"): return .send("undo:")
         case (true, false, false, "z"): return .send("redo:")
         case (false, false, true, " "): return .send("orderFrontCharacterPalette:")

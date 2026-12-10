@@ -90,6 +90,12 @@ public enum DriveStep: Equatable, Sendable {
         case setting(String, Bool)
         /// `expect window "Doot Settings"`: the key window's title.
         case window(String)
+        /// `expect appearance dark` (light, system): Settings > Appearance as
+        /// stored, and the app's appearance.
+        case appearance(String)
+        /// `expect note "Ask for Dev"` or `expect note none`: the panel's or
+        /// the open card's note (none when neither is open).
+        case note(String?)
         /// `expect mainwindow shown` or `hidden`: the main window is on screen (and Doot not hidden).
         case mainWindow(Bool)
         /// `expect hotkey registered`: the capture hotkey's handler is registered
@@ -211,7 +217,7 @@ public enum DriveStep: Equatable, Sendable {
         case "missing": return .missing(arg)
         case "editing": return .editing(optional)
         case "undo": return .undo(optional)
-        case "focus": return ["text", "list", "popover", "sidebar", "panel", "recorder"].contains(arg) ? .focus(arg) : nil
+        case "focus": return ["text", "list", "popover", "sidebar", "panel", "recorder", "search", "note"].contains(arg) ? .focus(arg) : nil
         case "panel": return ["open", "closed"].contains(arg) ? .panel(arg == "open") : nil
         case "capture": return .capture(optional)
         case "chip": return .chip(optional)
@@ -226,6 +232,8 @@ public enum DriveStep: Equatable, Sendable {
         case "fetches": return Int(arg).map(Expectation.fetches)
         case "requests": return Int(arg).map(Expectation.requests)
         case "opened": return .opened(optional)
+        case "note": return .note(optional)
+        case "appearance": return ["system", "light", "dark"].contains(arg) ? .appearance(arg) : nil
         case "setting":
             let parts = arg.split(separator: " ").map(String.init)
             guard parts.count == 2, ["fetch", "login"].contains(parts[0]), ["on", "off"].contains(parts[1]) else { return nil }

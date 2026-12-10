@@ -112,6 +112,9 @@ import Testing
             expect focus panel
             expect mainwindow hidden
             expect hotkey registered
+            expect appearance dark
+            expect note "Ask for Dev"
+            expect note none
             """)
         #expect(steps == [
             .hotkey, .unhide, .activate("com.apple.finder"), .menuItem("Fetch Link Titles"), .settingsReset,
@@ -119,6 +122,7 @@ import Testing
             .expect(.panel(true)), .expect(.capture("Buy milk")), .expect(.capture(nil)), .expect(.chip("Fri 11 Dec")), .expect(.chip(nil)), .expect(.hints("Esc Close")), .expect(.active(false)),
             .expect(.shortcut("⌥Space")), .expect(.setting("fetch", false)), .expect(.window("Doot Settings")),
             .expect(.focus("panel")), .expect(.mainWindow(false)), .expect(.hotkeyRegistered),
+            .expect(.appearance("dark")), .expect(.note("Ask for Dev")), .expect(.note(nil)),
         ])
     }
 
@@ -127,6 +131,7 @@ import Testing
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect setting wifi on") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect active maybe") }
         #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect hotkey pressed") }
+        #expect(throws: DriveStep.ParseError.self) { try DriveStep.parse("expect appearance sepia") }
     }
 
     @Test func parsesLinkSteps() throws {
