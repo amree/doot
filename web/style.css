@@ -250,3 +250,4 @@ code {
   .rail { flex-basis: 100%; }
 }
 .nw { white-space: nowrap; }
+.site-footer .tm { flex-basis: 100%; font-size: 12px; }

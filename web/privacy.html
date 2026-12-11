@@ -24,7 +24,7 @@
 <main id="main" class="page">
 <div class="wrap with-rail">
 <aside class="rail">
-<p class="muted">Last updated<br><b>10 December 2026</b></p>
+<p class="muted">Last updated<br><b>11 December 2026</b></p>
 <nav class="ruled" aria-label="On this page">
 <span class="rail-title">On this page</span>
 <a href="#collects">What the app collects</a>
@@ -69,10 +69,10 @@
 <h2>The one network request: link titles</h2>
 <p>When you add a link to Doot (pasted, or typed and followed by a space), it reads the page’s title so the task shows a readable name instead of an address. It does this in the simplest way it can:</p>
 <ul>
-<li>It downloads only that page’s HTML, from the link’s website, and stops once it has the title. It loads no images, icons, scripts or other files the page refers to.</li>
+<li>It downloads only that page’s HTML, from the link’s website, and reads only the start of the page, where the title is. It loads no images, icons, scripts or other files the page refers to.</li>
 <li>If the website redirects to another address, Doot follows the redirect, as a browser would.</li>
 <li>It identifies itself as Safari with “Doot/1.0” added, so sites that expect a browser answer it, and they can tell Doot asked. It does not send your version of macOS.</li>
-<li>It sends no cookies and stores none, so the website sees a visitor who isn’t logged in. Like any web request, it sees your IP address.</li>
+<li>It sends no cookies and stores none, so the website sees a visitor who isn’t logged in. Like any web request, it sees your IP address. As any browser does, the request also says which language your Mac prefers (for example “English”).</li>
 <li>Nothing else goes with it: not your tasks, not who you are. Nothing goes to the developer or to any other service.</li>
 </ul>
 <p>When your browser copies a link it often copies the page’s title too. Doot then uses that title, which needs no network at all.</p>
@@ -112,6 +112,7 @@
 <nav class="foot-links" aria-label="Footer"><a class="brand" href="/"><img src="/img/icon.svg" alt="" width="22" height="22"><span>Doot</span></a><a href="/shortcuts">Shortcuts</a><a href="/privacy">Privacy</a><a href="/support">Support</a></nav>
 <p>No analytics on this site. Nothing to consent to.</p>
 <p>© 2026 Amree Zaid</p>
+<p class="tm">Mac, macOS, Safari and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. Mac App Store is a service mark of Apple Inc.</p>
 </div>
 </footer>
 
