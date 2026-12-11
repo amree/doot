@@ -40,9 +40,13 @@ it and the picture changes.
 
 ## Bead spacing
 
-The beads sit at **328 / 696** (a 64 px gap at 1024, one pixel at 16 px). At
-344 / 680 the compiled 16 px icon had no background-coloured column between the
-beads once the glass rim was on; at 328 / 696 it has one, in light and dark.
+The beads sit at **328 / 696** (a 64 px gap at 1024). In `ictool`'s 16 px
+render at 344 / 680 the glass rims met and no column between the beads came
+near the background; at 328 / 696 there is a background-coloured column, in
+Default and Dark. The compiled 16 px in `Doot.icns` (light) draws the tile
+smaller, so there the gap is a half-tone column (grey about 190 between beads
+about 100 and a background about 245): two shapes, not a clean pixel. Widening
+further would crowd the tile's edges.
 
 ## Render and check without the GUI
 
@@ -77,10 +81,12 @@ see them before installing.
 
 ## Tweaking it in Icon Composer later
 
-Open the folder: `open -a "Icon Composer" apps/Doot/Sources/Doot/Resources/Doot.icon`.
-It shows the group and the three layers. Turn on **Show Preview Strip** to see
-all six renderings. The appearance switcher (Default, Dark, Tinted) edits the
-matching `*-specializations` entry. Save in place; Icon Composer may rewrite
+Not tried yet (no GUI was opened): open the folder in Icon Composer
+(`open -a "Icon Composer" apps/Doot/Sources/Doot/Resources/Doot.icon`, or
+double-click it in Finder). Expect the group and the three layers in the
+sidebar; **Show Preview Strip** (a label found in the app's binary) shows all
+six renderings, and the appearance switcher should edit the matching
+`*-specializations` entry. Save in place; Icon Composer will likely rewrite
 `icon.json` with more keys (positions, colour spaces). Both builds read it by
 name: `make app` passes it to `actool --app-icon Doot`, and `project.yml` sets
 `ASSETCATALOG_COMPILER_APPICON_NAME: Doot`. Run `make xcbuild` and the `make app`
