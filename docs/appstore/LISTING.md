@@ -22,11 +22,13 @@ renders [shots.html](shots.html) from real window captures of the demo store). R
 | Bundle ID | dev.amree.doot.mac |
 | Minimum macOS | 27.0 |
 
-Counts: name 4 (fallback 16), subtitle 27, keywords 100, promotional text 139, description 2236, What's New 394.
+Counts: name 16, subtitle 27, keywords 100, promotional text 145, description 2344 (as App Store Connect counts), What's New 394.
 
 ## Promotional text [170]
 
-Press ⌥Space in any app, type "call the bank fri", press Return. Paste a link and it becomes a readable title. Your tasks stay on your Mac.
+App Store Connect refuses `⌥` here ("invalid characters", 2026-12-11), so the listing spells it Option-Space.
+
+Press Option-Space in any app, type "call the bank fri", press Return. Paste a link and it becomes a readable title. Your tasks stay on your Mac.
 
 ## Keywords [100]
 
@@ -37,7 +39,7 @@ todo,to-do,task,inbox,today,hotkey,quick entry,checklist,planner,keyboard,list,d
 Doot is a small to-do list for your Mac that you can reach from any app. Press a shortcut, type the task, press Return, and you are back where you were. No account, no sync, no subscription.
 
 CAPTURE FROM ANYWHERE
-Press ⌥Space (or any shortcut you choose) and a small panel opens over whatever you are doing. Type the task and press Return. Shift-Return saves it and keeps the panel open for the next one. Esc throws it away.
+Press Option-Space (or any shortcut you choose) and a small panel opens over whatever you are doing. Type the task and press Return. Shift-Return saves it and keeps the panel open for the next one. Esc throws it away.
 
 DATES IN PLAIN WORDS
 Type "fri", "tomorrow", "next week" or "dec 20" as part of the task and Doot reads it as the due date. The date shows under the field before you save, and you can remove it if Doot guessed wrong.
