@@ -30,7 +30,7 @@ make install                                     # same, copied to /Applications
 
 **To ship (in order)**
 1. [x] Release tooling: `make preflight` passes on `make app APP=<scratch>`'s output (agents never build the default bundle you run); `make archive` (`preflight --store` on the app inside the exported .pkg) and `make upload` added from WorkedEnough, not run. Playbook in [docs/RELEASE.md](docs/RELEASE.md).
-2. [ ] The final icon in Icon Composer, following [docs/ICON.md](docs/ICON.md) (the beads are already moved apart to 344 / 680); then check it in the Dock (light, dark, clear, tinted).
+2. [ ] The final layered `Doot.icon` is in (2026-12-11, written as files, see [docs/ICON.md](docs/ICON.md)); check it in the Dock (light, dark, clear, tinted) and decide whether the half-filled left bead stays (HIG: it echoes the In progress glyph).
 3. [x] Name reserved 2026-12-11: bundle ID `dev.amree.doot.mac` registered, app record "Doot: Quick Todo" created (App Apple ID 6845880843; "Doot" alone was taken).
 4. [ ] `make upload` (1Password unlocked, Xcode signed in): the first team-signed archive, then a TestFlight smoke test. If `preflight --store` stops it, see the Playbook.
 5. [x] `make site`: deployed 2026-12-11 (version 3fe879f2). `/`, `/privacy`, `/support`, `/shortcuts` return 200, unknown paths 404, CSP + HSTS live, no cookies, the support address is not rewritten by Cloudflare.

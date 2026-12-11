@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-11 (final app icon)
+
+**Decided by Claude, user may revisit:**
+- **The final `Doot.icon` is written as files, not saved from Icon Composer.** `icon.json` plus three layer SVGs; the keys are Icon Composer's own (from `IconComposerFoundation`), and each was checked by rendering with the `ictool` that ships inside Icon Composer.app. Light and dark gradient backgrounds, one glass group (specular, combined lighting, translucency 0.2, neutral shadow), and per-layer fills for default, dark and tinted. Without the tinted fill (white), the indigo beads all but vanished in Tinted Dark. ICON.md says how to open and tweak it in Icon Composer.
+- **The left bead is half filled** (lower half solid indigo, upper half the same colour at 42 %), as asked for this task; overrides PLAN 11's "no half-fill". The split is horizontal, so it reads as a bead half full rather than the In progress glyph (`circle.lefthalf.filled`, a vertical split), but the HIG risk stays on the human list.
+- **The beads sit at 328 / 696 (was 344 / 680).** With the glass rim on, the compiled 16 px icon had no background-coloured column between the beads at 344 / 680; at 328 / 696 it has one in light and dark. Changed in the layers, `design/icon.svg`, `web/img/icon.svg` and `web/favicon.png`. Overrides the 344 / 680 entry below.
+
 ## 2026-12-11 (website: theme switch)
 
 **Decided by the user:**

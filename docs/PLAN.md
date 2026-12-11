@@ -556,11 +556,11 @@ Title "Search", subtitle "No results". The same toolbar with "dentsit" in the fi
 
 Chosen: concept 1, the two glass beads. The master is `design/icon.svg`, and the canvas has an "App icon" frame showing it at 1024, 256, 128, 64 and 32 px in the default, dark, clear and tinted appearances. Concepts 2 and 3 are kept as history.
 
-1. **The two o's.** The "oo" of Doot as two plain round glass beads side by side, the right one sitting slightly lower, as if it has just been pressed. Indigo on a pale background. Reads at 16 px as two dots. Recommended: it is the name as a picture and the beads take the glass effect well. The beads stay plain: no half-fill and no checkmark, because the HIG rules out replicas of interface elements and SF Symbols in an app icon.
+1. **The two o's.** The "oo" of Doot as two plain round glass beads side by side, the right one sitting slightly lower, as if it has just been pressed. Indigo on a pale background. Reads at 16 px as two dots. Recommended: it is the name as a picture and the beads take the glass effect well. No checkmark, because the HIG rules out replicas of interface elements and SF Symbols in an app icon. Since 2026-12-11 the left bead is half full (lower half solid, upper half pale), the right one solid; see DECISIONS.
 2. **The toot.** A small rounded horn, seen from the side, with a single sound arc leaving its bell. The most playful, and it is the name as a sound. Risk: at small sizes it can read as a speaker or volume icon.
 3. **d with a tick.** A heavy lowercase d with one chunky, custom-drawn tick cut out of its bowl as a single filled shape (not the SF Symbol checkmark, and not the app's Done glyph). Most distinctive as a letter mark, least playful.
 
-**Building it in Icon Composer.** The master SVG is flat on purpose: a 1024 canvas, the 824 x 824 icon shape inset 100 with corner radius 186, and two circles of radius 152 centred at (352, 496) and (672, 536).
+**Building it.** The shipped `Doot.icon` is written as files (2026-12-11, [ICON.md](ICON.md)); the steps below are the original Icon Composer recipe. The master SVG is flat on purpose: a 1024 canvas, the 824 x 824 icon shape inset 100 with corner radius 186, and two circles of radius 152, now centred at (328, 496) and (696, 536).
 
 1. Export the two groups `bead-left` and `bead-right` from `design/icon.svg` as separate SVG files, each on the full 1024 canvas so they keep their position. Do not export the `background` group; it is there only so the master previews correctly.
 2. In Icon Composer, create a new icon and set the background fill to a vertical gradient from #FBFBFF to #E4E4F3. Set the dark background to #2C2C3A to #15151C.

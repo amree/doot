@@ -14,7 +14,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 4.5. Views rework: Inbox, Today, Upcoming, Done; one home per task | Done. The one-home rule is a property test over generated tasks and days; the views by keyboard in `make check`. |
 | 5. Links | Done. Paste, chips, title resolution, the fetch and the Linear touches are in DootCore with unit tests; key routing, the panel and the network gate in `make check`. The clipboard hint, clipboard titles and a real fetch are on the human list. |
 | 6. Polish, search, notes, appearance (v1) | Done. Search, notes, appearance and the shortcut map are in DootCore with unit tests; key routing, the search field, the note's Tab keys, Appearance, ⌘/ and ⌘0 in `make check`. Glass, the completion animation's look and VoiceOver are on the human list. |
-| 7. App icon | Local part done: the placeholder `Doot.icon` renders crisply at every size in the built app; [ICON.md](ICON.md) has the Icon Composer steps. The final layered icon is a person's job. |
+| 7. App icon | Done (2026-12-11): the final layered `Doot.icon` (glass beads, light, dark and tinted fills) is written as files and compiles through both builds; [ICON.md](ICON.md). The Dock check in every appearance is a person's. |
 | 8. App Store preparation | Local part done: privacy manifest in both builds, `make store-shots` and `make site`, seven real screenshots, listing, review notes, site files. Signing, the site deploy, App Store Connect and the submission are a person's (below). |
 
 ## Release tooling (2026-12-11)
@@ -25,7 +25,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [x] `make archive` and `make upload` in the Makefile (WorkedEnough's, plus `preflight --store` on the exported app). `make -n` only; neither was run, and `make -n upload` no longer calls `op`.
 - [x] `--store` (docs/reviews/release-tooling.md): fails `make app`'s ad-hoc build on the identifiers, the signer and the profile; on WorkedEnough's real export the signer, profile and `codesign --verify --strict` checks pass.
 - [x] One version: preflight fails when Info.plist, `project.yml` `MARKETING_VERSION` and CHANGELOG's top entry differ (tried with each one changed).
-- [x] Icon beads at 344 / 680 in every SVG and the favicon; the compiled `Doot.icns` shows two shapes at 32 px.
+- [x] Icon beads at 328 / 696 in every SVG and the favicon; the compiled `Doot.icns` shows two shapes at 16 and 32 px.
 - [x] 1.0.0 in Info.plist, `project.yml` and LISTING.md; `CHANGELOG.md`; What's New in LISTING.md (388 characters).
 
 ### Still needs a human
@@ -90,12 +90,12 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [x] **Demo seed** for store images: `seed demo` (debug only, `SampleData.seedDemo`), 23 neutral tasks dated from today, links only to doot.amree.dev and example.com hosts. Covers Inbox, Today (In progress, Overdue with Reschedule, Today, a done row), Upcoming (every section), Done, a note, link hosts, search results.
 - [x] **Screenshots**: `scripts/store-shots.drive` takes real window captures from the Xcode debug bundle (indigo accent), light and dark, into `docs/appstore/src/` (22 PNGs). `make store-shots` renders `docs/appstore/screenshots/1–7.png`, 2880×1800, no alpha: capture panel with date chip (light), Today (light), Upcoming (dark), date popover (light), pasted link card (dark), search (light), Settings (dark). Every PNG looked at. The panel and popover shots are screen areas, so drive now puts a plain backdrop behind them and moves the window to the top left: a first run showed a terminal and then a notification banner in those shots.
 - [x] **Privacy manifest** `Resources/PrivacyInfo.xcprivacy`: no tracking, no domains, no collected data, UserDefaults `CA92.1` (Doot's settings and KeyboardShortcuts' stored shortcut; KeyboardShortcuts 3.1.0 ships no manifest and uses no other required-reason API). Inside both bundles: `make app` (copied before signing) and `make xcbuild` (XcodeGen picks it up as a resource). The release binary has no `--drive` or `DOOT_STORE` strings; entitlements are app-sandbox and network.client only.
-- [x] **Icon**: the placeholder renders crisply from `Assets.car` at 16, 32, 48, 64, 128 and 256 pt. At 16 and 32 px the beads nearly touch; ICON.md moves them 4 px apart each first (PLAN 11 step 5).
+- [x] **Icon**: the final `Doot.icon` (2026-12-11) compiles through `make app` and `make xcbuild` into the same `Doot.icns`; `Assets.car` holds light, dark and tintable variants. Rendered with Icon Composer's `ictool` in all six appearances at 1024, 128, 32 and 16 px, and from the built bundles at 16 to 1024 px (light): two beads at every size.
 - [x] `make store-shots` and `make site` in the Makefile, as in WorkedEnough. `make site` was not run.
 
 ### Still needs a human
 
-- [ ] **The final icon in Icon Composer** ([ICON.md](ICON.md)), then the Dock in light, dark, clear and tinted. The placeholder has no dark background, so it stays pale in dark mode.
+- [ ] **The icon in the Dock** in light, dark, clear and tinted ([ICON.md](ICON.md)), and whether the half-filled left bead stays: it echoes the In progress glyph, which the HIG warns about.
 - [ ] **Look at the seven screenshots** before uploading them (`docs/appstore/screenshots/`): the copy, the order, and whether the panel shot (over Doot's own window, not another app) is the one you want first.
 
 ## M6 review fixes (2026-12-10)
@@ -319,7 +319,7 @@ No feature changed. The main window's commands and undo (`ListState`), the captu
 - [x] **Reserve the App Store name.** Done 2026-12-11 at the user's request: `dev.amree.doot.mac` registered, app record "Doot: Quick Todo" created, App Apple ID 6845880843.
 - [ ] **Real signing.** Every build so far is ad-hoc or unsigned. A build signed by team `X39HY3TPLT` through the Xcode account has not been made, and `Doot-MAS.entitlements` has not been through a signed archive.
 - [ ] **`make install`.** Not run by the agent, since it writes to `/Applications`. `make app` and `open` on the result were run instead.
-- [ ] **Placeholder icon.** `Doot.icon` was written by hand and compiles, but has not been opened in Icon Composer or checked in the Dock in the dark, clear and tinted appearances. The real icon is M7.
+- [ ] **The icon on screen.** The final `Doot.icon` was written by hand (2026-12-11) and checked with `ictool` renders, but has not been opened in Icon Composer or seen in the Dock in the dark, clear and tinted appearances.
 - [ ] **Liquid Glass look** of the sidebar and toolbar, on screen.
 - [ ] **VoiceOver** reads the sidebar item and the empty state.
 
