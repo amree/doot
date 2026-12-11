@@ -336,9 +336,11 @@ record exists. Agents never run `make archive`, `make upload` or `make site`.
   `-allowProvisioningUpdates`; nothing is in the repo.
 - **Upload** uses the App Store Connect **team** key, role App Manager (the one
   WorkedEnough uses): `.p8` in `~/.appstoreconnect/private_keys/AuthKey_<id>.p8`,
-  Key ID and Issuer ID in 1Password.
-  `make upload` reads them with `op` in its recipe shell, so 1Password must be
-  unlocked. Pass `ASC_KEY_ID=… ASC_ISSUER=…` to skip `op`. `make -n upload`
+  Key ID and Issuer ID in a 1Password item. The item is named only in the
+  untracked `.env.local` (`ASC_OP = op://<vault>/<item id>`, copy
+  `.env.local.example`): use the item's ID, since an `op://` path cannot hold
+  parentheses. `make upload` reads them with `op` in its recipe shell, so
+  1Password must be unlocked. Pass `ASC_KEY_ID=… ASC_ISSUER=…` to skip `op`. `make -n upload`
   only prints the `op` calls; it never runs them.
 
 ### Steps

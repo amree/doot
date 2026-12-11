@@ -55,7 +55,7 @@ Tip: `make run` starts a debug build on a throwaway store (it sets `DOOT_STORE`)
 
 ### Releasing
 
-`make preflight` runs the release checks on a built app, `make archive` builds a signed Mac App Store package, and `make upload` sends it to App Store Connect. Signing uses your team in Xcode; the App Store Connect API key's IDs are read from 1Password with `op` (or from `ASC_KEY_ID` and `ASC_ISSUER`). `make site` deploys the website, doot.amree.dev. The full playbook is in [docs/RELEASE.md](docs/RELEASE.md).
+`make preflight` runs the release checks on a built app, `make archive` builds a signed Mac App Store package, and `make upload` sends it to App Store Connect. Signing uses your team in Xcode; the App Store Connect API key's IDs are read from 1Password with `op`, the item set in an untracked `.env.local` (see `.env.local.example`), or from `ASC_KEY_ID` and `ASC_ISSUER`. `make site` deploys the website, doot.amree.dev. The full playbook is in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## How it works
 

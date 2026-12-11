@@ -6,3 +6,4 @@ DerivedData/
 Doot.xcodeproj/
 *.provisionprofile
 .wrangler/
+.env.local

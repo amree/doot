@@ -686,7 +686,7 @@ The file also holds the promotional text [170], keywords [100], description [400
 5. Screenshots only if the UI changed.
 6. Submit for Review by hand.
 
-**Credentials.** Signing uses the Apple ID signed in to Xcode, with `-allowProvisioningUpdates`; no certificate or profile is in the repo. Upload and API calls use the existing App Store Connect team key (role App Manager): the `.p8` in `~/.appstoreconnect/private_keys/`, the Key ID and Issuer ID in 1Password. It is a team key, so Doot needs no new one. Individual keys cannot upload.
+**Credentials.** Signing uses the Apple ID signed in to Xcode, with `-allowProvisioningUpdates`; no certificate or profile is in the repo. Upload and API calls use the existing App Store Connect team key (role App Manager): the `.p8` in `~/.appstoreconnect/private_keys/`, the Key ID and Issuer ID in a 1Password item named only in the untracked `.env.local`. It is a team key, so Doot needs no new one. Individual keys cannot upload.
 
 **What does not carry over**
 

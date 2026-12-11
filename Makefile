@@ -4,8 +4,10 @@ RES      := $(APP_DIR)/Sources/Doot/Resources
 APP      := $(APP_DIR)/.build/Doot.app
 # Debug runs never touch the real store: DOOT_STORE is honoured in debug builds only.
 DEV_STORE ?= $(CURDIR)/.build/dev/Doot.store
+# Untracked local settings: ASC_OP, the 1Password item make upload reads.
+-include .env.local
 
-.PHONY: build test run app preflight open install xcodeproj xcbuild archive upload snapshots drive check store-shots site clean
+.PHONY: build test run app preflight open install xcodeproj xcbuild archive upload asc-check snapshots drive check store-shots site clean
 
 build: ## debug build of the app
 	cd $(APP_DIR) && swift build
@@ -95,8 +97,10 @@ xcbuild: xcodeproj ## unsigned Debug build through Xcode: checks that project.ym
 
 # Signing uses the Apple ID signed in to Xcode (Settings → Apple Accounts).
 # Upload uses an App Manager API key: the .p8 in ~/.appstoreconnect/private_keys,
-# its IDs in 1Password, read by upload's recipe shell, so `make -n
-# upload` never calls op. Set ASC_KEY_ID / ASC_ISSUER (env or command line) to skip op.
+# its Key ID and Issuer ID in 1Password. Which item is set in the untracked
+# .env.local (ASC_OP, see .env.local.example), so the repo never names it. upload's
+# recipe shell reads them, so `make -n upload` never calls op. Set ASC_KEY_ID and
+# ASC_ISSUER (env or command line) to skip op.
 # Not run by agents: both reach Apple (docs/RELEASE.md, Playbook).
 ARCHIVE := .build/Doot.xcarchive
 
@@ -118,10 +122,15 @@ archive: xcodeproj ## build a signed Mac App Store .pkg into .build/export, then
 	pkgutil --expand-full .build/export/*.pkg .build/export/pkg
 	scripts/preflight.sh --store "$$(find .build/export/pkg -name Doot.app -type d -prune | head -1)"
 
-upload: archive ## send the .pkg to App Store Connect (TestFlight)
+upload: asc-check archive ## send the .pkg to App Store Connect (TestFlight)
 	xcrun altool --upload-app -t macos -f .build/export/*.pkg \
-	  --apiKey "$${ASC_KEY_ID:-$$(op read 'op://<vault>/<item>/Key ID')}" \
-	  --apiIssuer "$${ASC_ISSUER:-$$(op read 'op://<vault>/<item>/Issuer ID')}"
+	  --apiKey "$${ASC_KEY_ID:-$$(op read '$(ASC_OP)/Key ID')}" \
+	  --apiIssuer "$${ASC_ISSUER:-$$(op read '$(ASC_OP)/Issuer ID')}"
+
+# Before archive, so a missing setting stops upload in a second, not after the build.
+asc-check:
+	@[ -n "$(ASC_OP)" ] || [ -n "$$ASC_KEY_ID" -a -n "$$ASC_ISSUER" ] || \
+	  { echo "make upload: set ASC_OP in .env.local (see .env.local.example), or ASC_KEY_ID and ASC_ISSUER"; exit 1; }
 
 # Not run by agents: the first deploy creates the doot.amree.dev DNS record (RELEASE).
 site: ## regenerate web/shortcuts.html from ShortcutMap, then deploy web/ to Cloudflare (wrangler.jsonc)
