@@ -30,9 +30,9 @@ make install                                     # same, copied to /Applications
 
 **To ship (in order)**
 1. [x] Release tooling: `make preflight` passes on `make app APP=<scratch>`'s output (agents never build the default bundle you run); `make archive` (`preflight --store` on the app inside the exported .pkg) and `make upload` added from WorkedEnough, not run. Playbook in [docs/RELEASE.md](docs/RELEASE.md).
-2. [ ] The final layered `Doot.icon` is in (2026-12-11, written as files, see [docs/ICON.md](docs/ICON.md)); check it in the Dock (light, dark, clear, tinted) and decide whether the half-filled left bead stays (HIG: it echoes the In progress glyph).
+2. [ ] The final layered `Doot.icon` is in (2026-12-11, written as files, see [docs/ICON.md](docs/ICON.md)); check it in the Dock (light, dark, clear, tinted) and the half-filled left bead stays (user decision, 2026-12-11).
 3. [x] Name reserved 2026-12-11: bundle ID `dev.amree.doot.mac` registered, app record "Doot: Quick Todo" created (App Apple ID 6845880843; "Doot" alone was taken).
-4. [ ] `make upload` (1Password unlocked, Xcode signed in): the first team-signed archive, then a TestFlight smoke test. If `preflight --store` stops it, see the Playbook.
+4. [ ] `make upload`: build 163 uploaded 2026-12-11 (`preflight --store` passed, delivery 818adcf5). Left: the TestFlight smoke test once App Store Connect has processed it.
 5. [x] `make site`: deployed 2026-12-11 (version 3fe879f2). `/`, `/privacy`, `/support`, `/shortcuts` return 200, unknown paths 404, CSP + HSTS live, no cookies, the support address is not rewritten by Cloudflare.
 6. [ ] App Store Connect: listing, screenshots (look at all seven first), review contact with a phone number, App Privacy set to Data Not Collected; then the screen recording (docs/appstore/REVIEW_NOTES.md) and Submit.
 
