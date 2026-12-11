@@ -73,7 +73,3 @@ Tip: `make run` starts a debug build on a throwaway store (it sets `DOOT_STORE`)
 ## Docs
 
 For contributors: [CLAUDE.md](CLAUDE.md), [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/PLAN.md](docs/PLAN.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
-
-## More apps
-
-- [WorkedEnough](https://workedenough.amree.dev/): a menu bar time tracker that notices when you walk away.
