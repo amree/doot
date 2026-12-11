@@ -102,7 +102,9 @@ ARCHIVE := .build/Doot.xcarchive
 
 archive: xcodeproj ## build a signed Mac App Store .pkg into .build/export, then preflight the app inside it
 	# Downloaded files carry com.apple.quarantine, which App Store Connect rejects (ITMS-91109).
-	xattr -dr com.apple.quarantine $(APP_DIR)
+	# Only files that carry the flag, and only our own sources: SwiftPM's checkouts
+	# under .build are read-only, so a blanket `xattr -dr` fails and stops make.
+	find $(APP_DIR)/Sources packages/DootCore/Sources -xattrname com.apple.quarantine -exec xattr -d com.apple.quarantine {} +
 	xcodebuild -project Doot.xcodeproj -scheme Doot \
 	  -configuration Release -destination 'platform=macOS' \
 	  -archivePath $(ARCHIVE) -allowProvisioningUpdates \
