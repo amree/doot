@@ -10,7 +10,7 @@ renders [shots.html](shots.html) from real window captures of the demo store). R
 
 | Field | Value |
 |---|---|
-| Name [30] | Doot (fallback if taken: Doot: Quick Todo) |
+| Name [30] | Doot: Quick Todo ("Doot" was taken; created 2026-12-11, App Apple ID 6845880843) |
 | Subtitle [30] | Capture todos from anywhere |
 | Primary category | Productivity |
 | Secondary category | None |

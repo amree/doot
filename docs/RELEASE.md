@@ -316,7 +316,7 @@ No feature changed. The main window's commands and undo (`ListState`), the captu
 
 ### Still needs a human
 
-- [ ] **Reserve the App Store name.** Register `dev.amree.doot.mac` and create the app record in App Store Connect; put the App Apple ID here. Agents do not touch App Store Connect.
+- [x] **Reserve the App Store name.** Done 2026-12-11 at the user's request: `dev.amree.doot.mac` registered, app record "Doot: Quick Todo" created, App Apple ID 6845880843.
 - [ ] **Real signing.** Every build so far is ad-hoc or unsigned. A build signed by team `X39HY3TPLT` through the Xcode account has not been made, and `Doot-MAS.entitlements` has not been through a signed archive.
 - [ ] **`make install`.** Not run by the agent, since it writes to `/Applications`. `make app` and `open` on the result were run instead.
 - [ ] **Placeholder icon.** `Doot.icon` was written by hand and compiles, but has not been opened in Icon Composer or checked in the Dock in the dark, clear and tinted appearances. The real icon is M7.
@@ -326,7 +326,7 @@ No feature changed. The main window's commands and undo (`ListState`), the captu
 ## Playbook
 
 Copied from WorkedEnough's `docs/RELEASE.md` (PLAN section 12.1). Bundle
-`dev.amree.doot.mac`, team `X39HY3TPLT`, App Apple ID: fill in once the app
+`dev.amree.doot.mac`, team `X39HY3TPLT`, App Apple ID: 6845880843 (created 2026-12-11); was: fill in once the app
 record exists. Agents never run `make archive`, `make upload` or `make site`.
 
 ### Credentials
@@ -399,7 +399,7 @@ The local, non-code parts of the first submission (PLAN 12, 12.1). Nothing here 
 
 ### Needs the user
 
-- [ ] **Name reservation and app record**: see Milestone 0 above. Put the App Apple ID here.
+- [x] **Name reservation and app record**: App Apple ID 6845880843 ("Doot: Quick Todo").
 - [ ] **Real signing**: `make upload` (Playbook) and a TestFlight smoke test.
 - [ ] **Deploy the site first**, before the recording and the submission (the notes paste https://doot.amree.dev, and Apple checks the privacy and support URLs): `npx wrangler deploy` from the repo root. The first deploy creates the doot.amree.dev DNS record, so a person runs it. Then check `/`, `/privacy` and `/support` return 200 and register the extensionless URLs with Apple. `support@amree.dev` already routes (WorkedEnough).
 - [ ] **App Store Connect**: price Free, all territories; Productivity; age rating 4+; listing text, screenshots, review contact (add a phone number) and notes from LISTING.md and REVIEW_NOTES.md; **App Privacy → Data Not Collected** (web form only).

@@ -31,7 +31,7 @@ make install                                     # same, copied to /Applications
 **To ship (in order)**
 1. [x] Release tooling: `make preflight` passes on `make app APP=<scratch>`'s output (agents never build the default bundle you run); `make archive` (`preflight --store` on the app inside the exported .pkg) and `make upload` added from WorkedEnough, not run. Playbook in [docs/RELEASE.md](docs/RELEASE.md).
 2. [ ] The final icon in Icon Composer, following [docs/ICON.md](docs/ICON.md) (the beads are already moved apart to 344 / 680); then check it in the Dock (light, dark, clear, tinted).
-3. [ ] Reserve the name: register `dev.amree.doot.mac`, create the app record, put the App Apple ID in docs/RELEASE.md.
+3. [x] Name reserved 2026-12-11: bundle ID `dev.amree.doot.mac` registered, app record "Doot: Quick Todo" created (App Apple ID 6845880843; "Doot" alone was taken).
 4. [ ] `make upload` (1Password unlocked, Xcode signed in): the first team-signed archive, then a TestFlight smoke test. If `preflight --store` stops it, see the Playbook.
 5. [x] `make site`: deployed 2026-12-11 (version 3fe879f2). `/`, `/privacy`, `/support`, `/shortcuts` return 200, unknown paths 404, CSP + HSTS live, no cookies, the support address is not rewritten by Cloudflare.
 6. [ ] App Store Connect: listing, screenshots (look at all seven first), review contact with a phone number, App Privacy set to Data Not Collected; then the screen recording (docs/appstore/REVIEW_NOTES.md) and Submit.
@@ -56,7 +56,7 @@ The full lists, by milestone: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Next release steps
 
-Final icon, name and app record, `make upload` to TestFlight, the App Store Connect metadata (What's New in docs/appstore/LISTING.md, if the first version offers it) and recording, then Submit for Review. For this and every update, follow the Playbook in [docs/RELEASE.md](docs/RELEASE.md).
+Final icon, `make upload` to TestFlight, the App Store Connect metadata (What's New in docs/appstore/LISTING.md, if the first version offers it) and recording, then Submit for Review. For this and every update, follow the Playbook in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Left open after the final review (docs/reviews/release.md)
 - The dark ⌘N card still draws a darker box behind the title (it shows in store shot 5). Fix it, then re-run `make store-shots`.
