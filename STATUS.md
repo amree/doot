@@ -34,7 +34,7 @@ make install                                     # same, copied to /Applications
 3. [x] Name reserved 2026-12-11: bundle ID `dev.amree.doot.mac` registered, app record "Doot: Quick Todo" created (App Apple ID 6845880843; "Doot" alone was taken).
 4. [ ] `make upload`: build 163 uploaded 2026-12-11 (`preflight --store` passed, delivery 818adcf5). Left: the TestFlight smoke test once App Store Connect has processed it.
 5. [x] `make site`: deployed 2026-12-11 (version 3fe879f2). `/`, `/privacy`, `/support`, `/shortcuts` return 200, unknown paths 404, CSP + HSTS live, no cookies, the support address is not rewritten by Cloudflare.
-6. [ ] App Store Connect, filled 2026-12-11: App Information, age rating 4+, App Privacy published (Data Not Collected), listing, 7 screenshots, build 163, review notes and contact, Free in 175 regions. Left: Add for Review → Submit (no screen recording yet; the notes leave its paragraph out).
+6. [ ] App Store Connect, filled 2026-12-11: App Information, age rating 4+, App Privacy published (Data Not Collected), listing, 7 screenshots, build 163, review notes and contact, Free in 175 regions. China mainland compliance answered No to both (Security Assessment, AIGC). **Submitted for review 2026-12-11 15:12** (Waiting for Review, automatic release on approval; no screen recording, the notes leave its paragraph out).
 
 **Check by hand in the sandboxed build**
 7. [ ] The hotkey pressed from another app (also over full screen and on another Space); decide on ⌥Space and the ⌃⌥Space clash; a recorded shortcut works.
