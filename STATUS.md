@@ -33,7 +33,7 @@ make install                                     # same, copied to /Applications
 2. [ ] The final icon in Icon Composer, following [docs/ICON.md](docs/ICON.md) (the beads are already moved apart to 344 / 680); then check it in the Dock (light, dark, clear, tinted).
 3. [ ] Reserve the name: register `dev.amree.doot.mac`, create the app record, put the App Apple ID in docs/RELEASE.md.
 4. [ ] `make upload` (1Password unlocked, Xcode signed in): the first team-signed archive, then a TestFlight smoke test. If `preflight --store` stops it, see the Playbook.
-5. [ ] `make site`, the first deploy (it creates the DNS record); check `/`, `/privacy` and `/support` return 200.
+5. [x] `make site`: deployed 2026-12-11 (version 3fe879f2). `/`, `/privacy`, `/support`, `/shortcuts` return 200, unknown paths 404, CSP + HSTS live, no cookies, the support address is not rewritten by Cloudflare.
 6. [ ] App Store Connect: listing, screenshots (look at all seven first), review contact with a phone number, App Privacy set to Data Not Collected; then the screen recording (docs/appstore/REVIEW_NOTES.md) and Submit.
 
 **Check by hand in the sandboxed build**
@@ -56,7 +56,7 @@ The full lists, by milestone: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Next release steps
 
-Final icon, name and app record, `make upload` to TestFlight, `make site`, the App Store Connect metadata (What's New in docs/appstore/LISTING.md, if the first version offers it) and recording, then Submit for Review. For this and every update, follow the Playbook in [docs/RELEASE.md](docs/RELEASE.md).
+Final icon, name and app record, `make upload` to TestFlight, the App Store Connect metadata (What's New in docs/appstore/LISTING.md, if the first version offers it) and recording, then Submit for Review. For this and every update, follow the Playbook in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Left open after the final review (docs/reviews/release.md)
 - The dark ⌘N card still draws a darker box behind the title (it shows in store shot 5). Fix it, then re-run `make store-shots`.
