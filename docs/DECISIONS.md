@@ -4,6 +4,10 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-11 (app icon, user decision)
+
+- **The half-filled bead stays (confirmed by the user).** The final icon keeps the left bead half filled, although PLAN 11 and the HIG review had dropped it because the app's In progress symbol is also a half-filled circle. The user prefers it and accepts the small App Review risk (HIG: icons should not copy interface elements). If App Review objects, the fallback is two solid beads: set `bead-left`'s opacity to 1 in Doot.icon.
+
 ## 2026-12-11 (final app icon)
 
 **Decided by Claude, user may revisit:**
