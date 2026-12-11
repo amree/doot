@@ -2,7 +2,7 @@
 
 A minimal todo app for the Mac: press a hotkey in any app, type or paste a task, and it lands in a list sorted by when it is due.
 
-**Website:** [doot.amree.dev](https://doot.amree.dev)
+**[Website](https://doot.amree.dev)** · Mac App Store (coming soon) · [Shortcuts](https://doot.amree.dev/shortcuts) · [Privacy](https://doot.amree.dev/privacy) · [Support](https://doot.amree.dev/support)
 
 Doot is local only. There is no account, no server, no sync and no analytics; your tasks stay in a store on your Mac.
 
