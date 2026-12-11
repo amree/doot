@@ -1,6 +1,7 @@
 /* Doot: one stylesheet for every page (the CSP allows no inline styles).
    Tokens from docs/research/WEBSITE.md; the accent is the app's indigo. No web
-   fonts, no scripts. */
+   fonts. Theme: html[data-theme=light|dark], set by theme.js from the switch;
+   without it (System, or no JavaScript) prefers-color-scheme decides. */
 
 :root {
   --bg: #FBFBFF;
@@ -16,10 +17,13 @@
   --shot-shadow: rgba(40, 40, 90, 0.22);
   --orange: #B45309;
   --green: #1F7A37;
+  --link-hover: var(--accent);
 }
 
+/* The dark tokens twice: once for the system setting (unless Light is chosen),
+   once for Dark chosen. Change both together. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #15151C;
     --ink: #F5F5F7;
     --muted: #AEAEB2;
@@ -32,8 +36,26 @@
     --shot-shadow: rgba(0, 0, 0, 0.55);
     --orange: #FF9F43;
     --green: #4CD964;
+    --link-hover: var(--ink);
   }
 }
+:root[data-theme="dark"] {
+  --bg: #15151C;
+  --ink: #F5F5F7;
+  --muted: #AEAEB2;
+  --accent-ink: #A3A3F7;
+  --tint: #20203A;
+  --stage: #1E1E2E;
+  --card: #22222C;
+  --rule: rgba(255, 255, 255, 0.11);
+  --key-edge: rgba(255, 255, 255, 0.2);
+  --shot-shadow: rgba(0, 0, 0, 0.55);
+  --orange: #FF9F43;
+  --green: #4CD964;
+  --link-hover: var(--ink);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -48,8 +70,7 @@ body {
 main { flex: 1; }
 
 a { color: var(--accent-ink); text-decoration-thickness: 1px; text-underline-offset: 2px; }
-a:hover { color: var(--accent); }
-@media (prefers-color-scheme: dark) { a:hover { color: var(--ink); } }
+a:hover { color: var(--link-hover); }
 :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; border-radius: 4px; }
 .skip { position: absolute; left: 16px; top: -48px; padding: 8px 14px; border-radius: 8px; background: var(--card); z-index: 1; }
 .skip:focus { top: 12px; }
@@ -82,6 +103,23 @@ kbd {
 .nav-links a, .foot-links a { text-decoration: none; color: var(--muted); }
 .nav-links a:hover, .foot-links a:hover { color: var(--ink); }
 .nav-links a[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.nav-links { margin-left: auto; }
+
+/* Theme switch: hidden until theme.js runs (no JavaScript, no switch). */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.theme-switch { display: none; gap: 2px; padding: 2px; border-radius: 999px; box-shadow: 0 0 0 1px var(--rule); }
+.js .theme-switch { display: flex; }
+.theme-switch button {
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.theme-switch button:hover { color: var(--ink); }
+.theme-switch button[aria-pressed="true"] { background: var(--tint); color: var(--accent-ink); }
+.theme-switch button:focus-visible { outline-offset: 1px; border-radius: 999px; }
+.theme-icon { width: 16px; height: 16px; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.icon-system { -webkit-mask-image: url(/img/theme-system.svg); mask-image: url(/img/theme-system.svg); }
+.icon-light { -webkit-mask-image: url(/img/theme-light.svg); mask-image: url(/img/theme-light.svg); }
+.icon-dark { -webkit-mask-image: url(/img/theme-dark.svg); mask-image: url(/img/theme-dark.svg); }
 
 .site-footer { border-top: 1px solid var(--rule); padding: 32px 32px 48px; font-size: 14px; color: var(--muted); }
 .site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 32px; }
@@ -111,6 +149,13 @@ h2.big { font-size: 44px; line-height: 1.1; letter-spacing: -0.02em; }
 /* Screenshot on a flat stage. drop-shadow, not box-shadow: the corners are transparent. */
 .stage { background: var(--stage); border-radius: 28px; padding: 24px; }
 .hero .stage { padding: 56px; }
+/* Each screenshot is there in light and dark; show the one for the theme. */
+.shot-dark, :root[data-theme="dark"] .shot-light { display: none; }
+:root[data-theme="dark"] .shot-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .shot-light { display: none; }
+  :root:not([data-theme="light"]) .shot-dark { display: block; }
+}
 .stage img { display: block; width: 100%; height: auto; filter: drop-shadow(0 18px 40px var(--shot-shadow)); }
 
 .steps { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 40px; }
@@ -248,6 +293,12 @@ code {
   .page h1 { font-size: 38px; }
   .with-rail { gap: 32px; }
   .rail { flex-basis: 100%; }
+}
+/* Phones: brand and theme switch on the first row, the links below. */
+@media (max-width: 480px) {
+  .nav { height: auto; flex-wrap: wrap; row-gap: 6px; padding: 14px 0 10px; }
+  .js .theme-switch { order: 2; margin-left: auto; }
+  .js .nav-links { order: 3; flex-basis: 100%; margin-left: 0; }
 }
 .nw { white-space: nowrap; }
 .site-footer .tm { flex-basis: 100%; font-size: 12px; }

@@ -9,6 +9,7 @@
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/favicon.png">
+<script src="/theme.js"></script>
 <link rel="stylesheet" href="/style.css">
 <meta property="og:title" content="Doot">
 <meta property="og:description" content="A to-do list for Mac you can reach from any app. Local only, no account.">
@@ -22,6 +23,11 @@
 <nav class="nav wrap" aria-label="Main">
 <a class="brand" href="/"><img src="/img/icon.svg" alt="" width="30" height="30"><span>Doot</span></a>
 <div class="nav-links"><a href="/shortcuts">Shortcuts</a><a href="/privacy">Privacy</a><a href="/support">Support</a></div>
+<div class="theme-switch" role="group" aria-label="Theme">
+<button type="button" value="system" aria-pressed="true" title="System"><span class="theme-icon icon-system"></span><span class="vh">System</span></button>
+<button type="button" value="light" aria-pressed="false" title="Light"><span class="theme-icon icon-light"></span><span class="vh">Light</span></button>
+<button type="button" value="dark" aria-pressed="false" title="Dark"><span class="theme-icon icon-dark"></span><span class="vh">Dark</span></button>
+</div>
 </nav>
 </header>
 
@@ -38,11 +44,13 @@
 </div>
 <figure>
 <div class="stage">
-<picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="/img/dark-capture-phone.png" width="800" height="203">
+<picture class="shot-light">
 <source media="(max-width: 600px)" srcset="/img/light-capture-phone.png" width="800" height="203">
-<source media="(prefers-color-scheme: dark)" srcset="/img/dark-capture.png">
-<img src="/img/light-capture.png" width="1600" height="1067" alt="The capture panel over the Today list: “Call the plumber about the boiler fri”, with a Fri 11 Dec date chip under the field.">
+<img src="/img/light-capture.png" width="1600" height="1067" loading="lazy" alt="The capture panel over the Today list: “Call the plumber about the boiler fri”, with a Fri 11 Dec date chip under the field.">
+</picture>
+<picture class="shot-dark">
+<source media="(max-width: 600px)" srcset="/img/dark-capture-phone.png" width="800" height="203">
+<img src="/img/dark-capture.png" width="1600" height="1067" loading="lazy" alt="The capture panel over the Today list: “Call the plumber about the boiler fri”, with a Fri 11 Dec date chip under the field.">
 </picture>
 </div>
 <figcaption class="small">The capture panel opens over whatever you are doing.</figcaption>
@@ -82,11 +90,13 @@
 </ul>
 </div>
 <div class="feature-shot stage">
-<picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="/img/dark-today-phone.png" width="800" height="533">
+<picture class="shot-light">
 <source media="(max-width: 600px)" srcset="/img/light-today-phone.png" width="800" height="533">
-<source media="(prefers-color-scheme: dark)" srcset="/img/dark-today.png">
 <img src="/img/light-today.png" width="1200" height="800" loading="lazy" alt="The Today view: an In progress section, an Overdue section with Reschedule, then today’s tasks.">
+</picture>
+<picture class="shot-dark">
+<source media="(max-width: 600px)" srcset="/img/dark-today-phone.png" width="800" height="533">
+<img src="/img/dark-today.png" width="1200" height="800" loading="lazy" alt="The Today view: an In progress section, an Overdue section with Reschedule, then today’s tasks.">
 </picture>
 </div>
 </div>
@@ -104,11 +114,13 @@
 </ul>
 </div>
 <div class="feature-shot stage">
-<picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="/img/dark-upcoming-phone.png" width="800" height="533">
+<picture class="shot-light">
 <source media="(max-width: 600px)" srcset="/img/light-upcoming-phone.png" width="800" height="533">
-<source media="(prefers-color-scheme: dark)" srcset="/img/dark-upcoming.png">
 <img src="/img/light-upcoming.png" width="1200" height="800" loading="lazy" alt="The Upcoming view, grouped into This Week, Next Week, This Month, Next Month and Later.">
+</picture>
+<picture class="shot-dark">
+<source media="(max-width: 600px)" srcset="/img/dark-upcoming-phone.png" width="800" height="533">
+<img src="/img/dark-upcoming.png" width="1200" height="800" loading="lazy" alt="The Upcoming view, grouped into This Week, Next Week, This Month, Next Month and Later.">
 </picture>
 </div>
 </div>
@@ -125,11 +137,13 @@
 </ul>
 </div>
 <div class="feature-shot stage">
-<picture>
-<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="/img/dark-card-link-phone.png" width="800" height="533">
+<picture class="shot-light">
 <source media="(max-width: 600px)" srcset="/img/light-card-link-phone.png" width="800" height="533">
-<source media="(prefers-color-scheme: dark)" srcset="/img/dark-card-link.png">
 <img src="/img/light-card-link.png" width="1200" height="800" loading="lazy" alt="A new task in the Inbox titled “Doot: capture todos from anywhere”, with a doot.amree.dev link chip.">
+</picture>
+<picture class="shot-dark">
+<source media="(max-width: 600px)" srcset="/img/dark-card-link-phone.png" width="800" height="533">
+<img src="/img/dark-card-link.png" width="1200" height="800" loading="lazy" alt="A new task in the Inbox titled “Doot: capture todos from anywhere”, with a doot.amree.dev link chip.">
 </picture>
 </div>
 </div>

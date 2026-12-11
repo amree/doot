@@ -4,6 +4,19 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-11 (website: theme switch)
+
+**Decided by the user:**
+- **The site gets a light/dark switch, so the "no JavaScript" rule goes.** Overrides "Static, no JavaScript" in the website entry below. A three-way switch (System, the default; Light; Dark) sits in every page's header. One self-hosted script, `web/theme.js` (under 1 KB, loaded blocking in `<head>` so the first paint is in the right theme), sets `data-theme` on `<html>` and stores only the choice in `localStorage` under `theme`; System removes the key. No cookies, nothing sent anywhere. The CSP goes from `script-src 'none'` to `script-src 'self'`; everything else stays as strict.
+
+**Decided by Claude, user may revisit:**
+- **Without JavaScript the site follows the system theme and shows no switch** (the script adds a `js` class to `<html>`; the switch is `display: none` without it).
+- **Each screenshot is in the markup twice**, a light and a dark `<picture>` (each still with its phone crop), and CSS shows one by `data-theme`, falling back to `prefers-color-scheme`: a `<source media>` cannot see an attribute. All are `loading="lazy"`, the hero too, so the hidden one is not downloaded. Without JavaScript browsers ignore `lazy`, so both variants download (about twice the image weight for that rare case).
+- **The dark tokens are written twice in `style.css`** (for the system setting unless Light is chosen, and for Dark chosen) rather than with `light-dark()`, which older Safari lacks.
+- **On phones (≤480 px) the header wraps**: brand and switch on the first row, the links below. In one row the switch pushed the page 12 px wider than a 390 px screen.
+- **The icons are SVG files used as CSS masks** (`web/img/theme-*.svg`), so they take the text colour; the CSP allows no inline styles or SVG `style`.
+- **The privacy page says the site stores the theme choice in local storage, and nothing else.** The footer's "No analytics on this site. Nothing to consent to." stays: a preference the visitor sets needs no consent.
+
 ## 2026-12-11 (website)
 
 - **Site built from the approved mockups** (canvas "Doot – website mockups", research in docs/research/WEBSITE.md). Pages: Home, Shortcuts, Privacy, Support, 404. Static, no JavaScript, strict CSP, deployed with `make site` (static-assets Worker at doot.amree.dev, like WorkedEnough).
