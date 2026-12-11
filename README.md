@@ -1,57 +1,75 @@
-<p align="center">
-  <img src="design/icon.svg" width="128" height="128" alt="Doot icon">
-</p>
+# Doot
 
-<h1 align="center">Doot</h1>
+A minimal todo app for the Mac: press a hotkey in any app, type or paste a task, and it lands in a list sorted by when it is due.
 
-<p align="center">
-  A minimal todo app for the Mac: press a hotkey in any app, type or paste a task,<br>
-  and it lands in a list sorted by when it is due.
-  <br><br>
-  <a href="https://doot.amree.dev"><b>doot.amree.dev</b></a>
-</p>
+Doot is local only. There is no account, no server, no sync and no analytics; your tasks stay in a store on your Mac.
 
-<p align="center">
-  <img src="docs/appstore/screenshots/1.png" width="800" alt="Doot's main window">
-</p>
-
-## Features
-
-- **Capture from anywhere**: `⌥Space` opens a small panel over any app; Return saves, Esc discards.
-- **Dates in plain words**: "fri", "tomorrow", "dec 20" become the due date, shown as a removable chip.
-- **Links**: paste a link and the task gets the page's title; `⌘O` opens it.
-- **Views**: Inbox, Today, Upcoming and Done, with every open task in exactly one.
-- **Recently Deleted** (`⌘5`): deleted tasks wait 30 days and can be recovered.
-- **Tasks**: three statuses, a plain-text note, undo and redo.
-- **Search** (`⌘F`) over titles, notes and links.
-- **Mac basics**: every command in the menu bar, a shortcuts window (`⌘/`), light and dark.
-
-**Private:** sandboxed and local only. No account, no server, no sync, no analytics.
+<img src="docs/appstore/screenshots/1.png" width="800" alt="Doot's main window">
 
 ## Requirements
 
-- macOS 27
-- Xcode 27 (plus [XcodeGen](https://github.com/yonaskolb/XcodeGen) for the Xcode project)
+- macOS 27 or later
+- Xcode 27 to build from source
 
-## Build and run
+## Install
+
+Doot is coming to the Mac App Store, but it is not available there yet. Meanwhile, see [doot.amree.dev](https://doot.amree.dev), or [build from source](#build-from-source).
+
+On first launch the window opens on Today. `⌥Space` opens the capture panel from any app; you can change the shortcut in Settings.
+
+## Using it
+
+- **Capture panel:** `⌥Space` opens a small panel over whatever you are doing. Return saves, `⇧Return` saves and keeps the panel open for the next task, Esc discards. `↓` moves from the title to the task's note. Closing the main window keeps Doot running, so the shortcut still works.
+- **Dates in plain words:** "fri", "tomorrow", "next week" or "dec 20" in the title become the due date, shown as a chip you can remove. `⇧⌘D` opens the date popover with presets, a typed date and a calendar.
+- **Links:** paste a link and the task gets the page's title, from the clipboard or a fetch of the page. A link chip shows on the task; `⌘O` opens it.
+- **Views:** Inbox (`⌘1`), Today (`⌘2`), Upcoming (`⌘3`) and Done (`⌘4`), with counts in the sidebar. Every open task lives in exactly one view. Today has In progress and Overdue sections; Upcoming runs from this week to later.
+- **Statuses:** Todo, In progress and Done. On the list, Space marks a task done and P marks it in progress (`⌘K` and `⇧⌘K` from the menu). Return opens a task as a card with its note.
+- **Search:** `⌘F` searches titles, notes and links, finished tasks included.
+- **Recently Deleted:** `⌘5`. A deleted task waits here for 30 days, with its days left on the row. Recover (`⌘⌫`) brings it back; Delete Immediately (`⌫`) and Empty Recently Deleted (`⇧⌘⌫`) ask first and can't be undone.
+- **Settings:** `⌘,`
+  - Capture shortcut: record any shortcut in place of `⌥Space`.
+  - Launch at Login.
+  - Fetch Link Titles: off means no network request is ever made for a link.
+  - Appearance: Light, Dark or System.
+- **Keyboard Shortcuts:** `⌘/` opens a window listing every shortcut. Every command is also in the menu bar, and undo and redo cover every change in the main window except a permanent delete.
+
+Doot is a personal todo list for one Mac: no projects, tags, repeating tasks or reminders.
+
+## Build from source
+
+You need Xcode 27; [XcodeGen](https://github.com/yonaskolb/XcodeGen) only for the Xcode project used by the release targets.
 
 ```sh
+git clone https://github.com/amree/doot.git
+cd doot
 make open     # build the sandboxed app and launch it
-make test     # core tests, then the app's tests
-make run      # debug build on a throwaway store; Ctrl-C quits
 make install  # copy the app to /Applications and relaunch
+make test     # core tests, then the app's tests
+make check    # the tests plus the drive scripts (focus, keys, the panel, menus)
+make clean    # remove build output
 ```
 
-Every other target, the test tools and the repo map: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Tip: `make run` starts a debug build on a throwaway store (it sets `DOOT_STORE`), so your real tasks are untouched.
+
+### Releasing
+
+`make preflight` runs the release checks on a built app, `make archive` builds a signed Mac App Store package, and `make upload` sends it to App Store Connect. Signing uses your team in Xcode; the App Store Connect API key's IDs are read from 1Password with `op` (or from `ASC_KEY_ID` and `ASC_ISSUER`). `make site` deploys the website, doot.amree.dev. The full playbook is in [docs/RELEASE.md](docs/RELEASE.md).
+
+## How it works
+
+- Tasks are stored with SwiftData in the app's sandbox container, at `~/Library/Containers/dev.amree.doot.mac/Data/Library/Application Support/Doot/Doot.store`.
+- A due date is a calendar day, not a moment in time, so a task due Friday stays due Friday in any time zone.
+- A link's title comes from the clipboard when the browser provides one; otherwise Doot makes one request for the page's HTML only (no cookies, no images, cut off at `</head>`). Local network addresses are never fetched, and the Fetch Link Titles switch turns fetching off.
+- Deleted tasks are purged once they are 30 days old, checked at launch and when the day changes.
+- The rules (views, dates, the capture draft, link titles, undo) live in the `DootCore` package as plain types with unit tests; the app layer is SwiftUI, SwiftData and the capture panel.
+
+## Limitations
+
+- Mac only: no sync, no iPhone app.
+- Due dates are days only: no times, no reminders or notifications.
+- Date phrases are English only.
+- The title fetch skips pages it can't trust: a login page, an error page or a non-2xx response falls back to the link's site name, and so do some real titles that look like a product's sign-in page (such as "Slack: channel naming").
 
 ## Docs
 
-| | |
-|---|---|
-| [PLAN](docs/PLAN.md) | The spec, the milestones and what is out of scope |
-| [DECISIONS](docs/DECISIONS.md) | Why things are the way they are |
-| [RELEASE](docs/RELEASE.md) | Release status and the playbook |
-| [SITE](docs/SITE.md) | The website |
-| [DEVELOPMENT](docs/DEVELOPMENT.md) | Repo map, commands, test tools, invariants |
-| [CLAUDE.md](CLAUDE.md) | Notes for agents and contributors |
-| [CHANGELOG](CHANGELOG.md) | What each version adds |
+For contributors: [CLAUDE.md](CLAUDE.md), [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/PLAN.md](docs/PLAN.md) and [docs/DECISIONS.md](docs/DECISIONS.md).
