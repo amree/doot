@@ -168,8 +168,8 @@ struct Sidebar: View {
         // No row is selected during a search; picking one leaves it.
         let selection = Binding<ViewKind?>(get: { model.isSearching && !Search.keepsViewSelected(model.view) ? nil : model.view }, set: { if let v = $0 { model.show(v) } })
         List(selection: selection) {
-            Section { row(.inbox) }
-            Section { row(.today); row(.upcoming); row(.anytime) }
+            Section { dropTarget(.inbox) }
+            Section { row(.today); row(.upcoming); dropTarget(.anytime) }
             Section { row(.done); row(.all); row(.deleted) }
         }
         .focused(focus, equals: .sidebar)
@@ -185,12 +185,16 @@ struct Sidebar: View {
             .badge(count ?? 0)
             .tag(kind)
             .accessibilityLabel(count.map { "\(kind.title), \($0) tasks" } ?? kind.title)
-            .dropDestination(for: String.self) { payloads, _ in
-                let ids = Set(payloads.flatMap { $0.split(separator: "\n").compactMap { UUID(uuidString: String($0)) } })
-                guard kind == .inbox || kind == .anytime, !ids.isEmpty else { return false }
-                model.move(ids, to: kind)
-                return true
-            }
+    }
+
+    /// The Inbox and Anytime take rows dropped on them (`ListState.move(_:to:)`).
+    private func dropTarget(_ kind: ViewKind) -> some View {
+        row(kind).dropDestination(for: String.self) { payloads, _ in
+            let ids = Set(payloads.flatMap { $0.split(separator: "\n").compactMap { UUID(uuidString: String($0)) } })
+            guard !ids.isEmpty else { return false }
+            model.move(ids, to: kind)
+            return true
+        }
     }
 }
 

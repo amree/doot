@@ -605,11 +605,11 @@ public struct ListState: Equatable, Sendable {
     /// Where Move (⇧⌘M) sends the selection (or the open card): Inbox to
     /// Anytime, Anytime to the Inbox; in All, to Anytime if any of its
     /// undated targets is in the Inbox, else back to the Inbox. Only undated
-    /// tasks move this way. nil, the item off: no undated target, another
-    /// view, or a search.
+    /// Todo tasks move this way (`movable`). nil, the item off: no such
+    /// target, another view, or a search.
     public func moveDestination(_ tasks: [TaskRecord]) -> ViewKind? {
         guard !isSearching else { return nil }
-        let undated = targets(nil, tasks).filter { $0.due == nil }
+        let undated = targets(nil, tasks).filter { Self.movable($0) && $0.due == nil }
         guard !undated.isEmpty else { return nil }
         switch view {
         case .inbox: return .anytime
@@ -629,6 +629,11 @@ public struct ListState: Equatable, Sendable {
         return move(ids, to: dest, tasks)
     }
 
+    /// Only a Todo task can be moved to the Inbox or Anytime: an In progress
+    /// one lives in Today whatever it is, and a Done one only in Done once
+    /// its day ends, so moving either would change nothing you can see.
+    static func movable(_ t: TaskRecord) -> Bool { t.status == .todo }
+
     /// The rows a drag that starts on `id` carries: the whole selection if
     /// the row is in it, else just that row (as Finder drags).
     public func dragged(_ id: UUID) -> Set<UUID> {
@@ -642,7 +647,7 @@ public struct ListState: Equatable, Sendable {
         guard dest == .inbox || dest == .anytime else { return ListEffect() }
         let sorted = dest == .anytime
         return run(tasks) { s, w in
-            var items = s.targets(ids, w.tasks).filter { $0.due != nil || $0.leftInbox != sorted }
+            var items = s.targets(ids, w.tasks).filter { Self.movable($0) && ($0.due != nil || $0.leftInbox != sorted) }
             guard !items.isEmpty else { return }
             for i in items.indices {
                 (items[i].due, items[i].leftInbox) = (nil, sorted)

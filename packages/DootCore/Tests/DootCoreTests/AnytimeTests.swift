@@ -252,6 +252,22 @@ import Testing
         #expect(!h.rows.contains("Call the bank"))
     }
 
+    @Test func startedAndDoneTasksAreNotMoved() {
+        var h = Harness()
+        // ENG-482 is In progress (due today), Book dentist Done today.
+        let ids: Set<UUID> = [h.id("ENG-482 Fix webhook retry"), h.id("Book dentist")]
+        h.run { $0.move(ids, to: .anytime, $1) }
+        #expect(h.last.changes.isEmpty)
+        #expect(h.undos.isEmpty)
+        #expect(h.due("ENG-482 Fix webhook retry") == "2026-12-10")
+        // An undated task started in All: Move is off for it.
+        h.show(.all)
+        h.select("Call the bank")
+        h.p()
+        h.select("Call the bank")
+        #expect(h.state.moveDestination(h.tasks) == nil)
+    }
+
     @Test func aDragCarriesTheSelectionWhenItStartsInIt() {
         var h = Harness()
         h.select("Send November invoice", "Review launch checklist")
