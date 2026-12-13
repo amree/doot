@@ -718,7 +718,7 @@ What the apps agree on: search is global (only Linear also has a filter of the v
 | Dates like "fri"? | No. | Dates are what the views are for, and "fri" or "mar" would turn up tasks whose titles do not contain what was typed. |
 | Operators, saved searches, scopes, recents, suggestions? | None. | Status and date are what the views already sort by. |
 | Grouping, given that views overlap? | A flat list, not grouped by view, so nothing appears twice (duplicate IDs also break `List` selection, Part 2, 7). Live tasks first, with no header, in the usual order (by due date, undated last). Then a "Done" header and the tasks completed before today, newest first. A task completed today stays in the first group, struck through, by the same rule that keeps it in place in the time views (`ListRules.isVisible`), so Space does not make the row jump. | Linear's order (open first), Todoist's rows. |
-| Where does a result live? | The row says so at the right, in the metadata style: the due text on every row ("2d late", "Today", "Sat", "Mon 4 Jan"), "Inbox" for a task with no date, and the completion day on rows under Done. | No day headers here, so the row carries the date. A view is only a date range, so the date is the location. |
+| Where does a result live? | The row says so at the right, in the metadata style: the due text on every row ("2d late", "Today", "Sat", "Mon 4 Jan"), "Inbox" for a task with no date ("Inbox" or "Anytime" since 1.1, 2026-12-14), and the completion day on rows under Done. | No day headers here, so the row carries the date. A view is only a date range, so the date is the location. |
 | What can you do with a result? | Everything. Results are the ordinary task list: Return opens the card in place, Space, `P`, `T`, `D`, `O`, `⌘K`, `⇧⌘D`, `⌘⌫` and undo all work, on one row or several. | No second kind of row to build or learn. See section 6 for the alternative. |
 | Empty field? | Nothing changes: the current view stays as it is until the first character. | No recents or suggestions to maintain. |
 | No results? | The system's `ContentUnavailableView.search(text:)`: a magnifying glass, No Results for “dentsit”, "Check the spelling or try a new search." No button. | Localised and already HIG. There is nothing wider to offer: the search was already global. |
@@ -740,7 +740,7 @@ Scope S = the search field has focus. Results are the task list, so scope L appl
 | Into the results | `↓` or Return (Tab too, since lists are in the default Tab loop) | S | Focus moves to the list on the selected result. With no results, nothing happens. |
 | Back to the field | `⌘F` | L | The text is selected, so typing starts a new search. |
 | Leave search | `Esc` | S, and L while results show | Clears the field and returns focus to the list, in the view and on the row from before the search. With a card open, `Esc` closes the card first, as everywhere. |
-| Leave search for a view | `⌘1`–`⌘4`, `⌘}`, `⌘{`, or the sidebar | M | Clears the field and shows that view. `⌘}` and `⌘{` count from the view shown before the search. |
+| Leave search for a view | `⌘1`–`⌘4` (`⌘1`–`⌘7` since 1.1), `⌘}`, `⌘{`, or the sidebar | M | Clears the field and shows that view. `⌘}` and `⌘{` count from the view shown before the search. |
 | New task | `⌘N` | M | Clears the field, then adds in the view shown before the search. |
 
 Clashes, checked against the Part 2 map and its list of reserved system shortcuts (Part 2, section 7): `⌘F` was already reserved for this command and is used nowhere else; `⌃⌘F` (full screen) is untouched; `⌘G`, `⌥⌘F` and `/` stay unbound. Return, `↓`, Tab and `Esc` in the field are text-field keys handled by the field, not menu equivalents. In the capture panel `⌘F` is swallowed like every other main-window command (DECISIONS M3). With a card open, `⌘F` closes it first; while the date popover is open the command is off, like Edit > Delete and the Task items (DECISIONS M2 fixes). The bare keys never fire in the field, by the existing rule that they run only when the list is the focused region.
@@ -758,7 +758,7 @@ These rows extend the table in Part 2, section 3. "The row selected before filte
 | Delete the last result | List region | None; the no-results state shows. |
 | Field emptied with `⌫` | Stays in the field | The view from before the search returns, with its own remembered row. |
 | `Esc` in the field or the results | List | The view and row from before the search. |
-| `⌘1`–`⌘4`, `⌘}`, `⌘{` during a search | List | That view's remembered row; the field is cleared. |
+| `⌘1`–`⌘4` (`⌘1`–`⌘7` since 1.1), `⌘}`, `⌘{` during a search | List | That view's remembered row; the field is cleared. |
 | Sidebar click or arrows during a search | Sidebar | Same; the field is cleared. |
 | Undo during a search | List | The changed task if it is among the results; otherwise the field is cleared and the existing rule applies (the first view that shows it). |
 | Capture saved from the panel during a search | Unchanged | Unchanged; the new task joins the results if it matches. |
@@ -769,7 +769,7 @@ Tab order with Keyboard navigation on stays sidebar, search field, list (Part 2,
 
 - The field is the system's search field; the prompt "Search all tasks" is its label.
 - Results changing is silent, so post an announcement when the count settles (about half a second after the last keystroke): "4 results", "1 result", "No results". `AccessibilityNotification.Announcement`.
-- A result row reads as any row, and always says its date, since no header does: "Renew car insurance, to do, due Saturday". No date reads "in Inbox". Under Done: "Order new keyboard, done, completed Wednesday 9 December".
+- A result row reads as any row, and always says its date, since no header does: "Renew car insurance, to do, due Saturday". No date reads "in Inbox" (or "in Anytime" since 1.1). Under Done: "Order new keyboard, done, completed Wednesday 9 December".
 - The title is one `Text` with attributed runs, so the highlight does not split the row into several elements or change what is read.
 - "Done" has the header trait, like every section header.
 - The no-results view is one element, read by the system.
@@ -808,7 +808,7 @@ public static func searchSections(tasks: [TaskInfo], now: Date, calendar: Calend
 - `⌘F`: a `Button("Search")` with `.keyboardShortcut("f")` in `CommandGroup(replacing: .textEditing)`, the group that holds Edit > Find (**verify** the placement). It bumps a request counter on the model, as `listFocusRequest` does, and `MainView` sets `focus = .search`. A forum thread says `.searchable` adds no `⌘F` on macOS; **verify** on 27 that the system does not add its own Find item beside this one.
 - Return in the field: `.onSubmit(of: .search) { focus = .list }`.
 - Title and subtitle: `isSearching ? "Search" : model.view.title`, and the result count.
-- Sidebar: the selection binding returns `nil` while searching, and setting it clears the query. `⌘1`–`⌘4`, `⌘}`, `⌘{` and `⌘N` clear it too, in `ListModel`.
+- Sidebar: the selection binding returns `nil` while searching, and setting it clears the query. `⌘1`–`⌘4` (`⌘1`–`⌘7` since 1.1), `⌘}`, `⌘{` and `⌘N` clear it too, in `ListModel`.
 - Selection: the model keeps one selected row per view; the search gets its own slot, so leaving the search restores the view's row with no extra code.
 - Highlight: build an `AttributedString` from `Search.ranges` and set `.font` to semibold on each range; one `Text`.
 - No results: `ContentUnavailableView.search(text: model.query)` as an overlay on the `List`, the way `EmptyState` is, so focus still has the list to rest on.

@@ -79,6 +79,7 @@ Requires macOS 27 or later.
 - What's New: "Inbox, Today, Upcoming, Done and Recently Deleted, every open task in exactly one" needs the same change; a 1.1 What's New replaces it.
 - Shortcuts named anywhere: Done is `⌘5` (was `⌘4`), Recently Deleted `⌘7` (was `⌘5`), Anytime `⌘4`, All `⌘6`, Move to Anytime / Inbox `⇧⌘M`. REVIEW_NOTES.md step 5 says "⌘4 to show Done" (now `⌘5`); shots.html's caption "Inbox for no date … Every task is in exactly one place" needs the same rewording.
 - Screenshots: the sidebar now has Anytime and All; the seven shots show the 1.0 sidebar.
+- The website, deployed only after 1.1 is approved (`make site` would also publish the already regenerated `web/shortcuts.html`): `web/index.html` lines 161–165 ("Everything without a date", Done `⌘4`, Recently Deleted `⌘5`; add Anytime `⌘4` and All `⌘6`) and `web/support.html` line 74 (Recently Deleted `⌘5`, now `⌘7`).
 
 ## What's New (1.0.0) [4000]
 

@@ -21,13 +21,18 @@ expect selected "Slack message (acme)"
 key cmd+delete
 expect deleted 2
 expect counts 1 4 10
-# The sidebar reaches it by arrows, below Done.
+# The sidebar reaches it by arrows, last: Inbox, Today, Upcoming, Anytime,
+# Done, All, Recently Deleted.
 key shift+tab
 expect focus sidebar
 key down
 key down
 key down
+expect view "Anytime"
+key down
 expect view "Done"
+key down
+expect view "All"
 key down
 expect view "Recently Deleted"
 key right

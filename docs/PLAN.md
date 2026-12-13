@@ -484,7 +484,7 @@ Title "Today", subtitle "Thu 10 Dec".
 Frames 2 to 5 (the M2 range views) were cut in M4.5; the canvas frames "Proposal (Q19): Upcoming, one list" and "Proposal (Q19): Today, one home per task" are the reference (section 3.4).
 
 **Frame 6. Inbox** (Inbox selected)
-Title "Inbox", subtitle "No date yet". No section headers.
+Title "Inbox", subtitle "No date yet" ("Not sorted yet" since 1.1, section 3.4). No section headers.
 - (todo) "owner/repo#42 Crash on launch" · "github.com"
 - (todo) "Idea: weekly review checklist"
 - (todo) "Call the bank"
