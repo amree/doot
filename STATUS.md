@@ -7,8 +7,8 @@ v1 (milestones 0 to 6) is built. The local parts of M7 (icon) and M8 (App Store 
 - **Capture from anywhere**: ⌥Space (configurable) opens a glass panel over any app; Return saves, ⇧Return saves and keeps it open, Esc discards; closing the window keeps Doot running.
 - **Dates in plain words**: "fri", "tomorrow", "next week", "dec 20" become the due date, shown as a removable chip; the date popover (⇧⌘D) has presets, a typed date and a calendar.
 - **Links**: paste a link to get the page's title (from the clipboard, or one HTML-only fetch from the link's own site; local addresses are never fetched); a link chip, ⌘O opens it; a switch turns fetching off.
-- **Views**: Inbox, Today (In progress, Overdue with Reschedule, Today), Upcoming (this week to later), Done; each task lives in exactly one, with sidebar counts; ⌘1 to ⌘4, ⌘0.
-- **Recently Deleted** (⌘5): a deleted task waits 30 days with every field, its days left on the row; ⌘⌫ there recovers it, ⌫ or ⌥⌘⌫ deletes it for good and ⇧⌘⌫ empties the view, each after a confirmation.
+- **Views**: Inbox (not yet sorted), Today (In progress, Overdue with Reschedule, Today), Upcoming (this week to later), Anytime (sorted, no date), Done, All (every open task); each open task lives in exactly one of Inbox, Today, Upcoming and Anytime, with sidebar counts; ⇧⌘M moves between the Inbox and Anytime; ⌘1 to ⌘7, ⌘0. (Anytime and All are 1.1, built 2026-12-14; 1.0.0 in review has Inbox, Today, Upcoming, Done.)
+- **Recently Deleted** (⌘7; ⌘5 in 1.0.0): a deleted task waits 30 days with every field, its days left on the row; ⌘⌫ there recovers it, ⌫ or ⌥⌘⌫ deletes it for good and ⇧⌘⌫ empties the view, each after a confirmation.
 - **Tasks**: three statuses (⌘K done, ⇧⌘K in progress), one plain-text note, open as a card (Return), undo and redo for every main-window change.
 - **Search** (⌘F) over titles, notes and links, finished tasks included.
 - **Mac basics**: every command in the menu bar, a shortcuts window (⌘/), Settings (shortcut, Launch at Login, Fetch Link Titles, Light / Dark / System), sandboxed, local only, no account.
@@ -24,7 +24,7 @@ make install                                     # same, copied to /Applications
 
 ## Tests
 
-463 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`). `make check` passes: those tests plus 29 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
+482 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`, 2026-12-14, with 1.1's Anytime and All). `make check` passes: those tests plus 29 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
 
 ## Still needs a human
 
@@ -49,7 +49,7 @@ make install                                     # same, copied to /Applications
 16. [x] Store screenshots 1–7 re-taken with the Recently Deleted sidebar row (and the panel's chips at the title); look at them once more before uploading.
 
 **1.1: Anytime and All** (built 2026-12-14, not released; docs/RELEASE.md has the list)
-17. [ ] `make check`, `make snapshots`, then ⇧⌘M and drag onto Inbox / Anytime by hand, on a copy of your real store.
+17. [ ] `make check`, `make snapshots`, then ⇧⌘M and drag onto Inbox / Anytime by hand, on a copy of your real store. Don't go back to a 1.0 build on a store 1.1 has opened: Anytime tasks would likely return to the Inbox.
 
 **Look and accessibility**
 13. [ ] Liquid Glass (panel, popover, sidebar, toolbar) in light and dark, with Reduce Transparency and Increase Contrast; the completion animation and Reduce Motion; the new spacing in Upcoming.
