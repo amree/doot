@@ -150,7 +150,7 @@ public enum RowLabel {
         case .todo: "to do"
         }
         let dueLabel = daysLeft.map { ", deleted, \(RecentlyDeleted.daysLeftText($0)) left" } ?? due.map { d in
-            completed ? ", completed \(d)" : d == "Inbox" ? ", in Inbox" : d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
+            completed ? ", completed \(d)" : d == "Inbox" ? ", in Inbox" : d == "Anytime" ? ", in Anytime" : d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
                 : d == "No date" ? ", no date" : ", due \(d.lowercased())"
         } ?? ""
         return "\(title), \(word)\(dueLabel)\(hasNote ? ", has note" : "")\(hasLink ? ", has link" : "")"

@@ -18,9 +18,6 @@ public enum ViewKind: String, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The four views that are a task's home: every open task is in one of them.
-    public static let homes: [ViewKind] = [.inbox, .today, .upcoming, .anytime]
-
     /// The view after (`by: 1`) or before (`by: -1`) this one, wrapping (`⌘}` / `⌘{`).
     public func next(by delta: Int) -> ViewKind {
         let all = Self.allCases
@@ -272,11 +269,11 @@ public enum ViewRules {
     /// goes when what it restored is not in the current view (RESEARCH Part 3,
     /// 11). Every open task has a home, so nil only for ids that are gone or
     /// a Done task with no completion date. Never Recently Deleted: redoing
-    /// a delete must not jump there (DECISIONS, Recently Deleted). Never All:
-    /// the task's own home says more.
+    /// a delete must not jump there (DECISIONS, Recently Deleted). All comes
+    /// after every home in this order, so it is never the answer.
     public static func view(showing ids: Set<UUID>, tasks: [TaskInfo], markedDoneFromInProgress kept: Set<UUID> = [],
                             keptInPlace: Set<UUID> = [], now: Date, calendar cal: Calendar) -> ViewKind? {
-        ViewKind.allCases.filter { $0 != .deleted && $0 != .all }.first { kind in
+        ViewKind.allCases.filter { $0 != .deleted }.first { kind in
             sections(kind, tasks: tasks, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now, calendar: cal)
                 .contains { !ids.isDisjoint(with: $0.ids) }
         }

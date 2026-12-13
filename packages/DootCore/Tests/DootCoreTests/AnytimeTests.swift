@@ -53,6 +53,8 @@ import Testing
         }
         #expect(search(false) == "Inbox")
         #expect(search(true) == "Anytime")
+        // VoiceOver says where it is, not "due anytime".
+        #expect(RowLabel.text(title: "Read", status: .todo, due: "Anytime", hasLink: false) == "Read, to do, in Anytime")
     }
 
     @Test func menuTitles() {
@@ -62,6 +64,7 @@ import Testing
         #expect(!MenuState(view: .today).moveEnabled)
         #expect(MenuState(view: .inbox, moveTo: .anytime).moveEnabled)
         #expect(!MenuState(view: .inbox, popover: true, moveTo: .anytime).moveEnabled)
+        #expect(!MenuState(view: .inbox, confirming: true, moveTo: .anytime).moveEnabled)
     }
 }
 
@@ -180,11 +183,15 @@ import Testing
         h.type("Sort mail")
         h.returnKey()
         #expect(h.record("Sort mail")?.leftInbox == false)
-        // A typed date sorts it.
+        // A typed date sorts it: without the date it is in Anytime.
         h.newTask()
         h.type("call bank fri")
         h.returnKey()
-        #expect(h.record("call bank")?.leftInbox == true)
+        let bank = h.id("call bank")
+        h.show(.upcoming)  // no longer kept in the Inbox
+        h.run { $0.setDue(nil, [bank], $1) }
+        #expect(h.rows(.anytime).contains("call bank"))
+        h.show(.inbox)
         // In All it goes to the Inbox, and the window stays in All.
         h.show(.all)
         h.newTask()
@@ -194,20 +201,84 @@ import Testing
         #expect(h.record("Water plants")?.leftInbox == false)
         #expect(h.section(of: "Water plants") == .view(.inbox))
         #expect(!h.state.isKeptInPlace(h.id("Water plants")))
-        // Today: dated, so sorted.
+        // Today: dated, so sorted; ⇧Return's next one too.
         h.show(.today)
         h.newTask()
         h.type("Pay rent")
+        h.run { [clock = h.clock] in $0.addAnother(now: clock, $1) }
+        h.type("Pay bills")
         h.returnKey()
-        #expect(h.record("Pay rent")?.leftInbox == true)
+        let rent = h.id("Pay rent"), bills = h.id("Pay bills")
+        h.run { $0.setDue(nil, [rent, bills], $1) }
+        #expect(h.rows(.anytime).contains("Pay rent"))
+        #expect(h.rows(.anytime).contains("Pay bills"))
     }
 
     @Test func captureIsSortedOnlyWithADate() {
-        guard case .insert(let a) = ListState.capture("A", due: nil, now: .now),
-              case .insert(let b) = ListState.capture("B", due: CalendarDay(year: 2026, month: 12, day: 11), now: .now)
-        else { Issue.record(); return }
-        #expect(!a.leftInbox)
-        #expect(b.leftInbox)
+        var h = Harness()
+        h.tasks.apply([ListState.capture("A", due: nil, now: h.clock),
+                       ListState.capture("B", due: h.day(2026, 12, 11), now: h.clock)])
+        #expect(h.rows(.inbox).contains("A"))
+        let b = h.id("B")
+        h.run { $0.setDue(nil, [b], $1) }
+        #expect(h.rows(.anytime) == ["B"])
+    }
+
+    @Test func rescheduledThenClearedGoesToAnytime() {
+        var h = Harness()
+        h.reschedule()
+        let reply = h.id("Reply to landlord about renewal")
+        h.run { $0.setDue(nil, [reply], $1) }
+        #expect(h.rows(.anytime) == ["Reply to landlord about renewal"])
+    }
+
+    @Test func moveIsOffOnANewTasksCard() {
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("Typed thing")
+        #expect(h.state.moveDestination(h.tasks) == nil)
+        #expect(!h.state.menuState(h.tasks).moveEnabled)
+        h.move()
+        #expect(h.undos.isEmpty)
+        h.returnKey()
+        #expect(h.record("Typed thing")?.leftInbox == false)
+        // An empty new card: no dead step either.
+        h.newTask()
+        h.move()
+        #expect(h.undoName == "Undo New Task")
+    }
+
+    @Test func aKeptNewTaskMovedLeavesTheView() {
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("call bank fri")
+        h.returnKey()
+        #expect(h.rows.contains("call bank"))
+        let bank = h.id("call bank")
+        h.run { $0.move([bank], to: .anytime, $1) }
+        #expect(!h.rows.contains("call bank"))
+        #expect(h.rows(.anytime) == ["call bank"])
+    }
+
+    @Test func aDropOnItsOwnHomeIsNoStep() {
+        var h = Harness()
+        let bank = h.id("Call the bank")
+        h.run { $0.move([bank], to: .inbox, $1) }
+        #expect(h.last.changes.isEmpty)
+        #expect(h.undos.isEmpty)
+    }
+
+    @Test func contextMenuMovesItsOwnRows() {
+        var h = Harness()
+        h.show(.inbox)
+        h.select("Call the bank")
+        let slack = h.id("Slack message (acme)")
+        #expect(h.state.moveDestination(h.tasks, ids: [slack]) == .anytime)
+        h.run { $0.move($1, ids: [slack]) }
+        #expect(h.rows(.anytime) == ["Slack message (acme)"])
+        #expect(h.rows.contains("Call the bank"))
     }
 
     @Test func recoverAndUndoKeepTheFlag() {

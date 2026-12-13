@@ -177,7 +177,7 @@ public struct ListState: Equatable, Sendable {
 
     // MARK: Navigation and clock
 
-    /// ⌘1–⌘4, ⌘} and ⌘{, the sidebar. Selection comes back to the row last
+    /// ⌘1–⌘7, ⌘} and ⌘{, the sidebar. Selection comes back to the row last
     /// selected in that view if it is still there, else the first row. An
     /// open card is closed first, keeping its title.
     public mutating func show(_ kind: ViewKind, _ tasks: [TaskRecord]) -> ListEffect {
@@ -283,7 +283,6 @@ public struct ListState: Equatable, Sendable {
             let pending = draft.link?.fetch
             guard case .save(let title, let due, let url, let note, _) = draft.save(keepOpen: true) else { return }
             (record.title, record.due, record.url, record.note) = (title, due, url, note)
-            if due != nil { record.leftInbox = true }
             s.keepNew(record)
             w.write(.update(record))
             s.awaitTitle(pending, for: record)
@@ -580,7 +579,7 @@ public struct ListState: Equatable, Sendable {
             let day = CalendarDay(s.today, calendar: s.calendar)
             var items = w.tasks.filter { ViewRules.isOverdue(s.info($0), now: s.today, calendar: s.calendar) }
             guard !items.isEmpty else { return }
-            for i in items.indices { items[i].setDue(day) }
+            for i in items.indices { items[i].due = day }
             s.change(items, name: "Reschedule Overdue", &w)
         }
     }
@@ -606,10 +605,12 @@ public struct ListState: Equatable, Sendable {
     /// Anytime, Anytime to the Inbox; in All, to Anytime if any of its
     /// undated targets is in the Inbox, else back to the Inbox. Only undated
     /// Todo tasks move this way (`movable`). nil, the item off: no such
-    /// target, another view, or a search.
-    public func moveDestination(_ tasks: [TaskRecord]) -> ViewKind? {
-        guard !isSearching else { return nil }
-        let undated = targets(nil, tasks).filter { Self.movable($0) && $0.due == nil }
+    /// target, another view, a search, or a new task's card open (saving it
+    /// would keep it in this view; ⌘T there has the same, known, quirk).
+    /// `ids`: the context menu's rows instead of the selection.
+    public func moveDestination(_ tasks: [TaskRecord], ids: Set<UUID>? = nil) -> ViewKind? {
+        guard !isSearching, editor?.isNew != true else { return nil }
+        let undated = targets(ids, tasks).filter { Self.movable($0) && $0.due == nil }
         guard !undated.isEmpty else { return nil }
         switch view {
         case .inbox: return .anytime
@@ -623,10 +624,10 @@ public struct ListState: Equatable, Sendable {
     /// there, one undo step. The rows leave the view at once (the point is
     /// clearing the Inbox; not the "kept in place" rule), and the selection
     /// goes to the next row.
-    public mutating func move(_ tasks: [TaskRecord]) -> ListEffect {
-        guard let dest = moveDestination(tasks) else { return ListEffect() }
-        let ids = Set(targets(nil, tasks).filter { $0.due == nil }.map(\.id))
-        return move(ids, to: dest, tasks)
+    public mutating func move(_ tasks: [TaskRecord], ids: Set<UUID>? = nil) -> ListEffect {
+        guard let dest = moveDestination(tasks, ids: ids) else { return ListEffect() }
+        let undated = Set(targets(ids, tasks).filter { $0.due == nil }.map(\.id))
+        return move(undated, to: dest, tasks)
     }
 
     /// Only a Todo task can be moved to the Inbox or Anytime: an In progress
@@ -677,12 +678,14 @@ public struct ListState: Equatable, Sendable {
     }
 
     /// The capture panel's save. Undated, it lands in the Inbox (PLAN 3.4);
-    /// with a date phrase, in the views of its day, sorted (DECISIONS, Anytime). No undo step and no
+    /// with a date phrase, in the views of its day. Its flag stays unset: the
+    /// flag only matters without a date, and clearing a date sets it
+    /// (`TaskRecord.setDue`), so a dated task is sorted in effect. No undo step and no
     /// selection change: the capture happens in another app, and the main
     /// window stays as it was (RESEARCH Part 2, 3 and 7).
     public static func capture(_ title: String, due: CalendarDay?, url: URL? = nil, note: String = "", id: UUID = UUID(),
                                now: Date) -> StoreChange {
-        .insert(TaskRecord(id: id, title: title, due: due, url: url, createdAt: now, note: note, leftInbox: due != nil))
+        .insert(TaskRecord(id: id, title: title, due: due, url: url, createdAt: now, note: note))
     }
 
     // MARK: Inside one command
@@ -720,7 +723,7 @@ public struct ListState: Equatable, Sendable {
     }
 
     private mutating func show(_ kind: ViewKind, _ w: inout Work) {
-        // ⌘1–⌘4 and the sidebar leave a search, even for the view it came from.
+        // ⌘1–⌘7 and the sidebar leave a search, even for the view it came from.
         leaveSearch(&w)
         guard kind != view else { return }
         closeEditor(&w)
@@ -746,8 +749,6 @@ public struct ListState: Equatable, Sendable {
             switch draft.save(keepOpen: false) {
             case .save(let title, let due, let url, let note, _):
                 (record.title, record.due, record.url, record.note) = (title, due, url, note)
-                // A task saved with a date has been sorted (DECISIONS, Anytime).
-                if due != nil { record.leftInbox = true }
                 keepNew(record)
                 w.write(.update(record))
                 awaitTitle(pending, for: record)

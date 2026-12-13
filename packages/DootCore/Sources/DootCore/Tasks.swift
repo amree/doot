@@ -6,7 +6,7 @@ public struct TaskRecord: Identifiable, Equatable, Sendable {
     public var id: UUID
     public var title: String
     public var status: Status
-    /// A calendar day; nil = Inbox.
+    /// A calendar day; nil = no date (Inbox, or Anytime once `leftInbox`).
     public var due: CalendarDay?
     public var url: URL?
     public var createdAt: Date
