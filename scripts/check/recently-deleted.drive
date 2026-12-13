@@ -109,7 +109,7 @@ now 2027-01-09
 expect deleted 10
 expect undo "Undo Delete 10 Tasks"
 # A permanent delete clears the undo history; the next day's purge takes the rest.
-key cmd+5
+key cmd+7
 key delete
 key return
 expect deleted 9

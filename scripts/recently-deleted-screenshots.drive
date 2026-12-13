@@ -6,14 +6,14 @@ key down
 key down
 key delete
 now 2026-12-11
-key cmd+4
+key cmd+5
 key delete
 key cmd+3
 key cmd+a
 key down
 key delete
 now 2026-12-22
-key cmd+5
+key cmd+7
 expect view "Recently Deleted"
 appearance light
 wait 0.5

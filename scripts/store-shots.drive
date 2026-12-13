@@ -28,7 +28,7 @@ shot docs/appstore/src/light-inbox.png
 appearance dark
 wait 0.4
 shot docs/appstore/src/dark-inbox.png
-key cmd+4
+key cmd+5
 shot docs/appstore/src/dark-done.png
 appearance light
 wait 0.4

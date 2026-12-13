@@ -24,6 +24,6 @@ key return
 expect focus list
 expect selected "acme/api#42 Crash on launch"
 key left
-key cmd+4
+key cmd+5
 expect view "Done"
 expect focus list

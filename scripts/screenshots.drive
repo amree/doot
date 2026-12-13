@@ -9,7 +9,7 @@ expect view "Upcoming"
 shot .build/drive/light-upcoming.png
 key cmd+1
 shot .build/drive/light-inbox.png
-key cmd+4
+key cmd+5
 expect view "Done"
 shot .build/drive/light-done.png
 key cmd+2
@@ -34,7 +34,7 @@ shot .build/drive/dark-today.png
 key cmd+3
 expect view "Upcoming"
 shot .build/drive/dark-upcoming.png
-key cmd+4
+key cmd+5
 expect view "Done"
 shot .build/drive/dark-done.png
 key cmd+2
