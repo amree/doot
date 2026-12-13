@@ -183,7 +183,7 @@ final class ListModel {
     /// made in the sidebar leaves focus in the sidebar).
     private(set) var listFocusRequest = 0
 
-    /// ⌘1–⌘4, ⌘} and ⌘{: show the view and put focus in its list.
+    /// ⌘1–⌘7, ⌘} and ⌘{: show the view and put focus in its list.
     func showFromMenu(_ kind: ViewKind) {
         show(kind)
         listFocusRequest += 1
@@ -249,10 +249,16 @@ final class ListModel {
     func openDatePopover(_ id: UUID? = nil) { state.openDatePopover(id, records()) }
     func pickDate(_ date: Date?) { apply(state.pickDate(day(date), records())) }
     func deleteSelection() { apply(state.deleteSelection(now: now(), records())) }
-    /// ⇧⌘M: Move to Anytime / Move to Inbox.
-    func move() { apply(state.move(records())) }
-    /// Rows dropped on the Inbox or Anytime in the sidebar.
-    func move(_ ids: Set<UUID>, to kind: ViewKind) { apply(state.move(ids, to: kind, records())) }
+    /// ⇧⌘M: Move to Anytime / Move to Inbox; `ids`: the context menu's rows.
+    func move(_ ids: Set<UUID>? = nil) { apply(state.move(records(), ids: ids)) }
+    /// Where Move would send the context menu's rows; nil: nowhere.
+    func moveDestination(_ ids: Set<UUID>) -> ViewKind? { state.moveDestination(records(), ids: ids) }
+    /// Rows dropped on the Inbox or Anytime in the sidebar. False: nothing moved.
+    func move(_ ids: Set<UUID>, to kind: ViewKind) -> Bool {
+        let effect = state.move(ids, to: kind, records())
+        apply(effect)
+        return !effect.changes.isEmpty
+    }
 
     // MARK: Recently Deleted
 

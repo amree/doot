@@ -11,7 +11,7 @@ final class TodoItem {
     /// Backs `status`; raw so `#Predicate` can filter on it.
     var statusRaw: String
     /// The due day as yyyymmdd (`CalendarDay.rawValue`): a calendar day, the
-    /// same wherever you are, not an instant. `nil` = Inbox.
+    /// same wherever you are, not an instant. `nil` = no date (Inbox, or Anytime once `leftInbox`).
     var dueDay: Int?
     var url: URL?
     var createdAt: Date

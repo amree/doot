@@ -2,6 +2,7 @@ import DootCore
 import KeyboardShortcuts
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MainView: View {
     /// The narrowest list that still shows a row's title beside its link
@@ -113,7 +114,7 @@ struct MainView: View {
         .onChange(of: rows.map(\.id), initial: true) { model.ensureSelection(in: $1) }
         // Closing the card hands focus back to the list, on the same row.
         .onChange(of: model.editingID) { if $1 == nil { focus = .list } }
-        // ⌘1–⌘4, ⌘} and ⌘{ put focus in the list (RESEARCH Part 2, 2). A
+        // ⌘1–⌘7, ⌘} and ⌘{ put focus in the list (RESEARCH Part 2, 2). A
         // change made in the sidebar (arrows, a click) leaves focus there, so
         // ↑ ↓ keep moving through the views; → or Return enters the list.
         .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
@@ -189,12 +190,10 @@ struct Sidebar: View {
 
     /// The Inbox and Anytime take rows dropped on them (`ListState.move(_:to:)`).
     private func dropTarget(_ kind: ViewKind) -> some View {
-        row(kind).dropDestination(for: String.self) { payloads, _ in
-            let ids = Set(payloads.flatMap { $0.split(separator: "\n").compactMap { UUID(uuidString: String($0)) } })
-            guard !ids.isEmpty else { return false }
-            model.move(ids, to: kind)
-            return true
-        }
+        // The Bool form, so a drop that moves nothing is reported as refused.
+        row(kind).dropDestination(for: TaskDrag.self, action: { drags, _ in
+            model.move(Set(drags.flatMap(\.ids)), to: kind)
+        }, isTargeted: { _ in })
     }
 }
 
@@ -283,6 +282,9 @@ struct TaskList: View {
                 let links = model.allItems().filter { ids.contains($0.id) }.compactMap(\.url)
                 if !links.isEmpty {
                     Button("Open Link") { Links.open(links) }
+                }
+                if let dest = model.moveDestination(ids) {
+                    Button("Move to \(dest.title)") { model.move(ids) }
                 }
                 Divider()
                 Button("Delete") {
@@ -551,8 +553,10 @@ struct TaskRow: View {
         // The popover hangs from the right end of the row (canvas, Date popover).
         .overlay(alignment: .trailing) { popoverAnchor }
         // Onto the Inbox or Anytime in the sidebar: the selection if the drag
-        // starts in it, else this row (`ListState.dragged`), as UUIDs, one per line.
-        .draggable(model.state.dragged(item.id).map(\.uuidString).joined(separator: "\n"))
+        // starts in it, else this row (`ListState.dragged`). Not from Done or
+        // Recently Deleted, where nothing could move.
+        .modifier(TaskDragSource(ids: { model.state.dragged(item.id) },
+                                 enabled: model.view != .done && model.view != .deleted))
     }
 
     /// The open card (PLAN 8.2, canvas "Task open with a note"): the title
@@ -969,7 +973,7 @@ struct SearchField: NSViewRepresentable {
             field.placeholderString = placeholder
             field.setAccessibilityLabel(placeholder)
         }
-        // ⌘1–⌘4, the sidebar and ⌘N clear the query in the model.
+        // ⌘1–⌘7, the sidebar and ⌘N clear the query in the model.
         if field.stringValue != model.query { field.stringValue = model.query }
         // ⌘F: focus the field with its text selected.
         if context.coordinator.focusRequest != model.searchFocusRequest {
@@ -1026,6 +1030,35 @@ struct SearchField: NSViewRepresentable {
                 return false
             }
             return true
+        }
+    }
+}
+
+/// What a row drag carries: task ids, as Doot's own type
+/// (`dev.amree.doot.mac.tasks`, declared in Info.plist), so other apps never
+/// receive UUIDs and text dragged in from elsewhere is no drop.
+struct TaskDrag: Codable, Transferable {
+    let ids: [UUID]
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: .dootTasks)
+    }
+}
+
+extension UTType {
+    nonisolated static let dootTasks = UTType(exportedAs: "dev.amree.doot.mac.tasks")
+}
+
+/// Makes a row draggable (`TaskDrag`) only where a drop could move it.
+struct TaskDragSource: ViewModifier {
+    let ids: () -> Set<UUID>
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.draggable(TaskDrag(ids: Array(ids())))
+        } else {
+            content
         }
     }
 }

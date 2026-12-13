@@ -24,5 +24,18 @@
 	<string>27.0</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Amree Zaid. All rights reserved.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.amree.doot.mac.tasks</string>
+			<key>UTTypeDescription</key>
+			<string>Doot tasks</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
