@@ -29,7 +29,7 @@ public enum ShortcutMap {
         g("Main window", [
             ("⌘N", "New task"),
             ("⌘F", "Search all tasks"),
-            ("⌘1 – ⌘5", "Inbox, Today, Upcoming, Done, Recently Deleted"),
+            ("⌘1 – ⌘7", "Inbox, Today, Upcoming, Anytime, Done, All, Recently Deleted"),
             ("⌘}  ⌘{", "Next and previous view"),
             ("⌘0", "Show the main window"),
             ("⌃⌘S", "Hide or show the sidebar"),
@@ -48,7 +48,8 @@ public enum ShortcutMap {
             ("D  ⇧⌘D", "Set date…"),
             ("T  ⌘T", "Due today"),
             ("⇧⌘T", "Due tomorrow"),
-            ("⇧⌘I", "Clear date (to the Inbox)"),
+            ("⇧⌘I", "Clear date (to Anytime)"),
+            ("⇧⌘M", "Move to Anytime, or back to the Inbox"),
             ("⇧⌘R", "Reschedule overdue to today"),
             ("O  ⌘O", "Open the link"),
             ("⌫  ⌘⌫", "Delete (to Recently Deleted)"),

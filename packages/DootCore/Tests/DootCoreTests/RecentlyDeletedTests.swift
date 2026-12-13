@@ -86,11 +86,11 @@ import Testing
         }
         let tasks = [info(.inProgress, now), info(.done, now), info(.todo, nil), info(.todo, cal.at(2026, 12, 1))]
         for t in tasks { #expect(ViewRules.home(t, now: now, calendar: cal) == .deleted) }
-        for kind in [ViewKind.inbox, .today, .upcoming, .done] {
+        for kind in [ViewKind.inbox, .today, .upcoming, .anytime, .done, .all] {
             #expect(ViewRules.sections(kind, tasks: tasks, now: now, calendar: cal).isEmpty)
         }
         #expect(ViewRules.sections(.deleted, tasks: tasks, now: now, calendar: cal).flatMap(\.ids).count == 4)
-        #expect(ViewKind.allCases.map { ViewRules.count($0, tasks: tasks, now: now, calendar: cal) } == [0, 0, 0, nil, 4])
+        #expect(ViewKind.allCases.map { ViewRules.count($0, tasks: tasks, now: now, calendar: cal) } == [0, 0, 0, 0, nil, 0, 4])
         #expect(!tasks.contains { ViewRules.isOverdue($0, now: now, calendar: cal) })
         // Undo never switches to Recently Deleted to show what it touched.
         #expect(ViewRules.view(showing: Set(tasks.map(\.id)), tasks: tasks, now: now, calendar: cal) == nil)

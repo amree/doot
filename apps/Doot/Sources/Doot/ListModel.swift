@@ -249,6 +249,10 @@ final class ListModel {
     func openDatePopover(_ id: UUID? = nil) { state.openDatePopover(id, records()) }
     func pickDate(_ date: Date?) { apply(state.pickDate(day(date), records())) }
     func deleteSelection() { apply(state.deleteSelection(now: now(), records())) }
+    /// ⇧⌘M: Move to Anytime / Move to Inbox.
+    func move() { apply(state.move(records())) }
+    /// Rows dropped on the Inbox or Anytime in the sidebar.
+    func move(_ ids: Set<UUID>, to kind: ViewKind) { apply(state.move(ids, to: kind, records())) }
 
     // MARK: Recently Deleted
 

@@ -1,20 +1,25 @@
 import Foundation
 
-/// The five sidebar views, in sidebar order (PLAN 3.4). `⌘1`–`⌘5` follow it.
-/// Every open task is in exactly one of Inbox, Today and Upcoming; a deleted
-/// task is in Recently Deleted only.
+/// The seven sidebar views, in sidebar order (PLAN 3.4). `⌘1`–`⌘7` and
+/// `⌘}` `⌘{` follow it. Every open task is in exactly one of Inbox, Today,
+/// Upcoming and Anytime, and in All; a deleted task is in Recently Deleted only.
 public enum ViewKind: String, CaseIterable, Hashable, Sendable {
-    case inbox, today, upcoming, done, deleted
+    case inbox, today, upcoming, anytime, done, all, deleted
 
     public var title: String {
         switch self {
         case .inbox: "Inbox"
         case .today: "Today"
         case .upcoming: "Upcoming"
+        case .anytime: "Anytime"
         case .done: "Done"
+        case .all: "All"
         case .deleted: "Recently Deleted"
         }
     }
+
+    /// The four views that are a task's home: every open task is in one of them.
+    public static let homes: [ViewKind] = [.inbox, .today, .upcoming, .anytime]
 
     /// The view after (`by: 1`) or before (`by: -1`) this one, wrapping (`⌘}` / `⌘{`).
     public func next(by delta: Int) -> ViewKind {
@@ -52,11 +57,13 @@ public struct TaskInfo: Equatable, Sendable {
     public var keptIn: ViewKind?
     /// In Recently Deleted since then (`RecentlyDeleted`).
     public var deletedAt: Date?
+    /// Sorted out of the Inbox: undated, it is in Anytime (`TaskRecord.leftInbox`).
+    public var leftInbox: Bool
 
     public init(id: UUID, status: Status, due: Date?, createdAt: Date, completedAt: Date?, keptIn: ViewKind? = nil,
-                deletedAt: Date? = nil) {
-        (self.id, self.status, self.due, self.createdAt, self.completedAt, self.keptIn, self.deletedAt) =
-            (id, status, due, createdAt, completedAt, keptIn, deletedAt)
+                deletedAt: Date? = nil, leftInbox: Bool = false) {
+        (self.id, self.status, self.due, self.createdAt, self.completedAt, self.keptIn, self.deletedAt, self.leftInbox) =
+            (id, status, due, createdAt, completedAt, keptIn, deletedAt, leftInbox)
     }
 }
 
@@ -72,6 +79,8 @@ public struct ListSection: Hashable, Sendable {
         case day(Date)
         /// Search results: the tasks completed before today, under "Done".
         case done
+        /// All: a home view's tasks under its name (Upcoming, Anytime, Inbox).
+        case view(ViewKind)
     }
 
     public var kind: Kind
@@ -152,7 +161,8 @@ public enum ViewRules {
 
     /// The one view a task lives in (RESEARCH Part 6, 4), in this order:
     /// deleted is Recently Deleted, whatever else it is; In progress (and Done from In progress today, `kept`) is Today,
-    /// whatever its date; no date is Inbox; due today or earlier is Today;
+    /// whatever its date; no date is Inbox, or Anytime once sorted out of it
+    /// (`leftInbox`); due today or earlier is Today;
     /// anything later is Upcoming. Done tasks keep this home until the day
     /// they were completed ends; the Done view lists them too.
     /// `keptInPlace`: tasks started in Inbox or Upcoming that stay where they
@@ -164,7 +174,7 @@ public enum ViewRules {
         if let view = t.keptIn { return view }
         let started = t.status == .inProgress || (t.status == .done && kept.contains(t.id))
         if started, !keptInPlace.contains(t.id) { return .today }
-        guard let due = t.due else { return .inbox }
+        guard let due = t.due else { return t.leftInbox ? .anytime : .inbox }
         return due < tomorrow(now: now, calendar: cal) ? .today : .upcoming
     }
 
@@ -188,8 +198,19 @@ public enum ViewRules {
             parts.filter { !$0.1.isEmpty }.map { ListSection(kind: $0.0, ids: $0.1.map(\.id)) }
         }
         switch kind {
-        case .inbox:
+        case .inbox, .anytime:
             return nonEmpty([(.plain, byDue(mine))])
+        case .all:
+            // Every open task, by its home: Today's sections, then Upcoming
+            // as one section by date, Anytime, Inbox. A task done today stays
+            // in its place, dimmed, as in its home (the same filter).
+            let part = { (k: ViewKind) in
+                sections(k, tasks: tasks, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now, calendar: cal)
+                    .flatMap(\.ids)
+            }
+            return sections(.today, tasks: tasks, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now,
+                            calendar: cal)
+                + [ViewKind.upcoming, .anytime, .inbox].map { ListSection(kind: .view($0), ids: part($0)) }.filter { !$0.ids.isEmpty }
         case .deleted:
             return nonEmpty([(.plain, RecentlyDeleted.order(mine))])
         case .done:
@@ -231,8 +252,8 @@ public enum ViewRules {
         }
     }
 
-    /// The sidebar count: tasks in the view that are not Done. Inbox, Today
-    /// and Upcoming add up to the open tasks. Done has no count (nil).
+    /// The sidebar count: tasks in the view that are not Done. Inbox, Today,
+    /// Upcoming and Anytime add up to the open tasks, All's count. Done has no count (nil).
     /// Recently Deleted counts every task in it, Done or not. The
     /// Done-from-In-progress set is not needed (it holds only Done tasks);
     /// a task started in place counts where it shows.
@@ -240,17 +261,22 @@ public enum ViewRules {
                              calendar cal: Calendar) -> Int? {
         guard kind != .done else { return nil }
         if kind == .deleted { return tasks.filter { $0.deletedAt != nil }.count }
-        return tasks.filter { $0.status != .done && home($0, keptInPlace: keptInPlace, now: now, calendar: cal) == kind }.count
+        return tasks.filter {
+            guard $0.status != .done else { return false }
+            let h = home($0, keptInPlace: keptInPlace, now: now, calendar: cal)
+            return kind == .all ? h != .deleted : h == kind
+        }.count
     }
 
     /// The first view, in sidebar order, that shows any of `ids`: where undo
     /// goes when what it restored is not in the current view (RESEARCH Part 3,
     /// 11). Every open task has a home, so nil only for ids that are gone or
     /// a Done task with no completion date. Never Recently Deleted: redoing
-    /// a delete must not jump there (DECISIONS, Recently Deleted).
+    /// a delete must not jump there (DECISIONS, Recently Deleted). Never All:
+    /// the task's own home says more.
     public static func view(showing ids: Set<UUID>, tasks: [TaskInfo], markedDoneFromInProgress kept: Set<UUID> = [],
                             keptInPlace: Set<UUID> = [], now: Date, calendar cal: Calendar) -> ViewKind? {
-        ViewKind.allCases.filter { $0 != .deleted }.first { kind in
+        ViewKind.allCases.filter { $0 != .deleted && $0 != .all }.first { kind in
             sections(kind, tasks: tasks, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now, calendar: cal)
                 .contains { !ids.isDisjoint(with: $0.ids) }
         }
@@ -258,10 +284,11 @@ public enum ViewRules {
 
     /// The date a task added in this view gets, so it stays in the view
     /// (PLAN 3.4): Today today, Upcoming tomorrow (its first day; DECISIONS
-    /// M4.5). Inbox has none; Done and Recently Deleted add to the Inbox.
+    /// M4.5). Inbox and Anytime have none; Done, All and Recently Deleted add
+    /// to the Inbox.
     public static func newTaskDue(_ kind: ViewKind, now: Date, calendar cal: Calendar) -> Date? {
         switch kind {
-        case .inbox, .done, .deleted: nil
+        case .inbox, .anytime, .done, .all, .deleted: nil
         case .today: cal.startOfDay(for: now)
         case .upcoming: tomorrow(now: now, calendar: cal)
         }
@@ -270,7 +297,9 @@ public enum ViewRules {
     /// The toolbar subtitle: "Thu 10 Dec", "From tomorrow", "3 completed".
     public static func subtitle(_ kind: ViewKind, doneCount: Int, now: Date, calendar cal: Calendar) -> String {
         switch kind {
-        case .inbox: "No date yet"
+        case .inbox: "Not sorted yet"
+        case .anytime: "No date"
+        case .all: "Every open task"
         case .today: DateRules.format(now, "EEE d MMM", cal)
         case .upcoming: "From tomorrow"
         case .done: "\(doneCount) completed"

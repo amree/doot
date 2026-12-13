@@ -154,9 +154,11 @@ enum Layout {
     static let listTop: CGFloat = 6
 }
 
-/// Inbox | Today, Upcoming | Done, Recently Deleted: three groups separated by space, with
-/// counts (canvas, "Proposal (Q19)" frames). Done has no count; Recently
-/// Deleted counts everything in it (none shown at 0).
+/// Inbox | Today, Upcoming, Anytime | Done, All, Recently Deleted: three
+/// groups separated by space, in ⌘1–⌘7 order, with counts (canvas,
+/// "Proposal (Q19)" frames; DECISIONS 2026-12-14). Done has no count; All
+/// counts every open task; Recently Deleted everything in it (none shown at 0).
+/// Rows dragged onto the Inbox or Anytime move there.
 struct Sidebar: View {
     let model: ListModel
     let items: [TodoItem]
@@ -167,8 +169,8 @@ struct Sidebar: View {
         let selection = Binding<ViewKind?>(get: { model.isSearching && !Search.keepsViewSelected(model.view) ? nil : model.view }, set: { if let v = $0 { model.show(v) } })
         List(selection: selection) {
             Section { row(.inbox) }
-            Section { row(.today); row(.upcoming) }
-            Section { row(.done); row(.deleted) }
+            Section { row(.today); row(.upcoming); row(.anytime) }
+            Section { row(.done); row(.all); row(.deleted) }
         }
         .focused(focus, equals: .sidebar)
         .onKeyPress(keys: [.rightArrow, .return]) { _ in
@@ -183,6 +185,12 @@ struct Sidebar: View {
             .badge(count ?? 0)
             .tag(kind)
             .accessibilityLabel(count.map { "\(kind.title), \($0) tasks" } ?? kind.title)
+            .dropDestination(for: String.self) { payloads, _ in
+                let ids = Set(payloads.flatMap { $0.split(separator: "\n").compactMap { UUID(uuidString: String($0)) } })
+                guard kind == .inbox || kind == .anytime, !ids.isEmpty else { return false }
+                model.move(ids, to: kind)
+                return true
+            }
     }
 }
 
@@ -192,7 +200,9 @@ extension ViewKind {
         case .inbox: "tray"
         case .today: "sun.max"
         case .upcoming: "calendar"
+        case .anytime: "square.stack"
         case .done: "checkmark.circle"
+        case .all: "list.bullet"
         case .deleted: "trash"
         }
     }
@@ -379,7 +389,7 @@ struct SectionHeader: View {
                     .foregroundStyle(kind == .overdue ? AnyShapeStyle(Color.overdue) : AnyShapeStyle(.primary))
             }
             Rectangle().fill(.separator).frame(height: 1).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 4 }
-            if kind == .overdue, model.view == .today, late {
+            if kind == .overdue, model.view == .today || model.view == .all, late {
                 Button("Reschedule") { model.rescheduleOverdue() }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
@@ -397,6 +407,7 @@ struct SectionHeader: View {
         case .inProgress: "In progress"
         case .overdue: "Overdue"
         case .done: "Done"
+        case .view(let v): v.title
         default: "Today"
         }
     }
@@ -430,6 +441,7 @@ struct TaskRow: View {
         if let left = daysLeft { return (RecentlyDeleted.daysLeftText(left), false) }
         if model.isSearching {
             return DateRules.searchRowText(model.due(item), status: item.status, completedAt: item.completedAt, section: section,
+                                           leftInbox: item.leftInbox,
                                            now: model.today, calendar: model.calendar)
         }
         return DateRules.rowDueText(model.due(item), status: item.status, section: section, view: model.view, now: model.today,
@@ -534,6 +546,9 @@ struct TaskRow: View {
         .frame(height: Layout.row)
         // The popover hangs from the right end of the row (canvas, Date popover).
         .overlay(alignment: .trailing) { popoverAnchor }
+        // Onto the Inbox or Anytime in the sidebar: the selection if the drag
+        // starts in it, else this row (`ListState.dragged`), as UUIDs, one per line.
+        .draggable(model.state.dragged(item.id).map(\.uuidString).joined(separator: "\n"))
     }
 
     /// The open card (PLAN 8.2, canvas "Task open with a note"): the title
@@ -775,7 +790,10 @@ struct EmptyState: View {
         let add = KeyboardShortcuts.getShortcut(for: .capture).map { "Press \($0) anywhere to add a task." }
             ?? "Press ⌘N to add a task."
         let (title, symbol, line): (String, String, String) = switch model.view {
-        case .inbox: ("Inbox is empty", "tray", "Tasks without a date land here. \(add)")
+        case .inbox: ("Inbox is empty", "tray", "New tasks land here until you sort them. \(add)")
+        case .anytime: ("Nothing in Anytime", "square.stack",
+                        "Tasks with no date that you moved out of the Inbox (⇧⌘M) show here. Press ⌘N to add one.")
+        case .all: ("Nothing to do", "list.bullet", "Every open task shows here, dated or not. \(add)")
         case .today: ("Nothing due today", "sun.max", add)
         case .done: ("Nothing done yet", "checkmark.circle", "Completed tasks are listed here until you delete them.")
         case .upcoming: ("Nothing upcoming", "calendar", "Tasks due from tomorrow on show here. Press ⌘N to add one for tomorrow.")

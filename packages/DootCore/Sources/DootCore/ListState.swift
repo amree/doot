@@ -128,7 +128,7 @@ public struct ListState: Equatable, Sendable {
 
     func info(_ t: TaskRecord) -> TaskInfo {
         TaskInfo(id: t.id, status: t.status, due: t.due?.start(in: calendar), createdAt: t.createdAt,
-                 completedAt: t.completedAt, keptIn: keptNew[t.id], deletedAt: t.deletedAt)
+                 completedAt: t.completedAt, keptIn: keptNew[t.id], deletedAt: t.deletedAt, leftInbox: t.leftInbox)
     }
 
     /// The sections of a view (this one by default, or the search results
@@ -172,7 +172,7 @@ public struct ListState: Equatable, Sendable {
     public func menuState(_ tasks: [TaskRecord]) -> MenuState {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
                   popover: datePopoverID != nil, hasLink: !links(tasks).isEmpty, searching: isSearching,
-                  deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil)
+                  deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil, moveTo: moveDestination(tasks))
     }
 
     // MARK: Navigation and clock
@@ -283,6 +283,7 @@ public struct ListState: Equatable, Sendable {
             let pending = draft.link?.fetch
             guard case .save(let title, let due, let url, let note, _) = draft.save(keepOpen: true) else { return }
             (record.title, record.due, record.url, record.note) = (title, due, url, note)
+            if due != nil { record.leftInbox = true }
             s.keepNew(record)
             w.write(.update(record))
             s.awaitTitle(pending, for: record)
@@ -293,7 +294,9 @@ public struct ListState: Equatable, Sendable {
     }
 
     /// A new task whose date belongs in another view stays in this one.
+    /// All shows every open task, so nothing needs keeping there.
     private mutating func keepNew(_ record: TaskRecord) {
+        guard view != .all else { return }
         if ViewRules.home(info(record), now: today, calendar: calendar) != view { keptNew[record.id] = view }
     }
 
@@ -303,7 +306,8 @@ public struct ListState: Equatable, Sendable {
         leaveSearch(&w)
         if view == .done || view == .deleted { show(.inbox, &w) }
         let due = ViewRules.newTaskDue(view, now: today, calendar: calendar).map { CalendarDay($0, calendar: calendar) }
-        w.write(.insert(TaskRecord(id: id, title: "", due: due, createdAt: now)))
+        // Added in Anytime it is sorted already; anywhere else undated it is the Inbox's.
+        w.write(.insert(TaskRecord(id: id, title: "", due: due, createdAt: now, leftInbox: view == .anytime)))
         selection = [id]
         var d = draft
         (d.today, d.calendar, d.defaultDue) = (today, calendar, due)
@@ -576,7 +580,7 @@ public struct ListState: Equatable, Sendable {
             let day = CalendarDay(s.today, calendar: s.calendar)
             var items = w.tasks.filter { ViewRules.isOverdue(s.info($0), now: s.today, calendar: s.calendar) }
             guard !items.isEmpty else { return }
-            for i in items.indices { items[i].due = day }
+            for i in items.indices { items[i].setDue(day) }
             s.change(items, name: "Reschedule Overdue", &w)
         }
     }
@@ -594,6 +598,58 @@ public struct ListState: Equatable, Sendable {
     public mutating func pickDate(_ day: CalendarDay?, _ tasks: [TaskRecord]) -> ListEffect {
         datePopoverID = nil
         return setDue(day, nil, tasks)
+    }
+
+    // MARK: Inbox and Anytime
+
+    /// Where Move (⇧⌘M) sends the selection (or the open card): Inbox to
+    /// Anytime, Anytime to the Inbox; in All, to Anytime if any of its
+    /// undated targets is in the Inbox, else back to the Inbox. Only undated
+    /// tasks move this way. nil, the item off: no undated target, another
+    /// view, or a search.
+    public func moveDestination(_ tasks: [TaskRecord]) -> ViewKind? {
+        guard !isSearching else { return nil }
+        let undated = targets(nil, tasks).filter { $0.due == nil }
+        guard !undated.isEmpty else { return nil }
+        switch view {
+        case .inbox: return .anytime
+        case .anytime: return .inbox
+        case .all: return undated.contains { !$0.leftInbox } ? .anytime : .inbox
+        default: return nil
+        }
+    }
+
+    /// ⇧⌘M, Task > Move to Anytime / Move to Inbox: the undated targets go
+    /// there, one undo step. The rows leave the view at once (the point is
+    /// clearing the Inbox; not the "kept in place" rule), and the selection
+    /// goes to the next row.
+    public mutating func move(_ tasks: [TaskRecord]) -> ListEffect {
+        guard let dest = moveDestination(tasks) else { return ListEffect() }
+        let ids = Set(targets(nil, tasks).filter { $0.due == nil }.map(\.id))
+        return move(ids, to: dest, tasks)
+    }
+
+    /// The rows a drag that starts on `id` carries: the whole selection if
+    /// the row is in it, else just that row (as Finder drags).
+    public func dragged(_ id: UUID) -> Set<UUID> {
+        selection.contains(id) ? selection : [id]
+    }
+
+    /// Rows dropped on the Inbox or Anytime in the sidebar: they go there,
+    /// one undo step. A dated task loses its date, since a date would put it
+    /// in Today or Upcoming. Other views take no drop.
+    public mutating func move(_ ids: Set<UUID>, to dest: ViewKind, _ tasks: [TaskRecord]) -> ListEffect {
+        guard dest == .inbox || dest == .anytime else { return ListEffect() }
+        let sorted = dest == .anytime
+        return run(tasks) { s, w in
+            var items = s.targets(ids, w.tasks).filter { $0.due != nil || $0.leftInbox != sorted }
+            guard !items.isEmpty else { return }
+            for i in items.indices {
+                (items[i].due, items[i].leftInbox) = (nil, sorted)
+                s.keptNew[items[i].id] = nil
+            }
+            s.change(items, name: "Move to \(dest.title)", &w)
+        }
     }
 
     // MARK: Undo and redo
@@ -616,12 +672,12 @@ public struct ListState: Equatable, Sendable {
     }
 
     /// The capture panel's save. Undated, it lands in the Inbox (PLAN 3.4);
-    /// with a date phrase, in the views of its day. No undo step and no
+    /// with a date phrase, in the views of its day, sorted (DECISIONS, Anytime). No undo step and no
     /// selection change: the capture happens in another app, and the main
     /// window stays as it was (RESEARCH Part 2, 3 and 7).
     public static func capture(_ title: String, due: CalendarDay?, url: URL? = nil, note: String = "", id: UUID = UUID(),
                                now: Date) -> StoreChange {
-        .insert(TaskRecord(id: id, title: title, due: due, url: url, createdAt: now, note: note))
+        .insert(TaskRecord(id: id, title: title, due: due, url: url, createdAt: now, note: note, leftInbox: due != nil))
     }
 
     // MARK: Inside one command
@@ -685,6 +741,8 @@ public struct ListState: Equatable, Sendable {
             switch draft.save(keepOpen: false) {
             case .save(let title, let due, let url, let note, _):
                 (record.title, record.due, record.url, record.note) = (title, due, url, note)
+                // A task saved with a date has been sorted (DECISIONS, Anytime).
+                if due != nil { record.leftInbox = true }
                 keepNew(record)
                 w.write(.update(record))
                 awaitTitle(pending, for: record)
@@ -741,7 +799,7 @@ public struct ListState: Equatable, Sendable {
             let back = restoreInProgress && new == .todo && keptInProgress.contains(id)
             if new != .done { keptInProgress.remove(id) }
             let status = back ? Status.inProgress : new
-            if status == .inProgress, view == .inbox || view == .upcoming, visible.contains(id) { keptInPlace.insert(id) }
+            if status == .inProgress, [.inbox, .upcoming, .anytime].contains(view), visible.contains(id) { keptInPlace.insert(id) }
             if status == .todo { keptInPlace.remove(id) }
             items[i].setStatus(status, now: now)
         }
@@ -751,7 +809,7 @@ public struct ListState: Equatable, Sendable {
     private mutating func setDue(_ day: CalendarDay?, _ ids: Set<UUID>?, _ w: inout Work) {
         var items = targets(ids, w.tasks).filter { $0.due != day }
         guard !items.isEmpty else { return }
-        for i in items.indices { items[i].due = day }
+        for i in items.indices { items[i].setDue(day) }
         change(items, name: day == nil ? "Clear Date" : "Set Date", &w)
     }
 

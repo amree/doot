@@ -17,14 +17,26 @@ public struct TaskRecord: Identifiable, Equatable, Sendable {
     /// Set when the task is moved to Recently Deleted, nil otherwise
     /// (`RecentlyDeleted`). Every other field is kept, so Recover puts it back.
     public var deletedAt: Date?
+    /// Sorted out of the Inbox (DECISIONS, Anytime): undated, it is in
+    /// Anytime instead. Set by Move to Anytime, and by any date given or
+    /// cleared (`setDue`), so a task that had a date never goes back to the
+    /// Inbox by itself. False for tasks from before 1.1, so they stay put.
+    public var leftInbox: Bool
 
     public init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
-                createdAt: Date, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil) {
-        (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt, self.note, self.deletedAt) =
-            (id, title, status, due, url, createdAt, completedAt, note, deletedAt)
+                createdAt: Date, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil, leftInbox: Bool = false) {
+        (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt, self.note, self.deletedAt,
+         self.leftInbox) = (id, title, status, due, url, createdAt, completedAt, note, deletedAt, leftInbox)
     }
 
     public var isDeleted: Bool { deletedAt != nil }
+
+    /// A date given or taken away: the task has been sorted, so without a
+    /// date it is in Anytime, never back in the Inbox.
+    public mutating func setDue(_ day: CalendarDay?) {
+        if day != nil || due != nil { leftInbox = true }
+        due = day
+    }
 
     public mutating func setStatus(_ new: Status, now: Date) {
         guard new != status else { return }

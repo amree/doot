@@ -127,6 +127,8 @@ struct Harness {
         run { $0.setDue(CalendarDay(ViewRules.tomorrow(now: $0.today, calendar: $0.calendar), calendar: $0.calendar), nil, $1) }
     }
     mutating func clearDate() { run { $0.setDue(nil, nil, $1) } }
+    /// ⇧⌘M: Move to Anytime / Move to Inbox.
+    mutating func move() { run { $0.move($1) } }
     mutating func reschedule() { run { $0.rescheduleOverdue($1) } }
     mutating func popover(_ title: String? = nil) { state.openDatePopover(title.map(id), tasks) }
     mutating func pick(_ day: CalendarDay?) { run { $0.pickDate(day, $1) } }
@@ -154,6 +156,8 @@ struct Harness {
     func section(of title: String) -> ListSection.Kind? { state.sections(tasks).first { $0.ids.contains(id(title)) }?.kind }
     /// Inbox, Today, Upcoming.
     var counts: [Int] { [ViewKind.inbox, .today, .upcoming].compactMap { state.count($0, tasks) } }
+    /// Every view's count, in sidebar order (Done has none).
+    var allCounts: [Int?] { ViewKind.allCases.map { state.count($0, tasks) } }
     var undoName: String? { undos.last.map { "Undo \($0.name)" } }
     var redoName: String? { redos.last.map { "Redo \($0.name)" } }
     var editing: String? { state.editor?.text }

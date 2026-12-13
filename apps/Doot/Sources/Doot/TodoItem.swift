@@ -23,9 +23,12 @@ final class TodoItem {
     /// When it went to Recently Deleted; nil = not deleted. Optional, so a
     /// lightweight migration for stores from before Recently Deleted.
     var deletedAt: Date?
+    /// Sorted out of the Inbox (1.1): undated, it is in Anytime. The default
+    /// makes it a lightweight migration, and keeps older undated tasks in the Inbox.
+    var leftInbox: Bool = false
 
     init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
-         createdAt: Date = .now, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil) {
+         createdAt: Date = .now, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil, leftInbox: Bool = false) {
         self.id = id
         self.title = title
         self.statusRaw = status.rawValue
@@ -35,6 +38,7 @@ final class TodoItem {
         self.completedAt = completedAt
         self.note = note
         self.deletedAt = deletedAt
+        self.leftInbox = leftInbox
     }
 
     var status: Status {
@@ -50,17 +54,17 @@ final class TodoItem {
 extension TodoItem {
     convenience init(_ r: TaskRecord) {
         self.init(id: r.id, title: r.title, status: r.status, due: r.due, url: r.url, createdAt: r.createdAt,
-                  completedAt: r.completedAt, note: r.note, deletedAt: r.deletedAt)
+                  completedAt: r.completedAt, note: r.note, deletedAt: r.deletedAt, leftInbox: r.leftInbox)
     }
 
     /// Every field, as `ListState` reads it and undo puts it back.
     var record: TaskRecord {
         TaskRecord(id: id, title: title, status: status, due: due, url: url, createdAt: createdAt, completedAt: completedAt,
-                   note: note, deletedAt: deletedAt)
+                   note: note, deletedAt: deletedAt, leftInbox: leftInbox)
     }
 
     func apply(_ r: TaskRecord) {
-        (title, statusRaw, due, url, createdAt, completedAt, note, deletedAt) =
-            (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt, r.note, r.deletedAt)
+        (title, statusRaw, due, url, createdAt, completedAt, note, deletedAt, leftInbox) =
+            (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt, r.note, r.deletedAt, r.leftInbox)
     }
 }

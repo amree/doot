@@ -129,7 +129,7 @@ import Testing
     @Test func viewOrderWraps() {
         #expect(ViewKind.deleted.next(by: 1) == .inbox)
         #expect(ViewKind.inbox.next(by: -1) == .deleted)
-        #expect(ViewKind.done.next(by: -1) == .upcoming)
+        #expect(ViewKind.done.next(by: -1) == .anytime)
     }
 }
 

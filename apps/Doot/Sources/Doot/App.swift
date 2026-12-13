@@ -216,7 +216,7 @@ struct TaskCommands: Commands {
             Button("Keyboard Shortcuts") { openWindow(id: "shortcuts") }
                 .keyboardShortcut("/")
         }
-        // The five views in sidebar order, then next and previous (PLAN 8.6).
+        // The seven views in sidebar order (⌘1–⌘7), then next and previous (PLAN 8.6).
         CommandGroup(before: .sidebar) {
             ForEach(Array(ViewKind.allCases.enumerated()), id: \.element) { i, kind in
                 Toggle(kind.title, isOn: Binding(get: { state.isChecked(kind) }, set: { _ in model.showFromMenu(kind) }))
@@ -258,6 +258,11 @@ struct TaskCommands: Commands {
             Button("Clear Date") { model.setDue(nil) }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(none)
+            Divider()
+            // One item that toggles: Inbox to Anytime and back (Things' ⇧⌘M).
+            Button(state.moveTitle) { model.move() }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+                .disabled(!state.moveEnabled)
             Divider()
             Button("Reschedule Overdue") { model.rescheduleOverdue() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])

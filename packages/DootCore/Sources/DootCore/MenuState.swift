@@ -18,13 +18,21 @@ public struct MenuState: Equatable, Sendable {
     /// A confirmation sheet is up (`ListState.pending`): every list, task and
     /// view item is off until it is answered (review trash.md must-fix 1).
     public var confirming: Bool
+    /// Where Move (⇧⌘M) would send the targets (`ListState.moveDestination`); nil: nowhere.
+    public var moveTo: ViewKind?
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
                 popover: Bool = false, hasLink: Bool = false, searching: Bool = false, deletedCount: Int = 0,
-                confirming: Bool = false) {
+                confirming: Bool = false, moveTo: ViewKind? = nil) {
         (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching, self.deletedCount,
-         self.confirming) = (selected, editing, hasOverdue, view, popover, hasLink, searching, deletedCount, confirming)
+         self.confirming, self.moveTo) = (selected, editing, hasOverdue, view, popover, hasLink, searching, deletedCount,
+                                          confirming, moveTo)
     }
+
+    /// Task > Move to Anytime / Move to Inbox (⇧⌘M): one item that toggles,
+    /// named for where it sends the targets; off where it means nothing.
+    public var moveTitle: String { "Move to \((moveTo ?? (view == .anytime ? .inbox : .anytime)).title)" }
+    public var moveEnabled: Bool { moveTo != nil && !popover && !confirming }
 
     /// File > New Task, the View menu's views and Next/Previous View.
     public var newTaskEnabled: Bool { !confirming }

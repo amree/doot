@@ -22,14 +22,14 @@ import Testing
         let r = TaskRecord(title: "Pay rent", status: .done, due: CalendarDay(year: 2026, month: 12, day: 24),
                            url: URL(string: "https://example.com/a"), createdAt: Date(timeIntervalSince1970: 1_000),
                            completedAt: Date(timeIntervalSince1970: 2_000), note: "Ask for Dev\nQuote Q-2291",
-                           deletedAt: Date(timeIntervalSince1970: 4_000))
+                           deletedAt: Date(timeIntervalSince1970: 4_000), leftInbox: true)
         let item = TodoItem(r)
         container.mainContext.insert(item)
         try container.mainContext.save()
         #expect(item.record == r)
         var changed = r
         (changed.title, changed.status, changed.due, changed.url, changed.createdAt, changed.completedAt, changed.note,
-         changed.deletedAt) = ("Other", .inProgress, nil, nil, Date(timeIntervalSince1970: 3_000), nil, "", nil)
+         changed.deletedAt, changed.leftInbox) = ("Other", .inProgress, nil, nil, Date(timeIntervalSince1970: 3_000), nil, "", nil, false)
         item.apply(changed)
         #expect(item.record == changed)
         let fetched = try container.mainContext.fetch(FetchDescriptor<TodoItem>()).first!
