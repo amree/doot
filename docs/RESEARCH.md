@@ -171,8 +171,8 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 
 | Action | Shortcut | Scope | Notes |
 |---|---|---|---|
-| Inbox, Today, Upcoming, Done, Recently Deleted | `⌘1` … `⌘5` | M | View menu, in sidebar order. Focus lands in the list. Was `⌘1`–`⌘7` for seven views until M4.5 (Part 6); `⌘5` is Recently Deleted (2026-12-10). |
-| Next / previous view | `⌘}` / `⌘{` | M | Wraps through Recently Deleted. Same keys as tab switching in Safari. The HIG lists them as align right/left for text, which Doot does not have. |
+| Inbox, Today, Upcoming, Anytime, Done, All, Recently Deleted | `⌘1` … `⌘7` | M | View menu, in sidebar order. Focus lands in the list. Was `⌘1`–`⌘7` for seven views until M4.5 (Part 6), then `⌘1`–`⌘5` (Recently Deleted `⌘5`, 2026-12-10); since 1.1 (2026-12-14) Anytime is `⌘4` as in Things, Done `⌘5`, All `⌘6`, Recently Deleted `⌘7`. |
+| Next / previous view | `⌘}` / `⌘{` | M | Wraps through All and Recently Deleted. Same keys as tab switching in Safari. The HIG lists them as align right/left for text, which Doot does not have. |
 | Move focus list ↔ sidebar | `Tab` / `⇧Tab` | M | Lists are in the default Tab loop. `←` from the list and `→` or Return from the sidebar are aliases. |
 | Search | `⌘F` | M | Focuses the toolbar search field: one global search of every task, Done included (Part 4, where the rest of its keys are). `↓` or Return moves to the first result; `Esc` clears it and returns to the list. Was "Filter tasks". |
 
@@ -191,7 +191,8 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Set date… | `⇧⌘D` (`D`) | M | Opens the date popover on the selected row or open card. Decided by the user on 2026-12-10: it replaces Things' `⌘S`, which stays unbound so Save is not redefined. |
 | Due today | `⌘T` (`T`) | M | Turn off window tabbing so `⌘T` is not "New Tab". |
 | Due tomorrow | `⇧⌘T` | M | |
-| Clear date (move to Inbox) | `⇧⌘I` | M | The only way to move a task to Inbox. |
+| Clear date (move to Anytime) | `⇧⌘I` | M | Since 1.1 a task that had a date is sorted, so it goes to Anytime, not back to the Inbox. |
+| Move to Anytime / Move to Inbox | `⇧⌘M` | M | Task menu, one item that toggles (Things' Move is `⇧⌘M`; no clash in this map or the system's: `⌘M` minimises, `⇧⌘M` is free). In the Inbox it moves the selection to Anytime, in Anytime back to the Inbox; in All it toggles undated tasks. Off elsewhere and during a search. Dragging rows onto the Inbox or Anytime sidebar item does the same (1.1). |
 | Reschedule overdue to today | `⇧⌘R` | M | Same as the Reschedule button. Enabled only when something is overdue. |
 | Open link | `⌘O` (`O`) | M | Disabled when the task has no link. |
 | Copy | `⌘C` | L | Title, and the link on a second line. |
@@ -208,7 +209,7 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 
 Space, `P`, `T`, `D`, `O`, Return and the Task menu do nothing on a deleted task: it is read only until recovered.
 
-"Move between views" means two things. Navigating is `⌘1`–`⌘4`. Moving a task is changing its date (`⌘T`, `⇧⌘T`, `⇧⌘D`, `⇧⌘I`) or its status (P puts it in Today), because a view is only where its date and status put it.
+"Move between views" means two things. Navigating is `⌘1`–`⌘7`. Moving a task is changing its date (`⌘T`, `⇧⌘T`, `⇧⌘D`, `⇧⌘I`), its status (P puts it in Today), or, undated, Move (`⇧⌘M`) between the Inbox and Anytime, because a view is only where its date, status and that one flag put it.
 
 **Task open as a card**
 
@@ -254,7 +255,7 @@ Two things are tracked: which region has keyboard focus (sidebar, list, a text f
 | Moment | Focus | Selection |
 |---|---|---|
 | Launch, or window reopened | List, in Today | First row (In progress, else Overdue, else Today). |
-| Switch view (`⌘1`–`⌘4`, `⌘}` `⌘{`) | List | The row last selected in that view if it is still there, else the first row. |
+| Switch view (`⌘1`–`⌘7`, `⌘}` `⌘{`) | List | The row last selected in that view if it is still there, else the first row. |
 | Switch view in the sidebar (`↑` `↓`, click) | Stays in the sidebar; `→` or Return enters the list (decided 2026-12-10, matching the mouse-free audit) | Same as above. |
 | Capture panel opens | Panel text field | Main window untouched. |
 | Capture saved | Back to the previous app. Doot is never activated. | If the main window is visible, the new row appears but selection does not move. |
@@ -281,7 +282,7 @@ Rules that keep bare keys safe:
 
 | Screen / control | Default path | With Keyboard navigation | Hard in SwiftUI? Workaround |
 |---|---|---|---|
-| Sidebar | `⌘1`–`⌘5` from anywhere. Or `⇧Tab` from the list, `↑` `↓`, then `→` or Return to enter the list. | Same. | No. Use `List(selection:)`. |
+| Sidebar | `⌘1`–`⌘7` from anywhere. Or `⇧Tab` from the list, `↑` `↓`, then `→` or Return to enter the list. | Same. | No. Use `List(selection:)`. |
 | Task list | Focused on launch. `↑` `↓`, all L keys. | Same. | Bare keys need `onKeyPress` on the list. **Verify** that Space and Return reach it and are not consumed by `List`. |
 | "+ New task" row and the New Task toolbar button | `⌘N`. | Tab to the button, Space. | No. The button and the menu item call the same action. |
 | Task open as a card | Return on a row opens it with the title focused. Type; `⌘K` `⇧⌘K` `⌥⌘K` for status; `⇧⌘D` or `⌘T` for the date; `⌘O` for the link; `⌘↩` or `Esc` closes. | Tab also moves from the title to the three chips; Space activates one. | **Yes.** Text fields inside `List` rows have a history of focus bugs on macOS. Show the `TextField` only in the open row and set `@FocusState` one run-loop turn after it appears. Fallback: an `NSTextField` in `NSViewRepresentable`. `⌘↩` needs a menu item (File > Close Task) so it works wherever focus is in the card. **Verify in M1.** |
@@ -294,7 +295,7 @@ Rules that keep bare keys safe:
 | Date popover: presets | `↓` from the field, Return. | Same. | Build the presets as a small `List(selection:)` or handle `↓`/`↑`/Return on the field with `onKeyPress`. Plain `Button`s would not be reachable by default. |
 | Date popover: calendar | `↓` past the last preset moves focus into it; arrows; Return. | Tab also reaches it. | **Yes.** It is the system graphical `DatePicker`. Whether it takes focus from code and moves by arrow key on 27 is **unverified (check in M2)**. Rule: it ships only if it works from the keyboard. If it does not, remove it; the field and presets already reach every date. Do not build a custom grid. |
 | Search field (toolbar) | `⌘F`; `↓` or Return to results; `Esc` clears. In a narrow window the field is a magnifying-glass button until `⌘F` or a click (DECISIONS 2026-12-10). | Same. | `.searchable` plus `.searchFocused` for `⌘F`. Verified in M6: `↓` never reached SwiftUI from `.searchable`'s field, so Doot uses the fallback, an `NSSearchField` in a toolbar item (Part 4, section 7; DECISIONS M6). |
-| Empty state ("New Task" button) | `⌘N`. `⌘1`–`⌘5` still work. | Tab, Space. | **Yes.** An empty `List` may not take focus, so list-level `onKeyPress` will not fire. All commands needed here are menu commands, which do not depend on focus. Keep the `List` in the hierarchy with the empty view as an overlay so focus has somewhere to rest. |
+| Empty state ("New Task" button) | `⌘N`. `⌘1`–`⌘7` still work. | Tab, Space. | **Yes.** An empty `List` may not take focus, so list-level `onKeyPress` will not fire. All commands needed here are menu commands, which do not depend on focus. Keep the `List` in the hierarchy with the empty view as an overlay so focus has somewhere to rest. |
 | Capture panel: field | Focused on open. Type, `⌘V`, Return, `⇧Return`, `Esc`. | Same. | **Yes.** It is an AppKit `NSPanel`. Main-menu key equivalents may still fire while it is key, acting on the hidden main window. Override `performKeyEquivalent` on the panel: pass `⌘V` `⌘C` `⌘X` `⌘A` `⌘Z` `⇧⌘Z` to the field and swallow the rest. **Verify in M3.** |
 | Capture panel: chips and their x | `⌫` at the start of the field removes the last chip. | Not needed. | Detect "Backspace at position 0" with `onKeyPress(.delete)` and the field's selection; **verify** the selection API on 27, else use an `NSTextField` delegate (`deleteBackward:`). |
 | Capture panel: clipboard hint | `⌘V`. | n/a | No. It is a label, not a control. |
@@ -310,7 +311,7 @@ Hard spots in one list: the title field of an open card inside a `List`, the pop
 
 ### 5. Discoverability
 
-- **Menu bar**, in HIG order. Doot: About, Settings…, Launch at Login, Fetch Link Titles, then the standard items. File: New Task, Open Task, Close Task, Open Link, Close Window. Edit: Undo, Redo, Cut, Copy, Paste, Delete, Select All, Find > Search. View: the four views, Next View, Previous View, Hide Sidebar, Enter Full Screen. Task: Mark as Done, Mark as In Progress, Mark as Todo, Set Date…, Due Today, Due Tomorrow, Clear Date, Reschedule Overdue. Window: Minimize, Zoom, Bring All to Front, the main window (`⌘0`). Help: Keyboard Shortcuts.
+- **Menu bar**, in HIG order. Doot: About, Settings…, Launch at Login, Fetch Link Titles, then the standard items. File: New Task, Open Task, Close Task, Open Link, Close Window. Edit: Undo, Redo, Cut, Copy, Paste, Delete, Select All, Find > Search. View: the seven views, Next View, Previous View, Hide Sidebar, Enter Full Screen. Task: Mark as Done, Mark as In Progress, Mark as Todo, Set Date…, Due Today, Due Tomorrow, Clear Date, Move to Anytime (Move to Inbox), Reschedule Overdue. Window: Minimize, Zoom, Bring All to Front, the main window (`⌘0`). Help: Keyboard Shortcuts.
 - **Bare keys do not appear in menus.** They appear in the shortcuts window and in tooltips. The context menu shows no shortcuts at all (HIG rule).
 - **Shortcuts window (`⌘/`).** A small separate window, not a modal sheet, so it can stay open while you try the keys. Four groups (Capture, Move around, Change a task, Dates), built from the same command table as the menus so it cannot go out of date. It shows the capture hotkey as currently set.
 - **Tooltips** via `.help("Mark as done (Space)")` on the status circle, `+`, Reschedule, link and due text.

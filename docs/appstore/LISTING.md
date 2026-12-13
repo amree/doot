@@ -70,6 +70,16 @@ To read the title of a link you add (pasted or typed), Doot downloads only that 
 
 Requires macOS 27 or later.
 
+## Draft for 1.1 (not live; the 1.0 text above and below is what was submitted)
+
+1.1 adds Anytime and All and changes what the Inbox means (DECISIONS 2026-12-14). Lines that must change before 1.1 is submitted:
+
+- Description, ONE PLACE FOR EVERY TASK: "Inbox: everything without a date" is wrong. Inbox is now new tasks not yet sorted; add "Anytime: tasks with no date that you have sorted out of the Inbox" and "All: every open task in one list".
+- "Every open task lives in exactly one of them, so nothing shows up twice": still true of Inbox, Today, Upcoming and Anytime, but All shows every open task again on purpose. Reword ("…exactly one of Inbox, Today, Upcoming and Anytime; All shows them together").
+- What's New: "Inbox, Today, Upcoming, Done and Recently Deleted, every open task in exactly one" needs the same change; a 1.1 What's New replaces it.
+- Shortcuts named anywhere: Done is `⌘5` (was `⌘4`), Recently Deleted `⌘7` (was `⌘5`), Anytime `⌘4`, All `⌘6`, Move to Anytime / Inbox `⇧⌘M`. REVIEW_NOTES.md step 5 says "⌘4 to show Done" (now `⌘5`); shots.html's caption "Inbox for no date … Every task is in exactly one place" needs the same rewording.
+- Screenshots: the sidebar now has Anytime and All; the seven shots show the 1.0 sidebar.
+
 ## What's New (1.0.0) [4000]
 
 App Store Connect may not show this field for an app's first version; if it

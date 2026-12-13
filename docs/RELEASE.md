@@ -17,6 +17,23 @@ Doot is not released. This file tracks what is built, what a person still has to
 | 7. App icon | Done (2026-12-11): the final layered `Doot.icon` (glass beads, light, dark and tinted fills) is written as files and compiles through both builds; [ICON.md](ICON.md). The Dock check in every appearance is a person's. |
 | 8. App Store preparation | Local part done: privacy manifest in both builds, `make store-shots` and `make site`, seven real screenshots, listing, review notes, site files. Signing, the site deploy, App Store Connect and the submission are a person's (below). |
 
+## 1.1: Anytime and All (2026-12-14, not released; 1.0.0 is in App Review)
+
+### Verified
+
+- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 481 core tests and 2 app tests (the mapping test covers `leftInbox`).
+- [x] `make build`, `make xcbuild`, and `make preflight` on `make app APP=<scratch>` pass, with an "Unreleased" section in CHANGELOG (preflight reads the newest numbered heading). MARKETING_VERSION is still 1.0.0.
+- [x] Drive scripts updated in text for the new keys (`views.drive` walks ⌘1–⌘7, Done ⌘5, Recently Deleted ⌘7); **not run**.
+
+### Still needs a human
+
+- [ ] `make check` and `make snapshots` (the drive scripts above were edited, not run; no snapshot shows Anytime or All yet).
+- [ ] Open your real store with this build: undated tasks still in the Inbox, nothing lost (lightweight migration of `leftInbox`).
+- [ ] ⇧⌘M in the Inbox, Anytime and All with real key presses; the Task menu's title changes ("Move to Anytime" / "Move to Inbox") and is off in Today, Upcoming, Done and during a search.
+- [ ] Drag: one row and a multi-selection onto Inbox and Anytime in the sidebar (the drop highlight, a dated task losing its date, ⌘Z); dragging a row must not break click and ⇧-click selection in the list.
+- [ ] The sidebar's three groups and symbols (`square.stack`, `list.bullet`) in light and dark; ⌘1–⌘7, ⌘} ⌘{ and the View menu agree.
+- [ ] The 1.1 listing lines in docs/appstore/LISTING.md ("Draft for 1.1") and new screenshots before submitting 1.1.
+
 ## Release tooling (2026-12-11)
 
 ### Verified

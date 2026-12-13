@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Anytime** (⌘4): the Inbox now holds only tasks you have not sorted yet. Move to Anytime (⇧⌘M, or drag rows onto Anytime in the sidebar) files an undated task away; ⇧⌘M in Anytime, or a drag onto the Inbox, brings it back. A task that gets a date is sorted, so clearing its date later sends it to Anytime. Existing undated tasks stay in the Inbox.
+- **All** (⌘6): every open task in one list, dated or not: In progress, Overdue, Today, Upcoming, Anytime, Inbox.
+- Done is now ⌘5 and Recently Deleted ⌘7.
+
 ## 1.0.0 (unreleased)
 
 The first release.

@@ -48,6 +48,9 @@ make install                                     # same, copied to /Applications
 15. [ ] Real key presses for Recently Deleted and its sheets, ⌘⌫ in a card and the search field; open your real store with this build.
 16. [x] Store screenshots 1–7 re-taken with the Recently Deleted sidebar row (and the panel's chips at the title); look at them once more before uploading.
 
+**1.1: Anytime and All** (built 2026-12-14, not released; docs/RELEASE.md has the list)
+17. [ ] `make check`, `make snapshots`, then ⇧⌘M and drag onto Inbox / Anytime by hand, on a copy of your real store.
+
 **Look and accessibility**
 13. [ ] Liquid Glass (panel, popover, sidebar, toolbar) in light and dark, with Reduce Transparency and Increase Contrast; the completion animation and Reduce Motion; the new spacing in Upcoming.
 14. [ ] VoiceOver: rows, the chips, the panel, search counts, announcements.

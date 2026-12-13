@@ -24,10 +24,11 @@ On first launch the window opens on Today. `⌥Space` opens the capture panel fr
 - **Capture panel:** `⌥Space` opens a small panel over whatever you are doing. Return saves, `⇧Return` saves and keeps the panel open for the next task, Esc discards. `↓` moves from the title to the task's note. Closing the main window keeps Doot running, so the shortcut still works.
 - **Dates in plain words:** "fri", "tomorrow", "next week" or "dec 20" in the title become the due date, shown as a chip you can remove. `⇧⌘D` opens the date popover with presets, a typed date and a calendar.
 - **Links:** paste a link and the task gets the page's title, from the clipboard or a fetch of the page. A link chip shows on the task; `⌘O` opens it.
-- **Views:** Inbox (`⌘1`), Today (`⌘2`), Upcoming (`⌘3`) and Done (`⌘4`), with counts in the sidebar. Every open task lives in exactly one view. Today has In progress and Overdue sections; Upcoming runs from this week to later.
+- **Views:** Inbox (`⌘1`), Today (`⌘2`), Upcoming (`⌘3`), Anytime (`⌘4`), Done (`⌘5`) and All (`⌘6`), with counts in the sidebar. New tasks land in the Inbox until you sort them; every open task lives in exactly one of Inbox, Today, Upcoming and Anytime, and All shows them together. Today has In progress and Overdue sections; Upcoming runs from this week to later.
+- **Sorting the Inbox:** `⇧⌘M` moves the selected tasks to Anytime (undated, sorted) and back; dragging rows onto Inbox or Anytime in the sidebar does the same. Giving a task a date sorts it too.
 - **Statuses:** Todo, In progress and Done. On the list, Space marks a task done and P marks it in progress (`⌘K` and `⇧⌘K` from the menu). Return opens a task as a card with its note.
 - **Search:** `⌘F` searches titles, notes and links, finished tasks included.
-- **Recently Deleted:** `⌘5`. A deleted task waits here for 30 days, with its days left on the row. Recover (`⌘⌫`) brings it back; Delete Immediately (`⌫`) and Empty Recently Deleted (`⇧⌘⌫`) ask first and can't be undone.
+- **Recently Deleted:** `⌘7`. A deleted task waits here for 30 days, with its days left on the row. Recover (`⌘⌫`) brings it back; Delete Immediately (`⌫`) and Empty Recently Deleted (`⇧⌘⌫`) ask first and can't be undone.
 - **Settings:** `⌘,`
   - Capture shortcut: record any shortcut in place of `⌥Space`.
   - Launch at Login.
