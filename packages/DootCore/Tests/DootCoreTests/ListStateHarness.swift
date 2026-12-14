@@ -130,7 +130,10 @@ struct Harness {
     /// ⇧⌘M: Move to Anytime / Move to Inbox.
     mutating func move() { run { $0.move($1) } }
     mutating func reschedule() { run { $0.rescheduleOverdue($1) } }
-    mutating func popover(_ title: String? = nil) { state.openDatePopover(title.map(id), tasks) }
+    mutating func popover(_ title: String? = nil) {
+        let target = title.map(id)
+        run { $0.openDatePopover(target, $1) }
+    }
     /// S, ⇧⌘S, or the status chip of `title`'s row.
     mutating func statusPopover(_ title: String? = nil) {
         let target = title.map(id)

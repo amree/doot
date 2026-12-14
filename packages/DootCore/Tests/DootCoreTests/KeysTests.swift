@@ -157,11 +157,11 @@ import Testing
     }
 
     @Test func commandKIsSearch() {
-        #expect(ListKeys.isSearchAlias(command: true, shift: false, option: false, control: false, characters: "k"))
-        #expect(!ListKeys.isSearchAlias(command: true, shift: true, option: false, control: false, characters: "K"))
-        #expect(!ListKeys.isSearchAlias(command: true, shift: false, option: true, control: false, characters: "k"))
-        #expect(!ListKeys.isSearchAlias(command: false, shift: false, option: false, control: false, characters: "k"))
-        #expect(!ListKeys.isSearchAlias(command: true, shift: false, option: false, control: true, characters: "k"))
+        #expect(ListKeys.isSearchAlias(command: true, shift: false, option: false, control: false, characters: "k", keyCode: 40))
+        #expect(!ListKeys.isSearchAlias(command: true, shift: true, option: false, control: false, characters: "K", keyCode: 40))
+        #expect(!ListKeys.isSearchAlias(command: true, shift: false, option: true, control: false, characters: "k", keyCode: 40))
+        #expect(!ListKeys.isSearchAlias(command: false, shift: false, option: false, control: false, characters: "k", keyCode: 40))
+        #expect(!ListKeys.isSearchAlias(command: true, shift: false, option: false, control: true, characters: "k", keyCode: 40))
     }
 
     @Test func leftArrowToSidebarOnlyWhenIdle() {

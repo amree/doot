@@ -315,7 +315,13 @@ import Testing
     @Test func newTaskHintsAreThePanels() {
         var h = Harness()
         h.newTask()
+        // ⌘N in Today: the date pill shows Today, so ⌫ removes it (pills review).
+        #expect(h.state.editor?.draft?.hints.map(\.label) == ["Remove date", "Note", "Close"])
+        h.show(.inbox)
+        h.newTask()
         #expect(h.state.editor?.draft?.hints.map(\.label) == ["Note", "Close"])
+        h.show(.today)
+        h.newTask()
         h.type("call fri")
         #expect(h.state.editor?.draft?.hints.map(\.label) == ["Remove date", "Save", "Save and add another", "Note", "Discard"])
     }

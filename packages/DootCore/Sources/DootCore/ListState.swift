@@ -291,7 +291,6 @@ public struct ListState: Equatable, Sendable {
                 s.closeEditor(&w)
                 return s.openNew(id: id, now: now, draft: CaptureDraft(today: s.today, calendar: s.calendar), &w)
             }
-            draft.defaultDue = record.due
             let pending = draft.link?.fetch
             guard case .save(let title, let due, let url, let note, _, let status) = draft.save(keepOpen: true) else { return }
             (record.title, record.due, record.url, record.note) = (title, due, url, note)
@@ -599,11 +598,18 @@ public struct ListState: Equatable, Sendable {
 
     /// ⌘D, D, ⇧D, the date chip, the due text: open the date popover on `id`,
     /// else the open card, else the first selected row.
-    public mutating func openDatePopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) {
-        if let id, editingID != id { selection = [id] }
-        let target = id ?? editingID ?? rows(tasks).first { selection.contains($0) }
-        (linkPopoverID, statusPopoverID) = (nil, nil)
-        datePopoverID = tasks.first { $0.id == target }?.isDeleted == false ? target : nil
+    /// Another row while a card is open: the card closes first, as for the
+    /// status and link popovers (so the pick never dates the card).
+    public mutating func openDatePopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            if let id, s.editingID != id {
+                s.closeEditor(&w)
+                s.selection = [id]
+            }
+            let target = id ?? s.editingID ?? s.rows(w.tasks).first { s.selection.contains($0) }
+            (s.linkPopoverID, s.statusPopoverID) = (nil, nil)
+            s.datePopoverID = w.tasks.first { $0.id == target }?.isDeleted == false ? target : nil
+        }
     }
 
     /// S, ⇧⌘S Status…, the status chip: open the status popover on `id`,
@@ -714,12 +720,12 @@ public struct ListState: Equatable, Sendable {
     /// typed date does: the card stays open, and the saved task is kept in
     /// this view if its date belongs elsewhere (`keptNew`).
     public mutating func pickDate(_ day: CalendarDay?, _ tasks: [TaskRecord]) -> ListEffect {
-        defer { datePopoverID = nil }
-        if editor?.isNew == true, datePopoverID == editingID {
+        let onCard = editor?.isNew == true && datePopoverID == editingID
+        datePopoverID = nil
+        if onCard {
             editDraft { $0.setDate(day) }
             return ListEffect()
         }
-        datePopoverID = nil
         return setDue(day, nil, tasks)
     }
 
@@ -870,8 +876,8 @@ public struct ListState: Equatable, Sendable {
         guard var record = w.record(editor.id) else { return }
         switch editor {
         case .newTask(let id, var draft):
-            // The record's date is the view's, or one ⌘T gave the open card.
-            draft.defaultDue = record.due
+            // The draft is the truth for its date: the view's day as its
+            // default, and ⌘T, ⇧⌘T or its pill set on it (`setDue`).
             var snapshot = draft
             snapshot.cancelFetch()
             let pending = draft.link?.fetch
@@ -939,6 +945,9 @@ public struct ListState: Equatable, Sendable {
             if status == .inProgress, [.inbox, .upcoming, .anytime].contains(view), visible.contains(id) { keptInPlace.insert(id) }
             if status == .todo { keptInPlace.remove(id) }
             items[i].setStatus(status, now: now)
+            // A ⌘N card's draft follows (⌥⌘1–⌥⌘3, its circle), so its pill
+            // and the saved task agree (review: the save used to drop it).
+            if id == editingID, editor?.isNew == true { editDraft { $0.setStatus(status) } }
         }
         change(items, name: name, before: before, &w)
     }
@@ -1005,6 +1014,14 @@ public struct ListState: Equatable, Sendable {
            let now = w.record(d.id), d.text.trimmingCharacters(in: .whitespacesAndNewlines) == now.title {
             d.text = restored.title
             editor = .title(d)
+        }
+        // A ⌘N card's draft follows the date and status undo puts back.
+        // Only what the step changed: a date picked on the pill (the draft's
+        // alone) survives the undo of a status change.
+        if let id = editingID, editor?.isNew == true, let restored = found.first(where: { $0.id == id }),
+           let current = w.record(id) {
+            if restored.due != current.due { editDraft { $0.restoreDate(restored.due) } }
+            if restored.status != current.status { editDraft { $0.setStatus(restored.status) } }
         }
         found.forEach { w.write(.update($0)) }
         for id in found.map(\.id) {

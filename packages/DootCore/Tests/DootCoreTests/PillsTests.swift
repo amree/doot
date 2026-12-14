@@ -137,9 +137,9 @@ import Testing
     }
 
     @Test func controlLIsEditLink() {
-        #expect(ListKeys.isLinkAlias(command: false, shift: false, option: false, control: true, characters: "l"))
+        #expect(ListKeys.isLinkAlias(command: false, shift: false, option: false, control: true, characters: "l", keyCode: 37))
         #expect(ListKeys.isLinkAlias(command: false, shift: false, option: false, control: true, characters: "д", keyCode: 37))
-        #expect(!ListKeys.isLinkAlias(command: true, shift: false, option: false, control: true, characters: "l"))
-        #expect(!ListKeys.isLinkAlias(command: false, shift: false, option: false, control: false, characters: "l"))
+        #expect(!ListKeys.isLinkAlias(command: true, shift: false, option: false, control: true, characters: "l", keyCode: 37))
+        #expect(!ListKeys.isLinkAlias(command: false, shift: false, option: false, control: false, characters: "l", keyCode: 37))
     }
 }

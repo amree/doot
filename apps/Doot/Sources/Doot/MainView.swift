@@ -454,7 +454,7 @@ struct TaskRow: View {
     var body: some View {
         Group {
             if isOpen, let draft = model.state.editor?.draft {
-                NewTaskCard(item: item, draft: draft, model: model, glyph: glyph, popoverAnchor: popoverAnchor)
+                NewTaskCard(item: item, draft: draft, model: model, glyph: glyph)
             } else if isOpen { card } else { row }
         }
         .modifier(RowAccessibility(item: item, model: model, isOpen: isOpen, due: dueText?.text, completed: section == .done,
@@ -790,12 +790,11 @@ struct CardClicks: ViewModifier {
 /// capture panel's own title field, note, chips row and key hints, drawn on
 /// the card where the task will land. Return saves (a typed date wins over
 /// the view's), ⇧Return or ⇧⌘↩ saves and adds another, Esc discards.
-struct NewTaskCard<Glyph: View, Anchor: View>: View {
+struct NewTaskCard<Glyph: View>: View {
     let item: TodoItem
     let draft: CaptureDraft
     let model: ListModel
     let glyph: Glyph
-    let popoverAnchor: Anchor
     @State private var fields = CardFields()
     @State private var titleX = DraftColumn.initial
 
@@ -842,14 +841,20 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                            case .link: model.openLinkPopover(id)
                            }
                        },
+                       // Each binding closes only its own popover: a late dismiss
+                       // of one never closes the next one just opened.
                        shown: { pill in
-                           Binding(get: {
-                               switch pill {
-                               case .status: model.statusPopoverID == id
-                               case .date: model.datePopoverID == id
-                               case .link: model.linkPopoverID == id
-                               }
-                           }, set: { if !$0, model.popoverID == id { model.closePopovers() } })
+                           switch pill {
+                           case .status:
+                               Binding(get: { model.statusPopoverID == id },
+                                       set: { if !$0, model.statusPopoverID == id { model.statusPopoverID = nil } })
+                           case .date:
+                               Binding(get: { model.datePopoverID == id },
+                                       set: { if !$0, model.datePopoverID == id { model.datePopoverID = nil } })
+                           case .link:
+                               Binding(get: { model.linkPopoverID == id },
+                                       set: { if !$0, model.linkPopoverID == id { model.linkPopoverID = nil } })
+                           }
                        },
                        removeDate: { model.removeDraftDate() }, removeLink: { model.removeDraftLink() },
                        statusPopover: { StatusPopover(model: model) }, datePopover: { DatePopover(model: model) },

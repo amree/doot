@@ -117,6 +117,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
     /// Losing key status (a click in another app): hidden, the draft kept.
     private func hide() {
         guard isOpen else { return }
+        pill = nil
         panel.undoManager?.removeAllActions()
         panel.orderOut(nil)
         rehide()

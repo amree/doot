@@ -260,7 +260,7 @@ final class ListModel {
     func dueToday() { setDue(today) }
     func dueTomorrow() { setDue(ViewRules.tomorrow(now: today, calendar: calendar)) }
     func rescheduleOverdue() { apply(state.rescheduleOverdue(records())) }
-    func openDatePopover(_ id: UUID? = nil) { state.openDatePopover(id, records()) }
+    func openDatePopover(_ id: UUID? = nil) { apply(state.openDatePopover(id, records())) }
     func pickDate(_ date: Date?) { apply(state.pickDate(day(date), records())) }
     /// S, ⇧⌘S Status…, the card's status chip.
     func openStatusPopover(_ id: UUID? = nil) { apply(state.openStatusPopover(id, records())) }

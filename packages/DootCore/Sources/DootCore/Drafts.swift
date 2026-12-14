@@ -196,6 +196,19 @@ public struct CaptureDraft: Equatable {
         reparse()
     }
 
+    /// Undo on a ⌘N card: the date the record had. The view's day is the
+    /// default again; another day is set; none empties the pill.
+    public mutating func restoreDate(_ day: CalendarDay?) {
+        if day == defaultDue, day != nil {
+            if let match { ignored.append(match.range) }
+            keptDue = nil
+            noDate = false
+            reparse()
+        } else {
+            setDate(day)
+        }
+    }
+
     /// The status pill's popover.
     public mutating func setStatus(_ new: Status) {
         status = new
@@ -209,6 +222,11 @@ public struct CaptureDraft: Equatable {
     public mutating func setLink(_ url: URL?) -> FetchRequest? {
         guard let url else { removeLink(); return nil }
         added = nil
+        // The first link's title, still as the draft put it, goes with it.
+        if let old = link, let auto = old.title, let r = old.titleRange, NSMaxRange(r) <= (text as NSString).length,
+           (text as NSString).substring(with: r) == auto {
+            replace(with: (text as NSString).replacingCharacters(in: r, with: ""), ignoringInserted: true)
+        }
         return attach(url, clipboardTitle: nil)
     }
 
@@ -235,7 +253,7 @@ public struct CaptureDraft: Equatable {
     }
 
     /// Whether ⌫ at the start of the field removes a chip.
-    public var hasChip: Bool { link != nil || due != nil }
+    public var hasChip: Bool { link != nil || pillDue != nil }
 
     /// The "Added: …" line timed out.
     public mutating func dismissAdded() {
@@ -368,7 +386,7 @@ public struct CaptureDraft: Equatable {
         }
         let start = isBlank ? ["⌫"] : ["⌘←", "⌫"]
         let remove = link != nil ? [Hint(keys: start, label: "Remove link")]
-            : due != nil ? [Hint(keys: start, label: "Remove date")] : []
+            : pillDue != nil ? [Hint(keys: start, label: "Remove date")] : []
         // The title has the keys: say how to reach the note (user report,
         // 2026-12-10: only Tab worked, and nothing said so).
         let note = Hint(keys: ["↓"], label: "Note")

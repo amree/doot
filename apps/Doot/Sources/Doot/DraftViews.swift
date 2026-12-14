@@ -551,7 +551,8 @@ struct Pill: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(empty ? AnyShapeStyle(.primary.opacity(0.5)) : AnyShapeStyle(.primary))
+            // Dim, but at the hints' 0.8 on glass, which passed contrast (RELEASE).
+            .foregroundStyle(empty ? AnyShapeStyle(.primary.opacity(0.8)) : AnyShapeStyle(.primary))
             .help(tip)
             .accessibilityLabel(spoken)
             if let remove {

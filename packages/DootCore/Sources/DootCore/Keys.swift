@@ -37,7 +37,8 @@ public struct ListKeys: Equatable, Sendable {
                                editing: Bool, popover: Bool, now: Date) -> Command? {
         var characters = characters
         if !characters.unicodeScalars.allSatisfy(\.isASCII), let code = keyCode, let letter = CaptureKeys.latin[code] {
-            characters = letter
+            // Shifted on that layout too (Ы): the capital, so only ⇧D means something.
+            characters = characters.first?.isUppercase == true ? letter.uppercased() : letter
         }
         if isRepeat {
             guard !editing, !popover, !other else { return nil }
@@ -68,7 +69,7 @@ public struct ListKeys: Equatable, Sendable {
     /// before the menus as ⌘K is; in a text field it replaces Cocoa's
     /// "center the selection".
     public static func isLinkAlias(command: Bool, shift: Bool, option: Bool, control: Bool, characters: String?,
-                                   keyCode: UInt16 = 37) -> Bool {
+                                   keyCode: UInt16) -> Bool {
         control && !command && !shift && !option && CaptureKeys.key(characters: characters, keyCode: keyCode).map {
             $0 == "l" || $0 == "\u{0C}"
         } == true
@@ -87,7 +88,7 @@ public struct ListKeys: Equatable, Sendable {
     /// 2026-12-14), handled before the menus in the main window only: the
     /// capture panel swallows it as before.
     public static func isSearchAlias(command: Bool, shift: Bool, option: Bool, control: Bool, characters: String?,
-                                     keyCode: UInt16 = 40) -> Bool {
+                                     keyCode: UInt16) -> Bool {
         command && !shift && !option && !control && CaptureKeys.key(characters: characters, keyCode: keyCode) == "k"
     }
 }
@@ -150,6 +151,18 @@ public enum CaptureKeys {
         14: "e", 15: "r", 16: "y", 17: "t", 31: "o", 32: "u", 34: "i", 35: "p", 37: "l", 38: "j", 40: "k", 45: "n",
         46: "m", 49: " ",
     ]
+
+    /// While a capture-panel pill's popover has the keys (its own window,
+    /// not the panel): the same rule as the panel, so no Command chord
+    /// reaches the hidden main window's menus. The pasteboard, select-all
+    /// and undo keys still work in the popover's field; ⌘↩ and ⇧⌘↩ do
+    /// nothing there (the popover's Return picks). nil: swallow.
+    public static func inPillPopover(_ action: Action?) -> Action? {
+        switch action {
+        case .save, .saveAndAddAnother: nil
+        case let other: other
+        }
+    }
 
     /// nil = not a Command key: the panel hands it on as usual.
     /// `characters` is the event's characters ignoring modifiers.

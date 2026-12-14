@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // no Dock icon or menu bar. A no-op inside the real .app.
         NSApp.setActivationPolicy(.regular)
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if self.pillPopoverTookChord(event) { return nil }
             if Self.textFieldTookDelete(event) { return nil }
             if Self.commandKSearched(event) { return nil }
             if self.controlLEditsLink(event) { return nil }
@@ -96,6 +97,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
               ListModel.main.menuState.searchEnabled
         else { return false }
         ListModel.main.beginSearch()
+        return true
+    }
+
+    /// While a capture-panel pill's popover has the keys (its own window,
+    /// so the panel's `performKeyEquivalent` never sees them), no Command
+    /// chord may reach the hidden main window's menus: the panel's rule
+    /// (`CaptureKeys.inPillPopover`) is carried out here instead.
+    func pillPopoverTookChord(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags
+        guard capture.pill != nil, flags.contains(.command), !(NSApp.keyWindow is CapturePanel) else { return false }
+        let action = CaptureKeys.inPillPopover(CaptureKeys.action(
+            command: true, shift: flags.contains(.shift), option: flags.contains(.option), control: flags.contains(.control),
+            characters: event.charactersIgnoringModifiers, keyCode: event.keyCode))
+        switch action {
+        case .send(let selector): NSApp.sendAction(Selector(selector), to: nil, from: nil)
+        case .paste: NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+        case .toField: (NSApp.keyWindow?.firstResponder as? NSTextView)?.interpretKeyEvents([event])
+        default: break
+        }
         return true
     }
 
