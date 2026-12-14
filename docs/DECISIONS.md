@@ -44,6 +44,20 @@ Newest first. Anything above overrides older entries that contradict it.
 
 - **User request:** in All the Inbox section comes first, above In progress, Overdue, Today, Upcoming and Anytime (what is not sorted yet is what needs a look). Supersedes the 2026-12-14 order "In progress, Overdue, Today, Upcoming, Anytime, Inbox".
 
+## 2026-12-15 (task age on rows; the feature confirmed by the user)
+
+- **Rows in Anytime and All show how long ago the task was added** (`TaskAge`), grey metadata (subheadline, monospaced digits, the row's grey, white when selected) left of the due text, with "Added 10 Dec 2026" as its help tag. From `createdAt`, in calendar days (as Recently Deleted's days left), so it ticks over at midnight.
+- **Decided by Claude, the user may revisit: nothing in the first week**; then whole weeks up to two months ("1w" … "8w"), whole months ("2mo" … "11mo"), then years ("1y"). Weeks past two months read poorly ("23w"). A month or year is whole once the same day of the month comes round, a missing day (29 Feb, the 31st) on the day after: a task added on 29 Feb 2028 is "11mo" on 28 Feb 2029 and "1y" on 1 Mar (Foundation's month difference clamps and said "1y" a day early; review 2026-12-15). Nothing if the clock moved back past the creation.
+- **Only on open tasks, not in search results**: a Done row (still in All until the day ends) and a deleted one have none, and search rows say where a task lives instead (in either view).
+- **VoiceOver reads it last in the row's label**, "Call the bank, to do, has link, added 3 weeks ago" (`RowLabel.text`'s `added`): the row's own label replaces its children's, so a label on the text alone would never be read.
+
+## 2026-12-15 (Dock badge; the feature confirmed by the user)
+
+- **The badge is Today's sidebar count, exactly** (user decision, 2026-12-15; supersedes the first build's due-only count, which left out In progress tasks with no date or a later one): due today, overdue, In progress whatever its date, and whatever Today gains later (planned days). `DockBadge.count` calls the sidebar's own `ListState.count(.today, …)`, never a parallel rule. Hidden at 0.
+- **`NSApp.dockTile.badgeLabel`, no notification permission.** The Dock tile's badge is plain AppKit; only a badge set through `UNUserNotificationCenter` needs the user's notification authorization, which Doot never asks for. Not yet seen in a running build (RELEASE, 1.1 hand list).
+- **When it is redrawn** (`DockIcon`): at launch, after every save of the main model (`ListModel.save`, which every task change goes through, the capture panel's and undo's too; other models, as in snapshots, never touch it), whenever the main model's `ListState` changes (observation tracking: the day change, a task kept in place moving on), and when the switch flips. Each redraw fetches the tasks once; fine at a personal list's size.
+- **A switch, "Show count on Dock icon", default on**, in Settings and as Doot > Show Count on Dock Icon, after Launch at Login and Fetch Link Titles in both (the switches' keyboard path, RESEARCH Part 2, 4). Launch at Login was in the same request and was dropped by the user.
+
 ## 2026-12-14 (review of manual order; coordinator decisions)
 
 - **A task's hand-made place goes when it leaves its group** (coordinator decision): a new due day (any date change, Reschedule Overdue), the Inbox to Anytime and back (⇧⌘M, a drop on the sidebar) and Recover clear `sortIndex`, so it lands last in its new group by creation time, as before 1.1; undo puts the old key back with the record. ~~A status change keeps it.~~ (Superseded 2026-12-15, below.) A never-moved task given a hand-ordered day's date lands by its creation time among that day's tasks (not necessarily last).

@@ -24,7 +24,7 @@ On first launch the window opens on Today. `⌥Space` opens the capture panel fr
 - **Capture panel:** `⌥Space` opens a small panel over whatever you are doing. Under the title, pills for status, date and link (as in Linear's new issue) show what the task will get; click one to set it, or `⌃L` for the link. Return saves, `⇧Return` saves and keeps the panel open for the next task, Esc discards. `↓` moves from the title to the task's note. Closing the main window keeps Doot running, so the shortcut still works.
 - **Dates in plain words:** "fri", "tomorrow", "next week" or "dec 20" in the title become the due date, shown as a chip you can remove. `⌘D` (or `D` on the list) opens the date popover with presets, a typed date and a calendar.
 - **Links:** links to GitHub, Basecamp, Google Docs, Sheets and Slides, Linear and Slack show the service's icon (bundled, never downloaded). Paste a link and the task gets the page's title, from the clipboard or a fetch of the page. `⌘O` opens a task's link; `⌘L` (or a click on the link chip or the row's host) edits it in a small popover, which can also offer the page's title.
-- **Views:** Inbox (`⌘1`), Today (`⌘2`), Upcoming (`⌘3`), Anytime (`⌘4`), Done (`⌘5`) and All (`⌘6`), with counts in the sidebar. New tasks land in the Inbox until you sort them; every open task lives in exactly one of Inbox, Today, Upcoming and Anytime, and All shows them together. Today has In progress and Overdue sections; Upcoming runs from this week to later.
+- **Views:** Inbox (`⌘1`), Today (`⌘2`), Upcoming (`⌘3`), Anytime (`⌘4`), Done (`⌘5`) and All (`⌘6`), with counts in the sidebar. New tasks land in the Inbox until you sort them; every open task lives in exactly one of Inbox, Today, Upcoming and Anytime, and All shows them together. Today has In progress and Overdue sections; Upcoming runs from this week to later. In Anytime and All a task more than a week old shows its age ("3w").
 - **Your own order:** drag tasks within a list (or `⌥⌘↑` `⌥⌘↓`) to put them in the order you want; dated lists keep their dates and order the tasks within each day.
 - **Sorting the Inbox:** `⇧⌘M` moves the selected tasks to Anytime (undated, sorted) and back; dragging rows onto Inbox or Anytime in the sidebar does the same. Giving a task a date sorts it too.
 - **Plan for Today:** `⌘T` (or T on the list) puts a task in Today without giving it a deadline, as Things' "When: Today"; it stays there until done, and `⌘T` again takes it off. A due date is still set with `⌘D`.
@@ -36,6 +36,7 @@ On first launch the window opens on Today. `⌥Space` opens the capture panel fr
   - Capture shortcut: record any shortcut in place of `⌥Space`.
   - Launch at Login.
   - Fetch Link Titles: off means no network request is ever made for a link.
+  - Show Count on Dock Icon: the Dock icon shows Today's count (on by default).
   - Appearance: Light, Dark or System.
 - **Keyboard Shortcuts:** `⌘/` opens a window listing every shortcut. Every command is also in the menu bar, and undo and redo cover every change in the main window except a permanent delete.
 

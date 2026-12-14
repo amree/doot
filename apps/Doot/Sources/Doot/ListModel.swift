@@ -409,6 +409,7 @@ final class ListModel {
 
     private func save() {
         do { try context.save() } catch { print("Doot: save failed: \(error)") }
+        DockIcon.saved(self)
     }
 }
 

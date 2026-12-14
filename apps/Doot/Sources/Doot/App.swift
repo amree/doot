@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         // Purges what has been in Recently Deleted for 30 days (and on each new day).
         ListModel.main.purgeIfNewDay()
+        DockIcon.start(.main)
     }
 
     /// A text field with the keys (a card's title or note, the search

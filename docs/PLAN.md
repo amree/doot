@@ -112,7 +112,7 @@ Sidebar, in order and in three groups: **Inbox** | **Today, Upcoming, Anytime** 
 
 - **One home per task.** Every open task is in exactly one of Inbox, Today, Upcoming and Anytime, taken in this order: In progress is Today, whatever its date; planned for today (or a day gone by) is Today (1.1); no date is Inbox, or Anytime once sorted out of it (`leftInbox`); due today or earlier is Today; anything later is Upcoming. The four sidebar counts add up to the open tasks, which is All's count.
 - **Inbox**: tasks not yet sorted, "dumped, may need editing" (Things, OmniFocus). A capture with no date phrase lands here, and so does ⌘N in Inbox, Done, All and Recently Deleted. Subtitle "Not sorted yet".
-- **Anytime**: undated tasks sorted out of the Inbox. **Move to Anytime** (Task menu, ⇧⌘M) in the Inbox and **Move to Inbox** (the same item and key) in Anytime move the selection, multi-select too, in one undo step; the rows leave the view at once and the selection goes to the next row (not the "kept in place" rule: the point is clearing the Inbox). Rows dragged onto the Inbox or Anytime sidebar item move there too, a dated task losing its date. Giving a task a date sorts it, so clearing the date later (⇧⌘I) sends it to Anytime, not back to the Inbox; a capture with a typed date is sorted too. ⌘N in Anytime adds there. Subtitle "No date".
+- **Anytime**: undated tasks sorted out of the Inbox. **Move to Anytime** (Task menu, ⇧⌘M) in the Inbox and **Move to Inbox** (the same item and key) in Anytime move the selection, multi-select too, in one undo step; the rows leave the view at once and the selection goes to the next row (not the "kept in place" rule: the point is clearing the Inbox). Rows dragged onto the Inbox or Anytime sidebar item move there too, a dated task losing its date. Giving a task a date sorts it, so clearing the date later (⇧⌘D) sends it to Anytime, not back to the Inbox; a capture with a typed date is sorted too. ⌘N in Anytime adds there. Subtitle "No date". Its rows, and All's, show how long ago an open task was added once it is a week old ("3w", "2mo", "1y"; grey metadata; VoiceOver "added 3 weeks ago"; DECISIONS 2026-12-15).
 - **All**: every open task, dated or not, as an overview: the Inbox first (user request 2026-12-15), then In progress, Overdue (with Reschedule), Today, Upcoming as one section by date (the date on the row), Anytime. Done and Recently Deleted are not in it. Every row action works as elsewhere; Move toggles an undated task between Anytime and the Inbox (anything still in the Inbox wins in a mixed selection) and leaves dated ones alone. A task finished here stays dimmed in place until the day ends. Its count is every open task. Subtitle "Every open task".
 - **Planned (1.1, user decision 2026-12-15; Things' "When")**: one deadline, one plan. ⌘T or bare T (Task > Plan for Today, also a row in the date popover) plans the selection for today, or takes it off Today when all of it is planned; one undo step. A planned task is in Today, merged into Today's own section (no section of its own), and rolls over day to day; being planned never makes it overdue, its due date still can (then it is under Overdue). Its row says "Planned" unless it has a due date, which wins. Planning sorts a task out of the Inbox; taking an undated one off Today leaves it in Anytime. Done clears the plan once its day is over (Space twice the same day keeps it); Recover keeps it; starting a task never plans it. "Due today" is the date popover's Today preset; ⇧⌘T stays Due Tomorrow. Typing "today" in a new task stays a due date.
 - **Today's headers show their open count** (1.1): "In progress 2", "Overdue 3", "Today 5". Overdue rows go one at a time with Due Tomorrow (⇧⌘T, the context menu) as well as all at once with Reschedule.
@@ -347,7 +347,7 @@ Empty, with a link on the clipboard:
 
 ### 8.4 Settings
 
-One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, fetch link titles.
+One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, fetch link titles, show count on Dock icon (on by default: Today's sidebar count on the Dock icon, none at 0; DECISIONS 2026-12-15).
 
 ### 8.3.1 Notes (M6)
 
@@ -370,7 +370,7 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 
 | Menu | Items |
 |---|---|
-| Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles · Services · Hide Doot, Hide Others, Show All · Quit Doot |
+| Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles, Show Count on Dock Icon · Services · Hide Doot, Hide Others, Show All · Quit Doot |
 | File | New Task `⌘N` · Open Task (Return, handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete `⌘⌫` (Recover in Recently Deleted), Delete Immediately… `⌥⌘⌫`, Empty Recently Deleted… `⇧⌘⌫`, Select All · Find > Search `⌘F` |
 | View | Inbox, Today, Upcoming, Anytime, Done, All, Recently Deleted `⌘1`–`⌘7` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Appearance > System, Light, Dark · Enter Full Screen `⌃⌘F` |
