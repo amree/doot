@@ -4,6 +4,14 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-14 (review of manual order; coordinator decisions)
+
+- **A task's hand-made place goes when it leaves its group** (coordinator decision): a new due day (any date change, Reschedule Overdue), the Inbox to Anytime and back (⇧⌘M, a drop on the sidebar) and Recover clear `sortIndex`, so it lands last in its new group by creation time, as before 1.1; undo puts the old key back with the record. A status change keeps it. A never-moved task given a hand-ordered day's date lands by its creation time among that day's tasks (not necessarily last).
+- **Keys at a group's end are 0.001 apart** (and renumbering too), so a moved row stays below a task created a moment later (the review's case: a block moved to the end with keys one second apart let a new task land inside it). The renumbering threshold is 1e-5.
+- **Undo and redo of a move select only the moved rows** (`UndoStep.select`), not the whole day's group a renumbering wrote; a drag selects only the moved rows too.
+- **⌥⌘↑ ⌥⌘↓ at a group's edge do nothing** (the list swallows them when the menu item is off), never moving the selection. No reordering under an open popover either.
+- **In progress stays grouped by date** (a deviation from the brief, which listed it as fully manual; recorded for the user to decide).
+
 ## 2026-12-14 (manual order)
 
 **User decision (confirmed by the user):** tasks can be put in order by hand, by drag and drop (Things-style). Reverses PLAN's "Manual reordering: the model has no order field".

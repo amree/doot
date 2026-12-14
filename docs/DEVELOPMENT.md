@@ -52,6 +52,7 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
                             login-page check, which title wins
     LinkFetch.swift         the title fetch: the gate, the URLSession fetcher (HTML only,
                             ephemeral, 5 s, 512 KB, up to </head>, web redirects only)
+    ManualOrder.swift       manual order: keys between neighbours, at the ends, renumbering
     Views.swift             the views: one home per task (Inbox, Today, Upcoming, Anytime),
                             Upcoming's ranges, All, sections, counts, new-task dates
     DateRules.swift         presets, due text ("2d late"), day headers, whole-day counts
