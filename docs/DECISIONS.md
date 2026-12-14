@@ -4,6 +4,15 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-14 (manual order)
+
+**User decision (confirmed by the user):** tasks can be put in order by hand, by drag and drop (Things-style). Reverses PLAN's "Manual reordering: the model has no order field".
+
+**Decided by Claude (with the coordinator's rules), user may revisit:**
+- **One stored field, `sortIndex: Double?`.** nil means "by creation time": the key is the creation time in seconds (`ListRules.orderKey`), so every list in a store from before keeps its order with no migration step, and a new task, created now, still lands last (today's placement). A move gives each moved row a key between its new neighbours' (fractional), so it writes only those rows; when the gap falls under 0.001 the day's group is renumbered one apart from its first key (`ManualOrder`).
+- **Scope:** rows sort by due day, then by key. Undated sections (Inbox, Anytime) are fully manual; dated sections (Today, Overdue, Upcoming's ranges) stay by date and the order applies among the tasks due the same day. **In progress stays grouped by date too** (it mixes dated and undated tasks; fully manual there would change its existing order). A drop onto another day, across sections, or a move of tasks from two days changes nothing (the List snaps back): manual order never changes a date. All reorders the same keys as the home views (its sections mirror them). Done (by completion time), Recently Deleted and search results are not reordered; nor while a card is open or a sheet is up.
+- **Interaction:** the List's own move (`onMove`, with its drop line), per section; one undo step, "Move"; the moved rows stay selected. The row's drag is now the List's, carrying a `TaskDrag` item provider, so dragging onto the sidebar's Inbox or Anytime still works (it replaced the row's own `.draggable`, which would have taken the drag from the List). **⌥⌘↑ ⌥⌘↓** (Task > Move Up, Move Down; free in the map) move the selection, one contiguous block in one section, one place past its neighbour of the same day; off at the group's edge.
+
 ## 2026-12-14 (service icons for links)
 
 - **User decision (confirmed by the user):** a link to Slack, Basecamp, Google Docs (and Sheets, Slides), GitHub or Linear shows the service's icon instead of the chain. The icons are **bundled** template images in the asset catalog (vector, tinted like SF Symbols), matched from the link's host and path by `LinkService`; **nothing is fetched**, so the privacy promise (no images or icons are loaded) holds.

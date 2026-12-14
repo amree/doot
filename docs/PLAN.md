@@ -79,13 +79,14 @@ One model. It is called `TodoItem`, not `Task`, because `Task` collides with Swi
 | `completedAt` | `Date?` | Set when status becomes Done, cleared otherwise. |
 | `note` | `String` | Plain text under the title (M6); "" = none. |
 | `deletedAt` | `Date?` | Set when the task is deleted (it moves to Recently Deleted with every other field kept), cleared by Recover. Optional, so stores from before it migrate with no step (user request 2026-12-10). |
+| `sortIndex` | `Double?` | Its place among the tasks with its due day, once moved by hand (1.1, DECISIONS 2026-12-14). nil: by creation time, so a store from before keeps its order (lightweight migration). A move writes the moved rows only (a key between the neighbours'); a used-up gap renumbers that day's group. |
 | `leftInbox` | `Bool` | Sorted out of the Inbox: with no date the task is in Anytime (1.1, DECISIONS 2026-12-14). Set by Move to Anytime, a typed or given date, and clearing a date; cleared by Move to Inbox. Default `false`, a lightweight migration that keeps older undated tasks in the Inbox. |
 
 ```swift
 enum Status: String, Codable, CaseIterable { case todo, inProgress, done }
 ```
 
-Left out on purpose: tags, projects, priorities, subtasks, recurrence, reminders, time of day, manual ordering.
+Left out on purpose: tags, projects, priorities, subtasks, recurrence, reminders, time of day. (Manual ordering was left out until 1.1: see `sortIndex` above.)
 
 ### 3.2 Targets
 
@@ -118,6 +119,7 @@ Sidebar, in order and in three groups: **Inbox** | **Today, Upcoming, Anytime** 
 - **Done**: a task marked Done stays in its one home, dimmed and struck through, until the end of that day. The Done view lists all completed tasks, newest first.
 - **Recently Deleted** (trash symbol, with a count of everything in it), as in Notes, Reminders and Photos. Deleting a task (⌫, ⌘⌫, the menus) moves it here with every field; ⌘Z undoes that. A deleted task is in no other view, count, search or overdue check, and it is read only: no status, date, card or link until it is recovered. Rows are last deleted first and show the days left ("30 days" on the day it was deleted, "1 day" on the last); 30 days after deletion it is purged, at launch or when the calendar day changes (once per day; never on a clock or time zone change), skipping tasks an undo step still names, so the undo history is untouched. **Recover** (⌘⌫ here, as Finder's Put Back; Edit menu, right-click) puts it back in its home view by the rule above, with every field, and the window stays in Recently Deleted (undoable). **Delete Immediately…** (⌫ or ⌥⌘⌫ here, right-click) and **Empty Recently Deleted…** (⇧⌘⌫ from any view, Edit menu, the view's Empty toolbar button) are permanent, after a confirmation sheet naming what goes (Return deletes, Esc cancels); the sheet deletes exactly what it named, every other command waits while it is up, and the undo history is cleared. Search in Recently Deleted ("Search Recently Deleted") finds only deleted tasks; anywhere else it leaves them out. ⌘N there adds to the Inbox. Rules: `RecentlyDeleted`, `ViewRules`, `ListState` in DootCore.
 - **Setting status**: clicking the status circle toggles Done (the Mac checkbox convention, the one deliberate exception to section 3.5's "the value does what the chip does"). S (or Task > Status…, Shift-Cmd-S, or the card's status chip) opens the status popover: 1, 2, 3 pick Todo, In progress, Done. Every status also has a Task menu command by position, as Linear's: Mark as Todo (Option-Cmd-1), Mark as In Progress (Option-Cmd-2) and Mark as Done (Option-Cmd-3) (DECISIONS 2026-12-14; before that Cmd-K, Shift-Cmd-K, Option-Cmd-K). The right-click menu on a row offers the same three. With the list focused, Space toggles Done and P toggles In progress.
+- **Manual order** (1.1, user decision 2026-12-14, Things-style): rows sort by due day, then by hand. Drag a row (or the selection) within its section, with the list's drop line, or ⌥⌘↑ ⌥⌘↓ (Task > Move Up, Move Down); one undo step, "Move". Undated sections (Inbox, Anytime) are fully manual; dated ones (Today, Overdue, Upcoming's ranges, In progress) stay grouped by date and the order applies among the tasks due the same day: a drop onto another day changes nothing. All reorders the same order as the home views. Done, Recently Deleted and search results are not reordered. A new task still lands last in its group.
 - **Adding inline** ("+ New task" at the bottom of a list) gives the new task a date that keeps it in the view: Inbox and Anytime none, Today today, Upcoming tomorrow (Upcoming's first day). In Done and All it goes to the Inbox (All stays shown). The new task's card is the capture panel's draft (same title field, date chip and key hints; user rule, one implementation): a date typed in the title wins over the view's, and Return then shows the task in its view (DECISIONS, M4.5 review fixes and user feedback).
 
 ### 3.5 Properties (the standard, user decision 2026-12-14)
@@ -417,7 +419,7 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | Quick Entry with Autofill | It reads the frontmost app through a helper; capture is paste only by decision. |
 | Type Travel and Quick Find | Four views fit on Cmd-1 to Cmd-4. Search is the toolbar field on Cmd-F (section 8.2.1), not a popover opened by typing: bare letters are list commands. |
 | Mini month grid | Tried, removed for simplicity. |
-| Manual reordering | The model has no order field; rows sort by date, then creation. |
+| Manual reordering | Built in 1.1 (user decision 2026-12-14): drag within a section, ⌥⌘↑ ⌥⌘↓; among the tasks with the same due day (section 3.4). |
 
 Notes: re-examined in RESEARCH Part 5 (a single plain-text note, proposed as a scope add). Pending user decision; until then the Notes row in the table above stands.
 
