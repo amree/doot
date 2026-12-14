@@ -166,15 +166,24 @@ struct Sidebar: View {
     let model: ListModel
     let items: [TodoItem]
     var focus: FocusState<MainView.Focus?>.Binding
+    /// Each row's vertical centre in the list, for the drop target.
+    @State private var centers: [ViewKind: CGFloat] = [:]
+    /// The row a drag is over that will take it (Inbox, Anytime).
+    @State private var dropTarget: ViewKind?
 
     var body: some View {
         // No row is selected during a search; picking one leaves it.
         let selection = Binding<ViewKind?>(get: { model.isSearching && !Search.keepsViewSelected(model.view) ? nil : model.view }, set: { if let v = $0 { model.show(v) } })
         List(selection: selection) {
-            Section { dropTarget(.inbox) }
-            Section { row(.today); row(.upcoming); dropTarget(.anytime) }
+            Section { row(.inbox) }
+            Section { row(.today); row(.upcoming); row(.anytime) }
             Section { row(.done); row(.all); row(.deleted) }
         }
+        .coordinateSpace(name: "sidebar")
+        // One drop target for the whole list: the row nearest the cursor
+        // takes it, so the whole row (not its label) is the target (user
+        // report 2026-12-15; `DropRules.sidebarTarget`). Only Inbox and Anytime.
+        .onDrop(of: [.dootTasks], delegate: SidebarDropDelegate(centers: centers, model: model, target: $dropTarget))
         .focused(focus, equals: .sidebar)
         .onKeyPress(keys: [.rightArrow, .return]) { _ in
             focus.wrappedValue = .list
@@ -185,17 +194,122 @@ struct Sidebar: View {
     private func row(_ kind: ViewKind) -> some View {
         let count = model.count(kind, from: items)
         return Label(kind.title, systemImage: kind.symbol)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sidebar")).midY } action: { centers[kind] = $0 }
+            .background {
+                // The drop highlight, over the whole row.
+                if dropTarget == kind {
+                    RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25))
+                        .padding(.horizontal, -8).padding(.vertical, -5)
+                }
+            }
             .badge(count ?? 0)
             .tag(kind)
             .accessibilityLabel(count.map { "\(kind.title), \($0) tasks" } ?? kind.title)
     }
+}
 
-    /// The Inbox and Anytime take rows dropped on them (`ListState.move(_:to:)`).
-    private func dropTarget(_ kind: ViewKind) -> some View {
-        // The Bool form, so a drop that moves nothing is reported as refused.
-        row(kind).dropDestination(for: TaskDrag.self, action: { drags, _ in
-            model.move(Set(drags.flatMap(\.ids)), to: kind)
-        }, isTargeted: { _ in })
+/// Rows dragged over the sidebar: the nearest row under the cursor, if it
+/// is the Inbox or Anytime, lights up and takes them (`ListState.move(_:to:)`).
+struct SidebarDropDelegate: DropDelegate {
+    let centers: [ViewKind: CGFloat]
+    let model: ListModel
+    @Binding var target: ViewKind?
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.dootTasks]) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        let rows = centers.map { (kind: $0.key, centerY: Double($0.value)) }
+        target = DropRules.sidebarTarget(y: Double(info.location.y), rows: rows)
+        return DropProposal(operation: target == nil ? .forbidden : .move)
+    }
+
+    func dropExited(info: DropInfo) { target = nil }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard let kind = target else { return false }
+        target = nil
+        // A drag from this window: its ids are known at once.
+        if !model.draggingIDs.isEmpty { return model.move(model.draggingIDs, to: kind) }
+        for provider in info.itemProviders(for: [.dootTasks]) {
+            _ = provider.loadTransferable(type: TaskDrag.self) { result in
+                guard case .success(let drag) = result else { return }
+                DispatchQueue.main.async { _ = model.move(Set(drag.ids), to: kind) }
+            }
+        }
+        return true
+    }
+}
+
+/// Where a reordering drop will land: above or below a row.
+struct DropLine: Equatable {
+    let id: UUID
+    let before: Bool
+}
+
+/// A drag over a list row: a line above or below it shows where the rows
+/// land (`DropRules`), and the drop reorders them in this section
+/// (`ListState.reorder`, which keeps them among the same day's tasks).
+struct RowDropDelegate: DropDelegate {
+    let id: UUID
+    let section: ListSection
+    let model: ListModel
+    @Binding var line: DropLine?
+
+    private func move(_ info: DropInfo) -> (from: IndexSet, to: Int)? {
+        let dragged = section.ids.filter(model.draggingIDs.contains)
+        guard model.state.canReorder, dragged.count == model.draggingIDs.count else { return nil }
+        return DropRules.move(dragged: dragged, onto: id, before: DropRules.before(y: Double(info.location.y), height: Layout.row),
+                              in: section.ids)
+    }
+
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.dootTasks]) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        guard move(info) != nil else {
+            if line?.id == id { line = nil }
+            return DropProposal(operation: .forbidden)
+        }
+        line = DropLine(id: id, before: DropRules.before(y: Double(info.location.y), height: Layout.row))
+        return DropProposal(operation: .move)
+    }
+
+    func dropExited(info: DropInfo) { if line?.id == id { line = nil } }
+
+    func performDrop(info: DropInfo) -> Bool {
+        defer { line = nil }
+        guard let m = move(info) else { return false }
+        model.reorder(section.kind, from: m.from, to: m.to)
+        return true
+    }
+}
+
+/// The drag preview (user decision 2026-12-15, Linear-style): the task's
+/// status glyph and title in the list's 13 pt on a small card, at most
+/// 280 pt wide; several tasks: the first title and "+N".
+struct DragCard: View {
+    let status: Status
+    let title: String
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            StatusGlyph(status: status).frame(width: 16, height: 16)
+            Text(title.isEmpty ? "New task" : title)
+                .font(.body)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            if let badge = DropRules.previewBadge(count: count) {
+                Text(badge)
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Capsule().fill(.quaternary))
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .frame(maxWidth: 280, alignment: .leading)
+        .fixedSize(horizontal: true, vertical: false)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color.card).shadow(color: .black.opacity(0.18), radius: 4, y: 2))
     }
 }
 
@@ -217,6 +331,8 @@ struct TaskList: View {
     @Bindable var model: ListModel
     let sections: [(section: ListSection, items: [TodoItem])]
     var focus: FocusState<MainView.Focus?>.Binding
+    /// Where a reordering drag will land.
+    @State private var dropLine: DropLine?
     @Environment(\.openWindow) private var openWindow
 
     /// 32 pt rows with no padding above or below (PLAN 8.5).
@@ -242,21 +358,14 @@ struct TaskList: View {
                         TaskRow(item: item, section: section.kind, model: model, focus: focus)
                             .opacity(dimmed && model.editingID != item.id ? 0.4 : 1)
                             .tag(item.id)
-                            // The List's own drag (so .onMove can reorder): it
-                            // carries the selection if the drag starts in it,
-                            // else this row (`ListState.dragged`), for the
-                            // sidebar's Inbox and Anytime. Not from Done or
-                            // Recently Deleted, where nothing could move.
-                            .itemProvider(model.view == .done || model.view == .deleted ? nil : {
-                                let provider = NSItemProvider()
-                                provider.register(TaskDrag(ids: Array(model.state.dragged(item.id))))
-                                return provider
-                            })
+                            // A drag carries the selection if it starts in it,
+                            // else this row (`ListState.dragged`), with a small
+                            // card as its picture; it reorders within this
+                            // section (the drop line) or goes to the sidebar's
+                            // Inbox or Anytime. Not from Done or Recently Deleted.
+                            .modifier(RowDrag(item: item, section: section, model: model, line: $dropLine,
+                                              enabled: model.view != .done && model.view != .deleted))
                     }
-                    // Manual order (DECISIONS 2026-12-14): a drag within this
-                    // section, with the List's drop line; `ListState.reorder`
-                    // keeps it among the tasks with the same due day.
-                    .onMove(perform: model.state.canReorder ? { from, to in model.reorder(section.kind, from: from, to: to) } : nil)
                     .listRowSeparator(.hidden)
                     .listRowInsets(rowInsets)
                 }
@@ -1203,3 +1312,37 @@ extension UTType {
     nonisolated static let dootTasks = UTType(exportedAs: "dev.amree.doot.mac.tasks")
 }
 
+
+/// A row's drag and drop (manual order, the sidebar): the drag with its
+/// card picture, a drop on it reorders, and the line where it will land.
+struct RowDrag: ViewModifier {
+    let item: TodoItem
+    let section: ListSection
+    let model: ListModel
+    @Binding var line: DropLine?
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .onDrag {
+                    let ids = model.state.dragged(item.id)
+                    model.draggingIDs = ids
+                    let provider = NSItemProvider()
+                    provider.register(TaskDrag(ids: Array(ids)))
+                    return provider
+                } preview: {
+                    let ids = model.state.dragged(item.id)
+                    DragCard(status: item.status, title: item.title, count: ids.count)
+                }
+                .onDrop(of: [.dootTasks], delegate: RowDropDelegate(id: item.id, section: section, model: model, line: $line))
+                .overlay(alignment: line?.before == false ? .bottom : .top) {
+                    if line?.id == item.id {
+                        Rectangle().fill(Color.accentColor).frame(height: 2).allowsHitTesting(false)
+                    }
+                }
+        } else {
+            content
+        }
+    }
+}

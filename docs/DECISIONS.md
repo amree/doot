@@ -4,6 +4,12 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (dragging rows: the sidebar target and the drag picture)
+
+- **Cause of the report** (Anytime often not lighting up with the cursor in the middle of its row): the drop target was the row's label (icon and text), not the row, so only part of the row's height and the text's width took the drop. **Fix:** one drop target for the whole sidebar list; the row whose centre is nearest the cursor (within half a row) takes the drop, if it is the Inbox or Anytime (`DropRules.sidebarTarget`, tested for the top, middle and bottom of a row); its whole row lights up; nothing else does.
+- **The drag picture** (user decision, option 1 of 3): a compact Linear-style card, the status glyph and the title in the list's 13 pt, on a small rounded card with a light shadow, at most 280 pt wide, the title cut with …; several tasks show the first title and "+N". The List's own drag offers no custom picture, so rows now drag with SwiftUI's `onDrag(_:preview:)`. **Consequence:** the List's built-in move (and its drop line) can no longer run beside it, so reordering is done by a drop on a row: above it in its upper half, below in its lower half, with Doot's own 2 pt accent line (`DropRules.before`, `move`), then `ListState.reorder` as before (same section, same day; one undo step). Where the cursor sits on the picture is the system's choice (SwiftUI has no hot-spot setting): a person checks it.
+- A drag from the window passes its rows in memory (`ListModel.draggingIDs`); the pasteboard item (`TaskDrag`) is the fallback.
+
 ## 2026-12-15 (shortcut hints everywhere, Linear-style tooltips)
 
 - **User request:** every key shown, wherever it can be. `ShortcutMap`'s table stays the one source: `ShortcutMap.Command` names its rows (the raw value is the row's text, so the page generator still reads literal rows), and a test proves every command and every context-menu command has a row and a key.

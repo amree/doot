@@ -306,6 +306,10 @@ final class ListModel {
         Links.start(state.setDraftLink(url), then: linkFetched)
     }
     func deleteSelection() { apply(state.deleteSelection(now: now(), records())) }
+    /// The rows a drag from this window carries (set as it starts): the
+    /// drops read them at once, with no pasteboard round trip.
+    @ObservationIgnored var draggingIDs: Set<UUID> = []
+
     /// A drag within a section (List's move), and ⌥⌘↑ ⌥⌘↓ (`ListState.reorder`, `shift`).
     func reorder(_ kind: ListSection.Kind, from: IndexSet, to: Int) { apply(state.reorder(kind, from: from, to: to, records())) }
     func shift(by delta: Int) { apply(state.shift(by: delta, records())) }
