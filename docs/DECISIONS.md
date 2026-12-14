@@ -4,6 +4,10 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (All: the Inbox first)
+
+- **User request:** in All the Inbox section comes first, above In progress, Overdue, Today, Upcoming and Anytime (what is not sorted yet is what needs a look). Supersedes the 2026-12-14 order "In progress, Overdue, Today, Upcoming, Anytime, Inbox".
+
 ## 2026-12-14 (review of manual order; coordinator decisions)
 
 - **A task's hand-made place goes when it leaves its group** (coordinator decision): a new due day (any date change, Reschedule Overdue), the Inbox to Anytime and back (⇧⌘M, a drop on the sidebar) and Recover clear `sortIndex`, so it lands last in its new group by creation time, as before 1.1; undo puts the old key back with the record. A status change keeps it. A never-moved task given a hand-ordered day's date lands by its creation time among that day's tasks (not necessarily last).

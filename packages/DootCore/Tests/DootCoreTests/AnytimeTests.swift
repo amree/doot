@@ -30,9 +30,10 @@ import Testing
         let deleted = TaskInfo(id: UUID(), status: .todo, due: nil, createdAt: now, completedAt: nil, deletedAt: now)
         let tasks = [inbox, sorted, far, soon, due, late, ip, doneToday, doneBefore, deleted]
         let s = ViewRules.sections(.all, tasks: tasks, now: now, calendar: cal)
-        #expect(s.map(\.kind) == [.inProgress, .overdue, .today, .view(.upcoming), .view(.anytime), .view(.inbox)])
+        // The Inbox first (user request 2026-12-15).
+        #expect(s.map(\.kind) == [.view(.inbox), .inProgress, .overdue, .today, .view(.upcoming), .view(.anytime)])
         // Upcoming is one section by date; a task done today stays in its place.
-        #expect(s.map(\.ids) == [[ip.id], [late.id], [due.id], [soon.id, far.id], [sorted.id, doneToday.id], [inbox.id]])
+        #expect(s.map(\.ids) == [[inbox.id], [ip.id], [late.id], [due.id], [soon.id, far.id], [sorted.id, doneToday.id]])
         #expect(ViewRules.count(.all, tasks: tasks, now: now, calendar: cal) == 7)
         #expect(ViewRules.count(.anytime, tasks: tasks, now: now, calendar: cal) == 1)
         // Undo shows a task in its own home, never All.

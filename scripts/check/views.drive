@@ -31,7 +31,7 @@ expect selected "Book dentist"
 expect focus list
 key cmd+6
 expect view "All"
-expect sections "In progress | Overdue | Today | Upcoming | Inbox"
+expect sections "Inbox | In progress | Overdue | Today | Upcoming"
 expect count 18
 # ⌘7 is Recently Deleted (empty); ⌘8 is nothing.
 key cmd+7

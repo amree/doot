@@ -202,16 +202,18 @@ public enum ViewRules {
         case .inbox, .anytime:
             return nonEmpty([(.plain, byDue(mine))])
         case .all:
-            // Every open task, by its home: Today's sections, then Upcoming
-            // as one section by date, Anytime, Inbox. A task done today stays
-            // in its place, dimmed, as in its home (the same filter).
+            // Every open task, by its home: the Inbox first (what is not
+            // sorted yet; user request 2026-12-15), then Today's sections,
+            // Upcoming as one section by date, Anytime. A task done today
+            // stays in its place, dimmed, as in its home (the same filter).
             let part = { (k: ViewKind) in
                 sections(k, tasks: tasks, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now, calendar: cal)
                     .flatMap(\.ids)
             }
-            return sections(.today, tasks: tasks, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now,
-                            calendar: cal)
-                + [ViewKind.upcoming, .anytime, .inbox].map { ListSection(kind: .view($0), ids: part($0)) }.filter { !$0.ids.isEmpty }
+            let view = { (k: ViewKind) in [ListSection(kind: .view(k), ids: part(k))].filter { !$0.ids.isEmpty } }
+            return view(.inbox)
+                + sections(.today, tasks: tasks, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now, calendar: cal)
+                + view(.upcoming) + view(.anytime)
         case .deleted:
             return nonEmpty([(.plain, RecentlyDeleted.order(mine))])
         case .done:
