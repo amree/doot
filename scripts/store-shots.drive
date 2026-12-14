@@ -50,7 +50,7 @@ key down
 key down
 key down
 expect selected "Send the November invoice"
-key cmd+shift+d
+key cmd+d
 wait 0.6
 type next fri
 wait 0.4

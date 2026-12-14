@@ -1,10 +1,10 @@
-# Advisor finding: ⇧⌘D with the anchor row scrolled out of view must still
+# Advisor finding: ⌘D with the anchor row scrolled out of view must still
 # show the popover (the list scrolls to it).
 seed 30
 key cmd+1
 type jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 key cmd+a
-key cmd+shift+d
+key cmd+d
 wait 0.6
 expect popover open
 expect focus popover

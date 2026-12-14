@@ -41,9 +41,9 @@ expect count 2
 expect selected "Slack message (acme)"
 # Read only: the bare keys and the Task menu do nothing, Return opens nothing.
 key space
-key p
+key s
 key t
-key cmd+k
+key opt+cmd+3
 key return
 expect todo "Slack message (acme)"
 expect editing none

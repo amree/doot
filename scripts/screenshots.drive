@@ -15,7 +15,7 @@ shot .build/drive/light-done.png
 key cmd+2
 key down
 key down
-key cmd+shift+d
+key cmd+d
 wait 0.6
 type next fri
 wait 0.3
@@ -65,13 +65,13 @@ key down
 key down
 key down
 expect selected "Prepare demo for sprint review"
-key p
+key opt+cmd+2
 expect missing "Prepare demo for sprint review"
 key cmd+1
 key down
 key down
 expect selected "Call the bank"
-key p
+key opt+cmd+2
 expect missing "Call the bank"
 key cmd+2
 expect sections "In progress | Overdue | Today"

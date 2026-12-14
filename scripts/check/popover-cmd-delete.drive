@@ -13,7 +13,7 @@ wait 0.3
 expect count 5
 expect popover open
 expect todo "Send November invoice"
-key cmd+k
+key opt+cmd+3
 expect todo "Send November invoice"
 key cmd+a
 type tom

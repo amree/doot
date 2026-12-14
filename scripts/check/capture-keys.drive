@@ -9,9 +9,11 @@ key cmd+n
 key cmd+1
 key cmd+3
 key cmd+k
-key shift+cmd+k
+key opt+cmd+2
+key opt+cmd+3
+key shift+cmd+s
 key cmd+t
-key shift+cmd+d
+key cmd+d
 key cmd+}
 key cmd+,
 key cmd+w

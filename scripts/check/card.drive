@@ -1,5 +1,5 @@
 # M2: Return opens a task as a card (PLAN 8.2): the title focused, status,
-# date and link chips. The Task menu acts on the open task; ⇧⌘D opens the
+# date and link chips. The Task menu acts on the open task; ⌘D opens the
 # popover from the card and the card stays open; ⌘↩ and Esc close it.
 seed
 key down
@@ -10,18 +10,18 @@ key return
 expect editing "Review launch checklist"
 expect focus text
 type  v2
-key cmd+shift+k
+key opt+cmd+2
 expect inprogress "Review launch checklist"
 expect editing "Review launch checklist v2"
 expect undo "Undo Mark as In Progress"
-key cmd+opt+k
+key opt+cmd+1
 expect todo "Review launch checklist"
 # Bare keys type into the title while the card is open.
 type  tp
 expect editing "Review launch checklist v2 tp"
 expect due "Review launch checklist" 2026-12-10
 # Dates from the card: the popover opens on the date chip, the card stays.
-key cmd+shift+d
+key cmd+d
 wait 0.5
 expect popover open
 expect focus popover
@@ -59,7 +59,7 @@ wait 0.3
 expect focus text
 # The popover from an open card: picking a day that keeps the row in the
 # view leaves the card open with its title focused.
-key cmd+shift+d
+key cmd+d
 wait 0.5
 expect focus popover
 type dec 24

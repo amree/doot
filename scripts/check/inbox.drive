@@ -34,7 +34,7 @@ key cmd+return
 expect done "Call the bank"
 expect editing none
 key cmd+a
-key cmd+k
+key opt+cmd+3
 expect done "acme/api#42 Crash on launch"
 expect done "Pick up jacket k"
 key cmd+z
@@ -83,19 +83,19 @@ expect done "Real undo"
 expect selected "Real undo"
 key cmd+shift+z
 expect missing "Real undo"
-# ⇧⌘R and ⇧⌘I match their menu items; bare T and P reach the list.
+# ⇧⌘R, ⇧⌘D (Clear Date) and ⌥⌘2 match their menu items; bare T reaches the list.
 key cmd+2
 expect view "Today"
 expect selected "ENG-482 Fix webhook retry"
 key cmd+shift+r
 expect due "Reply to landlord about renewal" 2026-12-10
 expect undo "Undo Reschedule Overdue"
-key cmd+shift+i
+key cmd+shift+d
 expect due "ENG-482 Fix webhook retry" none
 expect undo "Undo Clear Date"
 key t
 expect due "ENG-482 Fix webhook retry" 2026-12-10
 expect undo "Undo Set Date"
-key p
+key opt+cmd+2
 expect todo "ENG-482 Fix webhook retry"
 expect undo "Undo Mark as Todo"
