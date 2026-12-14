@@ -11,11 +11,11 @@ apps/Doot/                  the app (SwiftPM executable)
   Sources/Doot/
     App.swift               @main scene, AppDelegate (closing the window does not quit,
                             builds the capture panel, registers the hotkey), the menu bar commands
-    Capture.swift           the capture panel: NSPanel, its SwiftUI content, the date chip
+    Capture.swift           the capture panel: NSPanel, its SwiftUI content, the pills
                             (what it says is CaptureDraft's, the keys CaptureKeys')
     DraftViews.swift        the title field (a paste is the paste action: its own field
-                            editor), the note (DraftNote), date and
-                            link chips, clipboard hint, "Added: …" and key hints, shared
+                            editor), the note (DraftNote), the status,
+                            date and link pills (DraftPills), clipboard hint, "Added: …" and key hints, shared
                             by the capture panel and the ⌘N card (one implementation)
     Links.swift             starting a link title fetch, opening a link (both with drive seams)
     Settings.swift          the hotkey's name and default, Settings, Appearance, Launch at
@@ -60,7 +60,7 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
                             task command; each returns its store writes and its undo step
     Tasks.swift             TaskRecord, StoreChange, UndoStep, ListEffect: what ListState
                             reads and returns
-    Drafts.swift            CaptureDraft (a new task's text, date and link chips, the link's
+    Drafts.swift            CaptureDraft (a new task's text, status, date and link pills, the link's
                             title and fetch, hints, save and add another; the panel and ⌘N)
                             and TitleDraft (an existing task's title)
     DatePopoverState.swift  the popover's field, presets and arrows

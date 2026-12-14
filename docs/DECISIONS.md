@@ -4,6 +4,18 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-14 (review of the keys fixes and the pills; coordinator decisions)
+
+- **A status set on a ⌘N card any way** (⌥⌘1–⌥⌘3, its circle, the pill) is the draft's, so the pill and the saved task agree (must-fix: the save used to drop all but the pill's). Undo on the card puts the draft's status and date back, only what the step changed.
+- **The draft is the truth for a ⌘N card's date**: ⌘T, ⇧⌘T and the pill set it; the save no longer takes the record's day (so ⌘T then the pill's x saves no date, as the pill says).
+- **No Command chord reaches the main window while a capture-panel pill's popover has the keys** (must-fix, defensive): the popover is its own window, so the panel's rule is carried out in the app's key monitor (`CaptureKeys.inPillPopover`); ⌘V, ⌘A, ⌘Z work in its field, ⌘↩ does nothing.
+- **The view's day in a ⌘N card's date pill is a chip** for ⌫ and the "Remove date" hint (⌘N in Today shows "Today" with its x).
+- **A second link through the pill replaces the first link's title** while it is still as the draft put it.
+- **The date popover on another row closes an open card first**, as the status and link popovers do; on the card's own pill it sets the draft only (pinned).
+- **What ⇧Return keeps** (coordinator decision): a picked or typed date carries over, as before; the status and the link do not; an emptied date pill does not carry "no date" (the next card starts from the view's day).
+- **An emptied date on a new task lands it in the Inbox** (x or No date), while Clear Date on a saved dated task sends it to Anytime (coordinator decision): a new task is not sorted yet; a saved one with a date was.
+- Shifted letters on a non-Latin layout do nothing, as on a Latin one (⇧D is the date popover). ⌘K and ⌃L checks take the real key code. Empty pills are drawn at the hints' 0.8 on glass (a person checks contrast). Each popover binding on the ⌘N card closes only its own popover; the panel's open pill is cleared when the panel hides.
+
 ## 2026-12-14 (user report: a click inside an open card closed it)
 
 - **Cause:** an open card (⌘N or saved) is drawn inside a List row. A click on the card's own space (padding, around or on the pills and chips) reached the List's table, which took the keys; the title's field editor let go, `controlTextDidEndEditing` asked `CardFields.closeIfLeft`, and 150 ms later no card field had the keys, so the card closed (an empty new task was discarded). Not new with the pills, but the pills made the card bigger and gave it more to click.

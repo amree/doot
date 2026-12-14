@@ -63,7 +63,7 @@ Tip: `make run` starts a debug build on a throwaway store (it sets `DOOT_STORE`)
 
 - Tasks are stored with SwiftData in the app's sandbox container, at `~/Library/Containers/dev.amree.doot.mac/Data/Library/Application Support/Doot/Doot.store`.
 - A due date is a calendar day, not a moment in time, so a task due Friday stays due Friday in any time zone.
-- A link's title comes from the clipboard when the browser provides one; otherwise Doot makes one request for the page's HTML only (no cookies, no images, cut off at `</head>`). In a task's link popover (⌘L) a page is fetched only when you paste a link into its field (⌘V, Edit > Paste, right-click or a drop) or press Get Page Title; never when you open it, type, undo or dictate. Local network addresses are never fetched, and the Fetch Link Titles switch turns fetching off.
+- A link's title comes from the clipboard when the browser provides one; otherwise Doot makes one request for the page's HTML only (no cookies, no images, cut off at `</head>`). In a task's link popover (⌘L) a page is fetched only when you paste a link into its field (⌘V, Edit > Paste, right-click or a drop) or press Get Page Title; never when you open it, type, undo or dictate. A link set through a new task's link pill on an empty title takes the site's name and fetches the page's title, as a typed link followed by a space does. Local network addresses are never fetched, and the Fetch Link Titles switch turns fetching off.
 - Deleted tasks are purged once they are 30 days old, checked at launch and when the day changes.
 - The rules (views, dates, the capture draft, link titles, undo) live in the `DootCore` package as plain types with unit tests; the app layer is SwiftUI, SwiftData and the capture panel.
 
