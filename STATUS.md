@@ -24,7 +24,7 @@ make install                                     # same, copied to /Applications
 
 ## Tests
 
-559 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`, 2026-12-14, with 1.1's Anytime and All). `make check` passes: those tests plus 29 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
+564 core tests (DootCore, Swift Testing) and 2 app tests pass (`make test`, 2026-12-14, with 1.1's Anytime and All). `make check` passes: those tests plus 29 drive scripts plus 5 relaunch scripts, for focus, key routing, the panel and menus. `make xcbuild` builds. Store screenshots: `docs/appstore/screenshots/1–7.png`.
 
 ## Still needs a human
 

@@ -21,7 +21,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ### Verified
 
-- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, Todo only, off on a new card, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 559 core tests and 2 app tests (the mapping test covers `leftInbox`).
+- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, Todo only, off on a new card, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 564 core tests and 2 app tests (the mapping test covers `leftInbox`).
 - [x] `make build`, `make xcbuild`, and `make preflight` on `make app APP=<scratch>` pass, with an "Unreleased" section in CHANGELOG (preflight reads the newest numbered heading). MARKETING_VERSION is still 1.0.0.
 - [x] Drive scripts updated in text for the new keys (`views.drive` walks ⌘1–⌘7, Done ⌘5, Recently Deleted ⌘7); **not run**.
 
@@ -36,6 +36,9 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] **Command chords under a capture-panel pill popover** (over another app): with the panel's date or link pill popover open, ⌘N, ⌘1, ⌘T, ⌘⌫, ⌘Q do nothing to the main window or Doot; ⌘V, ⌘A, ⌘Z work in the link field.
 - [ ] **Status on a ⌘N card by ⌥⌘1/⌥⌘2/⌥⌘3 or its circle** shows in the pill and is kept on Return; ⇧Return keeps a picked or typed date for the next task, not the status or link.
 - [ ] **Empty pills' contrast** ("Add date", "Add link" at 0.8 on the panel's glass and the card) in light and dark, with Increase Contrast.
+- [ ] **Click inside, then at once click another row** (or the search field): the card closes, keeping what was typed (grace 0.3 s, used once).
+- [ ] **The click recorder on cards and the panel** (a zero-distance drag gesture): pills, the status circle, row selection and drag-selecting text in the note still work, on a ⌘N card, a saved card and the capture panel.
+- [ ] **Undo on a ⌘N card**: pick 14 Dec on the pill, ⌘T, ⌘Z: 14 Dec; type "Pay rent mon", ⌘T, ⌘Z: Mon, "mon" tinted again; In progress on the pill, ⌥⌘3, ⌘Z: In progress; in Today type "x mon", ⌘T: ⌘Z gives Mon back. ⌘T on a ⌘N card in the Inbox keeps the card open.
 - [ ] **A click inside an open card never closes it** (user report 2026-12-14): on a ⌘N card and a saved task's card, click the padding, the space around the pills and chips, the hints, and each pill: the card stays, the title has the keys again (or the pill's popover opens); a click on another row or the sidebar still closes the card, keeping what was typed. In the capture panel the same clicks keep it open with the keys in the title.
 - [ ] **Pills on new tasks**: in the capture panel (over another app) and in a ⌘N card: the row shows Status, Add date, Add link; type "fri" and paste a link: the pills fill; click each pill: its popover opens on the draft, the panel stays up while it has the keys, Return/Esc in it gives the keys back to the title, a click in another app hides the panel; pick In progress and save: the task is in Today; the date pill's x on a typed date falls back to the view's day in Today, a second x empties it; the link pill on an empty title takes the host title; Tab still goes title → note; VoiceOver reads "Status, Todo", "Date, add date", "Link, add link". The panel's height is unchanged.
 - [ ] **⌃L**: on a selected row, an open card, a ⌘N card and in the capture panel; in a card's title ⌃L no longer centres the selection.

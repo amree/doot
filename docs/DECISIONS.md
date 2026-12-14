@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-14 (review of the click fix and the pills fixes; coordinator decisions)
+
+- **A ⌘N card's status and date have one path: its draft** (must-fix; the smaller correct fix). A pill, ⌥⌘1–⌥⌘3, its circle, ⌘T, ⇧⌘T, ⇧⌘D and the date popover all set the draft, each as an undo step that holds the whole draft as it was (`UndoStep.Part.draft`), so undo puts back exactly what the user saw, a typed phrase read again included. The record waits for the save. The "draft follows the record" blocks of the pills fixes are gone (they let a stale record wipe a pill-picked or typed date on undo, and ⌘T in Today made no step at all). **Reverses two pinned behaviours:** ⌘T on a ⌘N card in the Inbox used to date the row, close the card and undo to no task; now the card stays open with the date, as a typed date does, and is kept in the Inbox on save. A ⌘T on a blank ⌘N card no longer leaves a dead "Undo Set Date" (review M2 nit closed). A pill pick is now an undo step too. A draft step whose card has closed does nothing (the step stays, as other steps on a gone task do).
+- **The click grace is 0.3 s, used once, set at mouse-down** (should-fix): 1 s kept the card open after a quick click on another row or the search field. Trade-off: a press inside the card held longer than 0.3 s before the field lets go is taken for leaving (the field lets go at the press, so in practice the check runs 150 ms after it). The press now covers the whole drawn card, its 12 pt overhang included.
+- **The chord guard under a capture-panel pill popover** acts only when the key window is that popover (a child of the panel), never the main window or Settings.
+- A click on the capture panel's padding while the note has the keys leaves them in the note.
+
 ## 2026-12-14 (review of the keys fixes and the pills; coordinator decisions)
 
 - **A status set on a ⌘N card any way** (⌥⌘1–⌥⌘3, its circle, the pill) is the draft's, so the pill and the saved task agree (must-fix: the save used to drop all but the pill's). Undo on the card puts the draft's status and date back, only what the step changed.
