@@ -27,6 +27,7 @@ On first launch the window opens on Today. `⌥Space` opens the capture panel fr
 - **Views:** Inbox (`⌘1`), Today (`⌘2`), Upcoming (`⌘3`), Anytime (`⌘4`), Done (`⌘5`) and All (`⌘6`), with counts in the sidebar. New tasks land in the Inbox until you sort them; every open task lives in exactly one of Inbox, Today, Upcoming and Anytime, and All shows them together. Today has In progress and Overdue sections; Upcoming runs from this week to later.
 - **Your own order:** drag tasks within a list (or `⌥⌘↑` `⌥⌘↓`) to put them in the order you want; dated lists keep their dates and order the tasks within each day.
 - **Sorting the Inbox:** `⇧⌘M` moves the selected tasks to Anytime (undated, sorted) and back; dragging rows onto Inbox or Anytime in the sidebar does the same. Giving a task a date sorts it too.
+- **Plan for Today:** `⌘T` (or T on the list) puts a task in Today without giving it a deadline, as Things' "When: Today"; it stays there until done, and `⌘T` again takes it off. A due date is still set with `⌘D`.
 - **Statuses:** Todo, In progress and Done. On the list, Space marks a task done and S opens the status picker (1, 2, 3); from the menu `⌥⌘1`, `⌥⌘2`, `⌥⌘3` set Todo, In progress, Done. Return opens a task as a card with its note.
 - **Linear's keys:** `⌘K` and `/` search, `C` adds a task, `G` then `I`, `E` or `X` go to Inbox, All or Recently Deleted, `?` shows every shortcut, `⌘C` copies the selected tasks, `⇧⌘D` clears a date.
 - **Search:** `⌘F` searches titles, notes and links, finished tasks included.

@@ -11,6 +11,10 @@ struct DatePopover: View {
     let calendar: Calendar
     let pick: (Date?) -> Void
     let close: () -> Void
+    /// Plan for Today (⌘T), a toggle, where the owner offers it (the window's
+    /// tasks; not the capture panel's draft in 1.1).
+    var plan: (() -> Void)?
+    var planned = false
     @State private var text = ""
     @State private var state: DatePopoverState
     /// The calendar's day: the task's due day, else today. Set here, before
@@ -26,6 +30,10 @@ struct DatePopover: View {
         let due = model.state.editor?.draft.flatMap { d in d.pillDue.map { $0.start(in: model.calendar) } } ?? item.flatMap(model.due)
         self.init(due: due, today: model.today, calendar: model.calendar, pick: { model.pickDate($0) },
                   close: { model.datePopoverID = nil })
+        if model.state.editor?.isNew != true {
+            plan = { model.togglePlanToday() }
+            planned = model.menuState.planned
+        }
     }
 
     /// Any owner: the capture panel's draft too.
@@ -91,6 +99,22 @@ struct DatePopover: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { pick(presets[i].date) }
+            }
+
+            // The plan, beside the deadline (one deadline, one plan; DECISIONS 2026-12-15).
+            if let plan {
+                Button(action: plan) {
+                    HStack {
+                        Label(planned ? "Remove from Today" : "Plan for Today", systemImage: planned ? "sun.max.fill" : "sun.max")
+                        Spacer()
+                        KeyHint(keys: ["⌘T"])
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 14)
+                .frame(height: 28)
+                .accessibilityLabel(planned ? "Remove from Today" : "Plan for Today")
             }
 
             Divider().padding(.vertical, 6).padding(.horizontal, 10)

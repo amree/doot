@@ -108,9 +108,13 @@ public enum DateRules {
     /// under a Done day or Today header the header already says the date,
     /// except for a row `kept` in place there whose date is elsewhere.
     public static func rowDueText(_ due: Date?, status: Status, section: ListSection.Kind, view: ViewKind, now: Date,
-                                  calendar cal: Calendar, kept: Bool = false) -> (text: String, overdue: Bool)? {
+                                  calendar cal: Calendar, kept: Bool = false, planned: Bool = false) -> (text: String, overdue: Bool)? {
         guard view != .done else { return nil }
-        let headerSaysDate = !kept && {
+        // Planned for today with no due date: says so (a due date wins).
+        if planned, due == nil { return ("Planned", false) }
+        // A planned task's own due date is not the header's: it shows (a
+        // planned task due Friday says "Fri" in Today).
+        let headerSaysDate = !kept && !(planned && due != nil) && {
             switch section {
             case .day, .today: true
             default: false
@@ -126,13 +130,14 @@ public extension DateRules {
     /// "Today", "Sat", "Mon 4 Jan"), "Inbox" for no date, "Anytime" once
     /// sorted out of it, and the completion day under Done ("Wed 9 Dec").
     static func searchRowText(_ due: Date?, status: Status, completedAt: Date?, section: ListSection.Kind,
-                              leftInbox: Bool = false, now: Date, calendar cal: Calendar) -> (text: String, overdue: Bool)? {
+                              leftInbox: Bool = false, planned: Bool = false, now: Date,
+                              calendar cal: Calendar) -> (text: String, overdue: Bool)? {
         if section == .done {
             guard let completedAt else { return nil }
             let thisYear = cal.isDate(completedAt, equalTo: now, toGranularity: .year)
             return (format(completedAt, thisYear ? "EEE d MMM" : "EEE d MMM yyyy", cal), false)
         }
-        guard due != nil else { return (leftInbox ? "Anytime" : "Inbox", false) }
+        guard due != nil else { return (planned ? "Planned" : leftInbox ? "Anytime" : "Inbox", false) }
         return dueText(due, status: status, headerSaysDate: false, now: now, calendar: cal)
     }
 }
@@ -150,7 +155,8 @@ public enum RowLabel {
         case .todo: "to do"
         }
         let dueLabel = daysLeft.map { ", deleted, \(RecentlyDeleted.daysLeftText($0)) left" } ?? due.map { d in
-            completed ? ", completed \(d)" : d == "Inbox" ? ", in Inbox" : d == "Anytime" ? ", in Anytime" : d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
+            completed ? ", completed \(d)" : d == "Inbox" ? ", in Inbox" : d == "Anytime" ? ", in Anytime" :
+                d == "Planned" ? ", planned for today" : d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
                 : d == "No date" ? ", no date" : ", due \(d.lowercased())"
         } ?? ""
         return "\(title), \(word)\(dueLabel)\(hasNote ? ", has note" : "")\(hasLink ? ", has link" : "")"

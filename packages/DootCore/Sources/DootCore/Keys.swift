@@ -11,7 +11,7 @@ import Foundation
 /// a second goes to a view.
 public struct ListKeys: Equatable, Sendable {
     public enum Command: Equatable, Sendable {
-        case toggleDone, down, up, dueToday, datePopover, openLink, statusPopover, newTask, search, shortcuts, recover
+        case toggleDone, down, up, planToday, datePopover, openLink, statusPopover, newTask, search, shortcuts, recover
         /// G then a letter: show this view.
         case show(ViewKind)
         /// G alone: waiting for the second key.
@@ -61,7 +61,7 @@ public struct ListKeys: Equatable, Sendable {
     static let goTo: [String: ViewKind] = ["i": .inbox, "e": .all, "x": .deleted]
 
     static let single: [String: Command] = [
-        " ": .toggleDone, "j": .down, "k": .up, "t": .dueToday, "d": .datePopover, "D": .datePopover, "o": .openLink,
+        " ": .toggleDone, "j": .down, "k": .up, "t": .planToday, "d": .datePopover, "D": .datePopover, "o": .openLink,
         "s": .statusPopover, "c": .newTask, "/": .search, "?": .shortcuts, "#": .recover,
     ]
 

@@ -197,7 +197,7 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Mark as Todo | `⌥⌘1` | M | Task menu. Was `⌥⌘K`. |
 | Status… | `S` or `⇧⌘S` | L / M | The status popover (PLAN 3.5): `1` `2` `3` pick Todo, In progress, Done; `↓` `↑` and Return; `Esc` cancels. Acts on the selection or the open card, one undo step. `⇧⌘S` is Save As in the HIG, which Doot does not have. |
 | Set date… | `⌘D` (`D`, `⇧D`) | M | Opens the date popover on the selected row or open card. `⇧D` is Linear's; `⌘D` was Linear's until 2021 and is the HIG's Duplicate, which Doot does not have. Was `⇧⌘D` (decided 2026-12-10) until 2026-12-14. |
-| Due today | `⌘T` (`T`) | M | Turn off window tabbing so `⌘T` is not "New Tab". |
+| Plan for today (toggle) | `⌘T` (`T`) | M | Since 1.1 (2026-12-15), Things' meaning: plan the selection for today, or take it off Today. "Due today" is the date popover's Today preset. Window tabbing stays off so `⌘T` is not "New Tab". |
 | Due tomorrow | `⇧⌘T` | M | |
 | Clear date (move to Anytime) | `⇧⌘D` | M | Linear's remove-due-date per cheat sheets only (tier C); was `⇧⌘I` until 2026-12-14. Since 1.1 a task that had a date is sorted, so it goes to Anytime, not back to the Inbox. |
 | Move to Anytime / Move to Inbox | `⇧⌘M` | M | Task menu, one item that toggles (Things' Move is `⇧⌘M`; no clash in this map or the system's: `⌘M` minimises, `⇧⌘M` is free). In the Inbox it moves the selection to Anytime, in Anytime back to the Inbox; in All it toggles undated tasks. Off elsewhere and during a search. Dragging rows onto the Inbox or Anytime sidebar item does the same (1.1). |
@@ -229,7 +229,7 @@ Space, `S`, `T`, `D`, `O`, Return and the Task menu do nothing on a deleted task
 | Edit the title | type | E | The title field has focus on open, cursor at the end. |
 | Title to note and back | `Tab` or `↓`; `⇧Tab`, or `↑` on the note's first line | E, C | Part 5, 3. Text-field keys, not menu equivalents: the list's `↑` `↓` move the selection only while the list has focus. |
 | Change status | `⇧⌘S`, `⌥⌘1`, `⌥⌘2`, `⌥⌘3` | E | `⇧⌘S` opens the status popover on the status chip; the chip opens it too. |
-| Change date | `⌘D`, `⌘T`, `⇧⌘T`, `⇧⌘D` | E | `⌘D` opens the popover anchored to the date chip. |
+| Change date | `⌘D`, `⇧⌘T`, `⇧⌘D`; plan with `⌘T` | E | `⌘D` opens the popover anchored to the date chip. |
 | Open link | `⌘O` | E | |
 | Edit link | `⌘L`, or a click on the link chip | E | The link popover; Return saves, Esc cancels. |
 | Close | `⌘↩` | E | Closes and keeps the changes (PLAN.md 8.2). `⌘Z` after closing reverts them. The row stays selected. |
@@ -468,7 +468,7 @@ Where Doot's commands go:
 | File | New Task `⌘N` · Open Task (no key equivalent; Return is handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete, Select All · Find > Search `⌘F` |
 | View | Inbox, Today, Upcoming, Done `⌘1`–`⌘4` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Enter Full Screen `⌃⌘F` |
-| Task | Status… `⇧⌘S`, Mark as Todo `⌥⌘1`, Mark as In Progress `⌥⌘2`, Mark as Done `⌥⌘3` · Set Date… `⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘D` · Edit Link… `⌘L` · Move to Anytime / Inbox `⇧⌘M` · Reschedule Overdue `⇧⌘R` (2026-12-14) |
+| Task | Status… `⇧⌘S`, Mark as Todo `⌥⌘1`, Mark as In Progress `⌥⌘2`, Mark as Done `⌥⌘3` · Set Date… `⌘D`, Plan for Today `⌘T` (1.1), Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘D` · Edit Link… `⌘L` · Move to Anytime / Inbox `⇧⌘M` · Reschedule Overdue `⇧⌘R` (2026-12-14) |
 | Window | Minimize, Zoom · Bring All to Front · Today (the main window) `⌘0` |
 | Help | Doot Help · Keyboard Shortcuts `⌘/` |
 

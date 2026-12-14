@@ -94,8 +94,8 @@ key cmd+shift+d
 expect due "ENG-482 Fix webhook retry" none
 expect undo "Undo Clear Date"
 key t
-expect due "ENG-482 Fix webhook retry" 2026-12-10
-expect undo "Undo Set Date"
+expect undo "Undo Plan for Today"
+key cmd+z
 key opt+cmd+2
 expect todo "ENG-482 Fix webhook retry"
 expect undo "Undo Mark as Todo"

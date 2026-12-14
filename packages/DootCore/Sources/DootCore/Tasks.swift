@@ -25,12 +25,27 @@ public struct TaskRecord: Identifiable, Equatable, Sendable {
     /// Its place among the tasks with its due day, once moved by hand
     /// (`ListRules.orderKey`); nil: by creation time, as before manual order.
     public var sortIndex: Double?
+    /// The day it is planned for (Things' "When"; DECISIONS 2026-12-15: one
+    /// deadline, one plan): on or before today it is in Today, whatever its
+    /// due date. nil = not planned. 1.1 sets only today ("Plan for Today").
+    public var plannedDay: CalendarDay?
 
     public init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
                 createdAt: Date, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil, leftInbox: Bool = false,
-                sortIndex: Double? = nil) {
+                sortIndex: Double? = nil, plannedDay: CalendarDay? = nil) {
         (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt, self.note, self.deletedAt,
          self.leftInbox, self.sortIndex) = (id, title, status, due, url, createdAt, completedAt, note, deletedAt, leftInbox, sortIndex)
+        self.plannedDay = plannedDay
+    }
+
+    /// Plan it for `day`, or unplan it (nil). Planning sorts it out of the
+    /// Inbox; unplanning an undated task leaves it in Anytime, as clearing a
+    /// date does. Another group: its hand-made place goes.
+    public mutating func setPlanned(_ day: CalendarDay?) {
+        guard day != plannedDay else { return }
+        leftInbox = true
+        leaveGroup()
+        plannedDay = day
     }
 
     /// Its manual-order key (`ListRules.orderKey`).
@@ -53,8 +68,12 @@ public struct TaskRecord: Identifiable, Equatable, Sendable {
     /// 2026-12-14). Undo puts the old key back with the record.
     public mutating func leaveGroup() { sortIndex = nil }
 
-    public mutating func setStatus(_ new: Status, now: Date) {
+    public mutating func setStatus(_ new: Status, now: Date, calendar: Calendar? = nil) {
         guard new != status else { return }
+        // Done clears the plan (DECISIONS 2026-12-15): reopened after the
+        // day it was finished, it is not in Today for an old plan. The same
+        // day (Space twice) it keeps it, so it stays where it was.
+        if status == .done, let done = completedAt, let cal = calendar, !cal.isDate(done, inSameDayAs: now) { plannedDay = nil }
         status = new
         completedAt = new == .done ? now : nil
     }

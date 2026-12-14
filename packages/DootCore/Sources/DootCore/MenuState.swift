@@ -25,11 +25,14 @@ public struct MenuState: Equatable, Sendable {
     /// Task > Move Up / Move Down (⌥⌘↑ ⌥⌘↓) have somewhere to go (`ListState.canShift`).
     public var canMoveUp: Bool
     public var canMoveDown: Bool
+    /// Every target is planned for today: the item reads "Remove from Today".
+    public var planned: Bool
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
                 popover: Bool = false, hasLink: Bool = false, searching: Bool = false, deletedCount: Int = 0,
                 confirming: Bool = false, moveTo: ViewKind? = nil, editingNew: Bool = false, canMoveUp: Bool = false,
-                canMoveDown: Bool = false) {
+                canMoveDown: Bool = false, planned: Bool = false) {
+        self.planned = planned
         self.editingNew = editingNew
         (self.canMoveUp, self.canMoveDown) = (canMoveUp, canMoveDown)
         (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching, self.deletedCount,
@@ -84,6 +87,9 @@ public struct MenuState: Equatable, Sendable {
     public var openLinkEnabled: Bool { hasLink && !popover && !confirming }
     /// Edit > Copy Link (⌥⌘C): the target has a link.
     public var copyLinkEnabled: Bool { hasLink && !popover && !confirming }
+
+    /// Task > Plan for Today (⌘T), a toggle.
+    public var planTitle: String { planned ? "Remove from Today" : "Plan for Today" }
 
     /// Task > Move Up / Move Down: off under a popover or a sheet too.
     public var moveUpEnabled: Bool { canMoveUp && !popover && !confirming }

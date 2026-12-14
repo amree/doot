@@ -145,7 +145,7 @@ public struct ListState: Equatable, Sendable {
     func info(_ t: TaskRecord) -> TaskInfo {
         TaskInfo(id: t.id, status: t.status, due: t.due?.start(in: calendar), createdAt: t.createdAt,
                  completedAt: t.completedAt, keptIn: keptNew[t.id], deletedAt: t.deletedAt, leftInbox: t.leftInbox,
-                 sortIndex: t.sortIndex)
+                 sortIndex: t.sortIndex, planned: t.plannedDay?.start(in: calendar))
     }
 
     /// The sections of a view (this one by default, or the search results
@@ -190,7 +190,8 @@ public struct ListState: Equatable, Sendable {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
                   popover: popoverOpen, hasLink: !links(tasks).isEmpty, searching: isSearching,
                   deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil, moveTo: moveDestination(tasks),
-                  editingNew: editor?.isNew == true, canMoveUp: canShift(by: -1, tasks), canMoveDown: canShift(by: 1, tasks))
+                  editingNew: editor?.isNew == true, canMoveUp: canShift(by: -1, tasks), canMoveDown: canShift(by: 1, tasks),
+                  planned: targetsPlanned(tasks))
     }
 
     // MARK: Navigation and clock
@@ -623,6 +624,35 @@ public struct ListState: Equatable, Sendable {
     /// ⌥⌘1, the context menu, the status popover.
     public mutating func setStatus(_ new: Status, _ ids: Set<UUID>? = nil, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { $0.setStatus(new, ids, now: now, &$1) }
+    }
+
+    /// Planned for today or a day gone by (it shows in Today for it).
+    public func isPlanned(_ t: TaskRecord) -> Bool {
+        t.plannedDay.map { $0.start(in: calendar) < ViewRules.tomorrow(now: today, calendar: calendar) } ?? false
+    }
+
+    /// Whether every target is planned: the menu item then reads "Remove from Today".
+    public func targetsPlanned(_ tasks: [TaskRecord]) -> Bool {
+        let t = targets(nil, tasks)
+        return !t.isEmpty && t.allSatisfy(isPlanned)
+    }
+
+    /// ⌘T, bare T, Task > Plan for Today, the date popover's row: plan the
+    /// targets for today, or, when all are planned already, unplan them
+    /// (Things' "When: Today"; DECISIONS 2026-12-15). One undo step. A
+    /// started task is not planned by being started.
+    public mutating func togglePlanToday(_ ids: Set<UUID>? = nil, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            s.datePopoverID = nil
+            var items = s.targets(ids, w.tasks)
+            guard !items.isEmpty else { return }
+            let unplan = items.allSatisfy(s.isPlanned)
+            let day = unplan ? nil : CalendarDay(s.today, calendar: s.calendar)
+            items = items.filter { $0.plannedDay != day }
+            for i in items.indices { items[i].setPlanned(day) }
+            guard !items.isEmpty else { return }
+            s.change(items, name: unplan ? "Remove from Today" : "Plan for Today", &w)
+        }
     }
 
     /// ⌘T, ⇧⌘T, ⇧⌘D, the date popover.
@@ -1077,7 +1107,7 @@ public struct ListState: Equatable, Sendable {
             let status = back ? Status.inProgress : new
             if status == .inProgress, [.inbox, .upcoming, .anytime].contains(view), visible.contains(id) { keptInPlace.insert(id) }
             if status == .todo { keptInPlace.remove(id) }
-            items[i].setStatus(status, now: now)
+            items[i].setStatus(status, now: now, calendar: calendar)
             // Another section: the hand-made place goes, at once, or when a
             // row kept in place here leaves (user decision 2026-12-15).
             if orderGroup(items[i]) != groupBefore {

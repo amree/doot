@@ -73,7 +73,7 @@ key cmd+return
 expect editing none
 expect focus list
 expect selected "Renew car insurance"
-# ⌘T makes it due today: the row leaves Upcoming and the card closes.
+# ⌘T plans it for today (1.1): the row leaves Upcoming and the card closes.
 key return
 key cmd+t
 expect editing none

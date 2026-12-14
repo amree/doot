@@ -258,6 +258,10 @@ final class ListModel {
     /// ⌘T, ⇧⌘T, ⇧⌘D. Stored as the calendar day.
     func setDue(_ date: Date?, _ ids: Set<UUID>? = nil) { apply(state.setDue(day(date), ids, records())) }
     func dueToday() { setDue(today) }
+    /// ⌘T, bare T, Task > Plan for Today: a toggle (`ListState.togglePlanToday`).
+    func togglePlanToday(_ ids: Set<UUID>? = nil) { apply(state.togglePlanToday(ids, records())) }
+    /// Planned for today (or a day gone by): its row says "Planned".
+    func isPlanned(_ t: TodoItem) -> Bool { state.isPlanned(t.record) }
     func dueTomorrow() { setDue(ViewRules.tomorrow(now: today, calendar: calendar)) }
     func rescheduleOverdue() { apply(state.rescheduleOverdue(records())) }
     func openDatePopover(_ id: UUID? = nil) { apply(state.openDatePopover(id, records())) }

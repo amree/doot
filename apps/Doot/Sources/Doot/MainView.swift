@@ -466,7 +466,7 @@ struct TaskList: View {
                 case .toggleDone: model.toggleDone()
                 case .down: model.moveSelection(by: 1)
                 case .up: model.moveSelection(by: -1)
-                case .dueToday: model.dueToday()
+                case .planToday: model.togglePlanToday()
                 case .datePopover: model.openDatePopover()
                 case .openLink: model.openLinks()
                 case .statusPopover: model.openStatusPopover()
@@ -606,11 +606,11 @@ struct TaskRow: View {
         if let left = daysLeft { return (RecentlyDeleted.daysLeftText(left), false) }
         if model.isSearching {
             return DateRules.searchRowText(model.due(item), status: item.status, completedAt: item.completedAt, section: section,
-                                           leftInbox: item.leftInbox,
+                                           leftInbox: item.leftInbox, planned: model.isPlanned(item),
                                            now: model.today, calendar: model.calendar)
         }
         return DateRules.rowDueText(model.due(item), status: item.status, section: section, view: model.view, now: model.today,
-                                    calendar: model.calendar, kept: model.state.isKeptInPlace(item.id))
+                                    calendar: model.calendar, kept: model.state.isKeptInPlace(item.id), planned: model.isPlanned(item))
     }
 
     private var daysLeft: Int? {

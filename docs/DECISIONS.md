@@ -4,6 +4,19 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (planned day: Things' "When"; one deadline, one plan)
+
+**User decision (revised after the Fable workflow review):** one new field, `plannedDay` (nil = not planned), lightweight migration. 1.1 offers only "Plan for Today". **Reopens "one date per task"** (M4.5 and the Things table): a task now has one deadline and one plan.
+- **Home:** In progress is Today; then planned for today or a day gone by is Today (it rolls over; being planned never makes it overdue); then the due rules as before. A planned task past its due date is under Overdue.
+- **Planning** sorts a task out of the Inbox; taking an undated task off Today leaves it in Anytime (as clearing a date does); either drops its hand-made place. Recover keeps the plan. Starting a task never plans it.
+- **Keys:** ⌘T and bare T toggle Plan for Today (Things' meaning): plan the selection, or take it off Today when all of it is planned (Task menu "Plan for Today" / "Remove from Today"; one undo step). "Due today" becomes the date popover's Today preset (⌘D, then Return). **⇧⌘T stays Due Tomorrow** (decided by Claude: a clear due-date key, and item 6 uses it on overdue rows).
+
+**Decided by Claude, user may revisit:**
+- **Planned tasks merge into Today's own section** (no section of their own): Today stays In progress, Overdue, Today. A planned row says "Planned" unless it has a due date, which wins: its date shows even under the Today header ("Fri 18"), nothing when it is due today, "2d late" when late. Search says "Planned"; VoiceOver "planned for today".
+- **"Done clears the plan" when its day is over:** marking Done keeps `plannedDay` (so Space twice the same day leaves the task where it was), and reopening it on a later day clears the plan, so an old Done task never comes back into Today for an old plan.
+- **The date popover has a "Plan for Today ⌘T" row** for the window's tasks (the property standard's popover for the plan); the capture panel's draft and a ⌘N card have none in 1.1 (⌘T on a ⌘N card plans its row, and a row whose plan moves it out of the view closes the card, as a date change did before the pills).
+- Typing "today" in a new task stays a due date.
+
 ## 2026-12-15 (dragging rows: the sidebar target and the drag picture)
 
 - **Cause of the report** (Anytime often not lighting up with the cursor in the middle of its row): the drop target was the row's label (icon and text), not the row, so only part of the row's height and the text's width took the drop. **Fix:** one drop target for the whole sidebar list; the row whose centre is nearest the cursor (within half a row) takes the drop, if it is the Inbox or Anytime (`DropRules.sidebarTarget`, tested for the top, middle and bottom of a row); its whole row lights up; nothing else does.

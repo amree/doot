@@ -58,12 +58,15 @@ public struct TaskInfo: Equatable, Sendable {
     public var leftInbox: Bool
     /// Its manual place (`TaskRecord.sortIndex`).
     public var sortIndex: Double?
+    /// The start of the day it is planned for (`TaskRecord.plannedDay`).
+    public var planned: Date?
 
     public init(id: UUID, status: Status, due: Date?, createdAt: Date, completedAt: Date?, keptIn: ViewKind? = nil,
-                deletedAt: Date? = nil, leftInbox: Bool = false, sortIndex: Double? = nil) {
+                deletedAt: Date? = nil, leftInbox: Bool = false, sortIndex: Double? = nil, planned: Date? = nil) {
         (self.id, self.status, self.due, self.createdAt, self.completedAt, self.keptIn, self.deletedAt, self.leftInbox) =
             (id, status, due, createdAt, completedAt, keptIn, deletedAt, leftInbox)
         self.sortIndex = sortIndex
+        self.planned = planned
     }
 }
 
@@ -174,6 +177,9 @@ public enum ViewRules {
         if let view = t.keptIn { return view }
         let started = t.status == .inProgress || (t.status == .done && kept.contains(t.id))
         if started, !keptInPlace.contains(t.id) { return .today }
+        // Planned for today or a day gone by: Today (it rolls over; being
+        // planned never makes it overdue; its due date still can).
+        if let planned = t.planned, planned < tomorrow(now: now, calendar: cal) { return .today }
         guard let due = t.due else { return t.leftInbox ? .anytime : .inbox }
         return due < tomorrow(now: now, calendar: cal) ? .today : .upcoming
     }

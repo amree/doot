@@ -70,7 +70,7 @@ import Testing
         #expect(press(" ") == .toggleDone)
         #expect(press("j") == .down)
         #expect(press("k") == .up)
-        #expect(press("t") == .dueToday)
+        #expect(press("t") == .planToday)
         #expect(press("d") == .datePopover)
         #expect(press("o") == .openLink)
         #expect(press("s") == .statusPopover)
@@ -141,7 +141,7 @@ import Testing
         #expect(k.press("x", editing: false, popover: false, now: t0 + 0.2) == .show(.deleted))
         // Only those three: G T is not Today (Linear's teams).
         #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
-        #expect(k.press("t", editing: false, popover: false, now: t0 + 0.2) == .dueToday)
+        #expect(k.press("t", editing: false, popover: false, now: t0 + 0.2) == .planToday)
         // Too late: I alone does nothing.
         #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
         #expect(k.press("i", editing: false, popover: false, now: t0 + 1.5) == nil)

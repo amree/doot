@@ -330,7 +330,9 @@ struct TaskCommands: Commands {
             Button("Set Date…") { model.openDatePopover() }
                 .keyboardShortcut("d")
                 .disabled(none)
-            Button("Due Today") { model.dueToday() }
+            // Things' ⌘T: plan for today, or take it off Today (DECISIONS
+            // 2026-12-15). "Due today" is the date popover's Today preset.
+            Button(state.planTitle) { model.togglePlanToday() }
                 .keyboardShortcut("t")
                 .disabled(none)
             Button("Due Tomorrow") { model.dueTomorrow() }

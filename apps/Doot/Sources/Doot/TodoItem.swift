@@ -30,10 +30,13 @@ final class TodoItem {
     /// nil: by creation time. Optional: a lightweight migration that keeps
     /// every older list in the order it had.
     var sortIndex: Double?
+    /// The day it is planned for as yyyymmdd (`CalendarDay`), nil = not
+    /// planned (1.1, Things' "When"). Optional: a lightweight migration.
+    var plannedDayRaw: Int?
 
     init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
          createdAt: Date = .now, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil, leftInbox: Bool = false,
-         sortIndex: Double? = nil) {
+         sortIndex: Double? = nil, plannedDay: CalendarDay? = nil) {
         self.id = id
         self.title = title
         self.statusRaw = status.rawValue
@@ -45,6 +48,12 @@ final class TodoItem {
         self.deletedAt = deletedAt
         self.leftInbox = leftInbox
         self.sortIndex = sortIndex
+        self.plannedDayRaw = plannedDay?.rawValue
+    }
+
+    var plannedDay: CalendarDay? {
+        get { plannedDayRaw.flatMap(CalendarDay.init(rawValue:)) }
+        set { plannedDayRaw = newValue?.rawValue }
     }
 
     var status: Status {
@@ -61,17 +70,18 @@ extension TodoItem {
     convenience init(_ r: TaskRecord) {
         self.init(id: r.id, title: r.title, status: r.status, due: r.due, url: r.url, createdAt: r.createdAt,
                   completedAt: r.completedAt, note: r.note, deletedAt: r.deletedAt, leftInbox: r.leftInbox,
-                  sortIndex: r.sortIndex)
+                  sortIndex: r.sortIndex, plannedDay: r.plannedDay)
     }
 
     /// Every field, as `ListState` reads it and undo puts it back.
     var record: TaskRecord {
         TaskRecord(id: id, title: title, status: status, due: due, url: url, createdAt: createdAt, completedAt: completedAt,
-                   note: note, deletedAt: deletedAt, leftInbox: leftInbox, sortIndex: sortIndex)
+                   note: note, deletedAt: deletedAt, leftInbox: leftInbox, sortIndex: sortIndex, plannedDay: plannedDay)
     }
 
     func apply(_ r: TaskRecord) {
         (title, statusRaw, due, url, createdAt, completedAt, note, deletedAt, leftInbox, sortIndex) =
             (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt, r.note, r.deletedAt, r.leftInbox, r.sortIndex)
+        plannedDay = r.plannedDay
     }
 }

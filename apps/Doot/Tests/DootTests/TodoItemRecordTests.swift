@@ -9,7 +9,7 @@ import Testing
 /// ⌘Z (refactor review should-fix 2), so both sides must list the same fields.
 @Suite struct TodoItemRecordTests {
     /// Stored names that differ from the record's.
-    let renamed = ["statusRaw": "status", "dueDay": "due"]
+    let renamed = ["statusRaw": "status", "dueDay": "due", "plannedDayRaw": "plannedDay"]
 
     @Test func everyStoredFieldIsInTheRecord() throws {
         let stored = Set(Schema([TodoItem.self]).entities.first!.properties.map { renamed[$0.name] ?? $0.name })
@@ -23,7 +23,7 @@ import Testing
                            url: URL(string: "https://example.com/a"), createdAt: Date(timeIntervalSince1970: 1_000),
                            completedAt: Date(timeIntervalSince1970: 2_000), note: "Ask for Dev\nQuote Q-2291",
                            deletedAt: Date(timeIntervalSince1970: 4_000), leftInbox: true,
-                           sortIndex: 12.5)
+                           sortIndex: 12.5, plannedDay: CalendarDay(year: 2026, month: 12, day: 15))
         let item = TodoItem(r)
         container.mainContext.insert(item)
         try container.mainContext.save()
@@ -32,6 +32,7 @@ import Testing
         (changed.title, changed.status, changed.due, changed.url, changed.createdAt, changed.completedAt, changed.note,
          changed.deletedAt, changed.leftInbox, changed.sortIndex) =
             ("Other", .inProgress, nil, nil, Date(timeIntervalSince1970: 3_000), nil, "", nil, false, nil)
+        changed.plannedDay = nil
         item.apply(changed)
         #expect(item.record == changed)
         let fetched = try container.mainContext.fetch(FetchDescriptor<TodoItem>()).first!
