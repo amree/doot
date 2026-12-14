@@ -169,6 +169,8 @@ The realistic picture: the Linear, Slack and Basecamp desktop apps are web views
 
 ## 5. Link title resolution
 
+**Service icons (1.1, user decision 2026-12-14).** A link to GitHub, Basecamp, Google Docs, Sheets or Slides, Linear or Slack shows that service's mark instead of the chain, on the row's host label, the card's link chip, a new task's link pill and the link popover. The marks are bundled template images (Simple Icons, CC0; THIRD-PARTY-NOTICES.md), matched from the link's host and path by `LinkService` (exact host or a dot-suffix; on docs.google.com only /document, /spreadsheets, /presentation). Nothing is fetched for them. VoiceOver says "GitHub link" and so on, else "Link".
+
 Goal: a pasted URL becomes a usable title within a second or so, and the user can always overwrite it.
 
 **Order of attempts**
@@ -602,7 +604,7 @@ Colour: indigo (#5B5BD6) as the single brand and accent colour, on a neutral bac
 | Today | `sun.max` |
 | Upcoming | `calendar` |
 | Done view | `checkmark.circle` |
-| Link chip | `link` |
+| Link chip | `link`, or the service's mark for GitHub, Basecamp, Google Docs, Sheets and Slides, Linear and Slack (1.1, section 5) |
 | Date chip | `calendar.badge.clock` |
 | Overdue | `exclamationmark.circle` |
 | New task | `plus` |

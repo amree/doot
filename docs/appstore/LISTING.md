@@ -82,6 +82,7 @@ Requires macOS 27 or later.
 - Privacy (Description's last paragraph, App Privacy, REVIEW_NOTES.md line 39, web/privacy.html line 76): add that a link pasted into a task's link popover, or its Get Page Title button, also fetches that one page's HTML; opening the popover or typing in it never does.
 - Store shots of the capture panel and the ⌘N card show the new pills row (Status, Add date, Add link): retake them for 1.1; the panel's description ("the date shows under the field") can mention the pills.
 - Store shots: `scripts/store-shots.drive`'s card shots (light and dark card-note) now show the "Add link" chip, and a ⌘N card has no date or link placeholder chips; retake them for 1.1.
+- Screenshots with GitHub, Linear, Basecamp or Slack links will show those services' icons (the demo seed has such links); that is fine for identification, but re-check the shots and mention nothing about the services in the text.
 - Screenshots: the sidebar now has Anytime and All; the seven shots show the 1.0 sidebar.
 - The website, deployed only after 1.1 is approved (`make site` would also publish the already regenerated `web/shortcuts.html`): `web/index.html` lines 161–165 ("Everything without a date", Done `⌘4`, Recently Deleted `⌘5`; add Anytime `⌘4` and All `⌘6`) and `web/support.html` line 74 (Recently Deleted `⌘5`, now `⌘7`).
 
