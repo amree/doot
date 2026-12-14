@@ -128,7 +128,7 @@ Offscreen the window is never key, so selection draws grey, the glass sidebar co
 
 `Doot --drive <script>` runs a script of key presses inside the app and prints the state after each step: whether the app and window are active, the first responder, the undo and redo titles, the view, the sidebar counts, whether the date popover is open, and every section header and row (`>` selected, `[x]` done, `[~]` in progress, `✎` open as a card, the due date). It then quits. A watchdog kills it if a step hangs. Every script starts with the main window at 900 x 600 (a saved frame never changes what it sees); `size` changes it. The clock is pinned to Thursday 10 December 2026 (it still ticks) and weeks start on Monday, so scripts do not depend on the day they run.
 
-The keys are real `NSEvent`s posted to the app's own event queue, so they take the same route as a person's: menu key equivalents first, then the focused list or text field (or the date popover's window while it is open), and the undo group closes after each one. Command shortcuts with Shift or Option are built from the key code through `CGEvent`, so their characters come from the keyboard layout as in a real press; without that, `⇧⌘K` and `⇧⌘Z` never matched their menu items. Nothing leaves the process, so no Accessibility or Input Monitoring permission is needed. Screenshots use `screencapture -l` on the window, or the window's screen area while a popover is open; both need Screen Recording for the terminal.
+The keys are real `NSEvent`s posted to the app's own event queue, so they take the same route as a person's: menu key equivalents first, then the focused list or text field (or a popover's window while it is open), and the undo group closes after each one. Command shortcuts with Shift or Option are built from the key code through `CGEvent`, so their characters come from the keyboard layout as in a real press; without that, `⇧⌘K` and `⇧⌘Z` never matched their menu items. Nothing leaves the process, so no Accessibility or Input Monitoring permission is needed. Screenshots use `screencapture -l` on the window, or the window's screen area while a popover is open; both need Screen Recording for the terminal.
 
 ```
 # comment
@@ -152,7 +152,7 @@ expect sections "In progress | Overdue | Today"   the section headers, top to bo
 expect counts 3 4 10              sidebar counts: Inbox, Today, Upcoming
 expect due "X" 2026-12-11         a task's due date (or: none); any view
 expect inprogress "X"             a row with this status (also done, todo)
-expect popover open / closed      the date popover
+expect popover open / closed      any popover (date, link or status)
 expect selected "Call the bank"   the only selected row (or: none)
 expect done "X" / expect todo "X" a row with this title and status
 expect missing "X"                no row has this title
@@ -222,7 +222,7 @@ Needs Xcode 27 and, for `make xcodeproj` and `make xcbuild`, [XcodeGen](https://
 - **The dependency pin and the default isolation are stated twice**, in `apps/Doot/Package.swift` and in `project.yml`. Change both.
 - **`DOOT_STORE`, `--snapshots` and `--drive` are compiled out of release builds.** Nothing outside the sandbox container may redirect a shipped build's data. `make preflight` checks it, but optimised Swift keeps strings of 15 bytes or less inline, so the three names alone prove nothing in a release binary; it also looks for two long literals from `Debug/` (see `scripts/preflight.sh`).
 - **Behaviour lives in DootCore, with unit tests** (user rule, 2026-12-10). The app adapts it: `ListModel` writes `ListState`'s effects to SwiftData and registers its undo steps; the views keep focus, scrolling and the panel. A drive script is for what only a real window shows.
-- **Every command is a menu item, and the list and menus call the same `ListModel` methods.** Bare keys (Space, ⌫, Return, J, K, P, T, D) are handled on the list only and never become menu key equivalents, so a text field always gets its letters.
+- **Every command is a menu item, and the list and menus call the same `ListModel` methods.** Bare keys (Space, ⌫, Return, J, K, T, D, ⇧D, O, S, C, /, ?, #, G sequences; `ListKeys`) are handled on the list only and never become menu key equivalents, so a text field always gets its letters.
 - **Undo is `ListState`'s, registered by `ListModel`, not SwiftData.** Each command returns one named `UndoStep`; `perform` returns its inverse. Do not also turn on `isUndoEnabled`.
 - **The store path is always explicit.** Never SwiftData's `default.store`, which an unsandboxed debug build would share with other apps.
 - **No main-window command fires while the capture panel is key.** `CapturePanel.performKeyEquivalent` does what `CaptureKeys.action` says: the text keys go to the field, every other Command key is swallowed. A new menu shortcut needs nothing; a new text shortcut for the field goes in `CaptureKeys`.
