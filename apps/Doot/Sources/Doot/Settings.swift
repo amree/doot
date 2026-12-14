@@ -124,13 +124,13 @@ struct SettingsView: View {
             if login.needsApproval {
                 Button("Open Login Items Settings…") { SMAppService.openSystemSettingsLoginItems() }
             }
-            Toggle(isOn: DockIcon.binding($showDockBadge)) {
-                Text("Show count on Dock icon")
-                Text("Tasks due today and overdue.")
-            }
             Toggle(isOn: $fetchLinkTitles) {
                 Text("Fetch link titles")
                 Text("Titles are fetched directly from the link’s site. Turn off to keep Doot fully offline.")
+            }
+            Toggle(isOn: DockIcon.binding($showDockBadge)) {
+                Text("Show count on Dock icon")
+                Text("The number Today shows in the sidebar.")
             }
         }
         .formStyle(.grouped)

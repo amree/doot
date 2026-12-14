@@ -4,19 +4,19 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
-## 2026-12-15 (task age on rows; confirmed by the user)
+## 2026-12-15 (task age on rows; the feature confirmed by the user)
 
 - **Rows in Anytime and All show how long ago the task was added** (`TaskAge`), grey metadata (subheadline, monospaced digits, the row's grey, white when selected) left of the due text, with "Added 10 Dec 2026" as its help tag. From `createdAt`, in calendar days (as Recently Deleted's days left), so it ticks over at midnight.
-- **Nothing in the first week**; then whole weeks up to two months ("1w" … "8w"), whole months ("2mo" … "11mo"), then years ("1y"). Weeks past two months read poorly ("23w"). Nothing if the clock moved back past the creation.
+- **Decided by Claude, the user may revisit: nothing in the first week**; then whole weeks up to two months ("1w" … "8w"), whole months ("2mo" … "11mo"), then years ("1y"). Weeks past two months read poorly ("23w"). A month or year is whole once the same day of the month comes round, a missing day (29 Feb, the 31st) on the day after: a task added on 29 Feb 2028 is "11mo" on 28 Feb 2029 and "1y" on 1 Mar (Foundation's month difference clamps and said "1y" a day early; review 2026-12-15). Nothing if the clock moved back past the creation.
 - **Only on open tasks, not in search results**: a Done row (still in All until the day ends) and a deleted one have none, and search rows say where a task lives instead (in either view).
 - **VoiceOver reads it last in the row's label**, "Call the bank, to do, has link, added 3 weeks ago" (`RowLabel.text`'s `added`): the row's own label replaces its children's, so a label on the text alone would never be read.
 
-## 2026-12-15 (Dock badge; confirmed by the user)
+## 2026-12-15 (Dock badge; the feature confirmed by the user)
 
-- **The Dock icon shows a count of open tasks due today or overdue** (`DockBadge`): not Done, not deleted, with a due day on or before today. By date only, so an In progress task with no date or a later one is not counted although it shows in Today; the badge says what is due, the Today count says what is in the view. Hidden at 0.
+- **The badge is Today's sidebar count, exactly** (user decision, 2026-12-15; supersedes the first build's due-only count, which left out In progress tasks with no date or a later one): due today, overdue, In progress whatever its date, and whatever Today gains later (planned days). `DockBadge.count` calls the sidebar's own `ListState.count(.today, …)`, never a parallel rule. Hidden at 0.
 - **`NSApp.dockTile.badgeLabel`, no notification permission.** The Dock tile's badge is plain AppKit; only a badge set through `UNUserNotificationCenter` needs the user's notification authorization, which Doot never asks for. Not yet seen in a running build (RELEASE, 1.1 hand list).
-- **When it is redrawn** (`DockIcon`): at launch, after every save (`ListModel.save`, which every task change goes through, the capture panel's and undo's too), on the same day-change notifications `ListModel` observes (day change, clock, time zone, coming back to the app), and when the switch flips. It reads the clock through `ListModel.now`, so it never waits for the list's own day change.
-- **A switch, "Show count on Dock icon", default on**, in Settings and as Doot > Show Count on Dock Icon (the switches' keyboard path, RESEARCH Part 2, 4). Launch at Login was in the same request and was dropped by the user.
+- **When it is redrawn** (`DockIcon`): at launch, after every save of the main model (`ListModel.save`, which every task change goes through, the capture panel's and undo's too; other models, as in snapshots, never touch it), whenever the main model's `ListState` changes (observation tracking: the day change, a task kept in place moving on), and when the switch flips. Each redraw fetches the tasks once; fine at a personal list's size.
+- **A switch, "Show count on Dock icon", default on**, in Settings and as Doot > Show Count on Dock Icon, after Launch at Login and Fetch Link Titles in both (the switches' keyboard path, RESEARCH Part 2, 4). Launch at Login was in the same request and was dropped by the user.
 
 ## 2026-12-14 (review of manual order; coordinator decisions)
 

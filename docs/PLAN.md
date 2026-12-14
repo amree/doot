@@ -342,7 +342,7 @@ Empty, with a link on the clipboard:
 
 ### 8.4 Settings
 
-One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, show count on Dock icon (on by default: open tasks due today or overdue on the Dock icon, none at 0; DECISIONS 2026-12-15), fetch link titles.
+One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, fetch link titles, show count on Dock icon (on by default: Today's sidebar count on the Dock icon, none at 0; DECISIONS 2026-12-15).
 
 ### 8.3.1 Notes (M6)
 

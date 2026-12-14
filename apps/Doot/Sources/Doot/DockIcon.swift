@@ -1,36 +1,49 @@
 import AppKit
 import DootCore
+import Observation
 import SwiftUI
 
-/// The count on the Dock icon (`DockBadge`: open tasks due today or
-/// overdue). `NSDockTile.badgeLabel` is plain AppKit: no notification
-/// permission (DECISIONS 2026-12-15). Set at launch, after every save
-/// (`ListModel.save`, which every change to a task goes through, the
-/// capture panel's too), at the day change, and when the switch flips.
+/// The count on the Dock icon: Today's sidebar count (`DockBadge`, user
+/// decision 2026-12-15). `NSDockTile.badgeLabel` is plain AppKit: no
+/// notification permission. Redrawn when the main window's model changes
+/// (its `ListState`: the day, a task kept in place), after each of its saves
+/// (`ListModel.save`, which every task change goes through, the capture
+/// panel's too), and when the switch flips.
 enum DockIcon {
     /// Settings' "Show count on Dock icon"; on unless switched off.
     static var enabled: Bool {
         UserDefaults.standard.object(forKey: Prefs.showDockBadge) as? Bool ?? true
     }
 
-    private static var observers: [NSObjectProtocol] = []
+    /// The model the badge follows, `ListModel.main` once started. Snapshot
+    /// and test models never touch the badge.
+    private static weak var model: ListModel?
 
-    static func start() {
+    static func start(_ model: ListModel) {
+        self.model = model
         update()
-        // The same day-change notifications `ListModel` listens to.
-        for name in [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange,
-                     NSApplication.didBecomeActiveNotification] {
-            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { update() }
-            })
+        track(model)
+    }
+
+    /// Any change to the model's state redraws the badge, as it redraws the
+    /// sidebar's Today count.
+    private static func track(_ model: ListModel) {
+        withObservationTracking { _ = model.state } onChange: {
+            DispatchQueue.main.async {
+                update()
+                track(model)
+            }
         }
     }
 
-    /// Reads the clock itself (through the model's, so a pinned one holds):
-    /// this may run before `ListModel` has seen the new day.
+    /// After a save: only the followed model's.
+    static func saved(_ model: ListModel) {
+        if model === self.model { update() }
+    }
+
     static func update() {
-        let model = ListModel.main
-        let count = DockBadge.count(model.allItems().map(\.record), now: model.now(), calendar: model.calendar)
+        guard let model else { return }
+        let count = DockBadge.count(model.allItems().map(\.record), state: model.state)
         NSApp.dockTile.badgeLabel = DockBadge.label(count: count, enabled: enabled)
     }
 
