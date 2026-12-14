@@ -21,7 +21,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ### Verified
 
-- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, Todo only, off on a new card, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 568 core tests and 2 app tests (the mapping test covers `leftInbox`).
+- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, Todo only, off on a new card, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 573 core tests and 2 app tests (the mapping test covers `leftInbox`).
 - [x] `make build`, `make xcbuild`, and `make preflight` on `make app APP=<scratch>` pass, with an "Unreleased" section in CHANGELOG (preflight reads the newest numbered heading). MARKETING_VERSION is still 1.0.0.
 - [x] Drive scripts updated in text for the new keys (`views.drive` walks ⌘1–⌘7, Done ⌘5, Recently Deleted ⌘7); **not run**.
 
@@ -37,7 +37,9 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] **Status on a ⌘N card by ⌥⌘1/⌥⌘2/⌥⌘3 or its circle** shows in the pill and is kept on Return; ⇧Return keeps a picked or typed date for the next task, not the status or link.
 - [ ] **Empty pills' contrast** ("Add date", "Add link" at 0.8 on the panel's glass and the card) in light and dark, with Increase Contrast.
 - [ ] **Service icons**: a row, a card chip and a new task's pill for each of GitHub (and a gist), Basecamp, Google Docs, Sheets, Slides, Linear, Slack (a workspace link and `slack://`), and a plain link (the chain), in light and dark and on a selected row (white); sized like the chain beside it, not heavier. VoiceOver: "GitHub link, github.com/…". App Review 5.2 (intellectual property): the marks only identify the linked service (THIRD-PARTY-NOTICES.md); be ready to say so.
-- [ ] **If App Review or Slack objects to Slack's mark** (Simple Icons removed it in 16.x): set `case .slack: nil` in `LinkService.assetName` (one line); Slack links then show the SF Symbol `number`.
+- [ ] **If App Review or Slack objects to Slack's mark** (taken from Simple Icons 15.0.0; removed in 16.0.0): set `case .slack: nil` in `LinkService.assetName` (one line) and update `LinkServiceTests.namesAndAssets`; Slack links then show the SF Symbol `number`.
+- [ ] **Read GitHub's and Slack's brand guidelines** before submitting 1.1 (the marks are their owners' trademarks; Simple Icons' CC0 does not cover the brands).
+- [ ] **Service icons, by eye** (from a bundled build, not `make run`, which draws the chain): their weight beside the text at 9, 10 and 12 pt; vertical alignment with the host text and the pill text; Docs, Sheets and Slides told apart at row size; the tint on a selected row (white), a dimmed row (an open card's list), a Done row and in Recently Deleted; a VoiceOver read-through of a row, a chip and a pill for each service; screenshots for 1.1 taken from a bundled build.
 - [ ] **Click inside, then at once click another row** (or the search field): the card closes, keeping what was typed (grace 0.3 s, used once).
 - [ ] **The click recorder on cards and the panel** (a zero-distance drag gesture): pills, the status circle, row selection and drag-selecting text in the note still work, on a ⌘N card, a saved card and the capture panel.
 - [ ] **Undo on a ⌘N card**: pick 14 Dec on the pill, ⌘T, ⌘Z: 14 Dec; type "Pay rent mon", ⌘T, ⌘Z: Mon, "mon" tinted again; In progress on the pill, ⌥⌘3, ⌘Z: In progress; in Today type "x mon", ⌘T: ⌘Z gives Mon back. ⌘T on a ⌘N card in the Inbox keeps the card open.
