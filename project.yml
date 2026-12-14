@@ -37,6 +37,9 @@ targets:
         excludes:
           - "Resources/Info.plist"
           - "Resources/*.entitlements"
+      # Shipped in the bundle so every copy carries the licences.
+      - path: THIRD-PARTY-NOTICES.md
+        buildPhase: resources
     dependencies:
       - package: DootCore
         product: DootCore

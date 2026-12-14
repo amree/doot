@@ -90,6 +90,17 @@ elif [ -n "$icns" ] && [ -f "$APP/Contents/Resources/${icns%.icns}.icns" ]; then
   ok "app icon ${icns%.icns}.icns"
 else bad "app icon not found (CFBundleIconName '$icon', CFBundleIconFile '$icns')"; fi
 
+# The links' service marks (DECISIONS 2026-12-14): a renamed or dropped imageset
+# would silently fall back to the chain, so every one must be in Assets.car.
+info="$( [ -f "$car" ] && assetutil --info "$car" 2>/dev/null )"
+missing=""
+for s in github basecamp googledocs googlesheets googleslides linear slack; do
+  grep -q "\"Name\" : \"service-$s\"" <<<"$info" || missing="$missing service-$s"
+done
+[ -z "$missing" ] && ok "service icons in Assets.car (7)" || bad "service icons missing from Assets.car:$missing"
+[ -f "$APP/Contents/Resources/THIRD-PARTY-NOTICES.md" ] && ok "THIRD-PARTY-NOTICES.md in Resources" \
+  || bad "THIRD-PARTY-NOTICES.md missing from Contents/Resources"
+
 # Debug-only switches must be compiled out. Scan all of Contents/MacOS: an
 # Xcode Debug build keeps its code in Doot.debug.dylib.
 # The three switches are 15 bytes or less, which optimised Swift keeps inline

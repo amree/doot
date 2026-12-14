@@ -68,6 +68,7 @@ app: ## assemble sandboxed, ad-hoc signed Doot.app
 	# SwiftPM resource bundles (KeyboardShortcuts' strings): Bundle.module looks in Contents/Resources.
 	cp -R $(APP_DIR)/.build/release/*.bundle $(APP)/Contents/Resources/
 	cp $(RES)/PrivacyInfo.xcprivacy $(APP)/Contents/Resources/
+	cp THIRD-PARTY-NOTICES.md $(APP)/Contents/Resources/
 	cp $(APP_DIR)/.build/release/Doot $(APP)/Contents/MacOS/Doot
 	codesign --force --sign - --options runtime --entitlements $(RES)/Doot.entitlements $(APP)
 	codesign --verify --deep --strict $(APP)
