@@ -76,7 +76,8 @@ public extension ViewRules {
             if ListRules.isVisible(status: t.status, completedAt: t.completedAt, now: now, calendar: cal) { live.append(t) }
             else { done.append(t) }
         }
-        live.sort { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, due: $1.due, createdAt: $1.createdAt) }
+        live.sort { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, sortIndex: $0.sortIndex,
+                                       due: $1.due, createdAt: $1.createdAt, sortIndex: $1.sortIndex) }
         done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
         return [ListSection(kind: .plain, ids: live.map(\.id)), ListSection(kind: .done, ids: done.map(\.id))]
             .filter { !$0.ids.isEmpty }

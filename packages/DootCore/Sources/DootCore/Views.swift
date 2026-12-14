@@ -56,11 +56,14 @@ public struct TaskInfo: Equatable, Sendable {
     public var deletedAt: Date?
     /// Sorted out of the Inbox: undated, it is in Anytime (`TaskRecord.leftInbox`).
     public var leftInbox: Bool
+    /// Its manual place (`TaskRecord.sortIndex`).
+    public var sortIndex: Double?
 
     public init(id: UUID, status: Status, due: Date?, createdAt: Date, completedAt: Date?, keptIn: ViewKind? = nil,
-                deletedAt: Date? = nil, leftInbox: Bool = false) {
+                deletedAt: Date? = nil, leftInbox: Bool = false, sortIndex: Double? = nil) {
         (self.id, self.status, self.due, self.createdAt, self.completedAt, self.keptIn, self.deletedAt, self.leftInbox) =
             (id, status, due, createdAt, completedAt, keptIn, deletedAt, leftInbox)
+        self.sortIndex = sortIndex
     }
 }
 
@@ -188,7 +191,8 @@ public enum ViewRules {
                 && home($0, markedDoneFromInProgress: kept, keptInPlace: keptInPlace, now: now, calendar: cal) == kind
         }
         let byDue = { (ts: [TaskInfo]) in
-            ts.sorted { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, due: $1.due, createdAt: $1.createdAt) }
+            ts.sorted { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, sortIndex: $0.sortIndex,
+                                           due: $1.due, createdAt: $1.createdAt, sortIndex: $1.sortIndex) }
         }
         let today = cal.startOfDay(for: now)
         let nonEmpty = { (parts: [(ListSection.Kind, [TaskInfo])]) in

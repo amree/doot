@@ -344,6 +344,14 @@ struct TaskCommands: Commands {
             Button("Edit Link…") { model.openLinkPopover() }
                 .keyboardShortcut("l")
                 .disabled(!state.linkEnabled)
+            // Manual order (DECISIONS 2026-12-14): within the section, among
+            // the tasks due the same day; the keyboard's drag.
+            Button("Move Up") { model.shift(by: -1) }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                .disabled(!state.moveUpEnabled)
+            Button("Move Down") { model.shift(by: 1) }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                .disabled(!state.moveDownEnabled)
             // One item that toggles: Inbox to Anytime and back (Things' ⇧⌘M).
             Button(state.moveTitle) { model.move() }
                 .keyboardShortcut("m", modifiers: [.command, .shift])

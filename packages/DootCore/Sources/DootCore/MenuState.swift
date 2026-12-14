@@ -22,11 +22,16 @@ public struct MenuState: Equatable, Sendable {
     public var moveTo: ViewKind?
     /// The open card is a new task's (⌘N): its draft has its own link chip.
     public var editingNew: Bool
+    /// Task > Move Up / Move Down (⌥⌘↑ ⌥⌘↓) have somewhere to go (`ListState.canShift`).
+    public var canMoveUp: Bool
+    public var canMoveDown: Bool
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
                 popover: Bool = false, hasLink: Bool = false, searching: Bool = false, deletedCount: Int = 0,
-                confirming: Bool = false, moveTo: ViewKind? = nil, editingNew: Bool = false) {
+                confirming: Bool = false, moveTo: ViewKind? = nil, editingNew: Bool = false, canMoveUp: Bool = false,
+                canMoveDown: Bool = false) {
         self.editingNew = editingNew
+        (self.canMoveUp, self.canMoveDown) = (canMoveUp, canMoveDown)
         (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching, self.deletedCount,
          self.confirming, self.moveTo) = (selected, editing, hasOverdue, view, popover, hasLink, searching, deletedCount,
                                           confirming, moveTo)
@@ -79,6 +84,10 @@ public struct MenuState: Equatable, Sendable {
     public var openLinkEnabled: Bool { hasLink && !popover && !confirming }
     /// Edit > Copy Link (⌥⌘C): the target has a link.
     public var copyLinkEnabled: Bool { hasLink && !popover && !confirming }
+
+    /// Task > Move Up / Move Down: off under a popover or a sheet too.
+    public var moveUpEnabled: Bool { canMoveUp && !popover && !confirming }
+    public var moveDownEnabled: Bool { canMoveDown && !popover && !confirming }
 
     /// File > Close Task (⌘↩).
     /// Off under a popover: ⌘↩ in its field must not close the card below.

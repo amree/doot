@@ -242,7 +242,21 @@ struct TaskList: View {
                         TaskRow(item: item, section: section.kind, model: model, focus: focus)
                             .opacity(dimmed && model.editingID != item.id ? 0.4 : 1)
                             .tag(item.id)
+                            // The List's own drag (so .onMove can reorder): it
+                            // carries the selection if the drag starts in it,
+                            // else this row (`ListState.dragged`), for the
+                            // sidebar's Inbox and Anytime. Not from Done or
+                            // Recently Deleted, where nothing could move.
+                            .itemProvider(model.view == .done || model.view == .deleted ? nil : {
+                                let provider = NSItemProvider()
+                                provider.register(TaskDrag(ids: Array(model.state.dragged(item.id))))
+                                return provider
+                            })
                     }
+                    // Manual order (DECISIONS 2026-12-14): a drag within this
+                    // section, with the List's drop line; `ListState.reorder`
+                    // keeps it among the tasks with the same due day.
+                    .onMove(perform: model.state.canReorder ? { from, to in model.reorder(section.kind, from: from, to: to) } : nil)
                     .listRowSeparator(.hidden)
                     .listRowInsets(rowInsets)
                 }
@@ -578,11 +592,6 @@ struct TaskRow: View {
         .overlay(alignment: .trailing) { popoverAnchor }
         .overlay(alignment: .trailing) { linkAnchor }
         .overlay(alignment: .trailing) { statusAnchor }
-        // Onto the Inbox or Anytime in the sidebar: the selection if the drag
-        // starts in it, else this row (`ListState.dragged`). Not from Done or
-        // Recently Deleted, where nothing could move.
-        .modifier(TaskDragSource(ids: { model.state.dragged(item.id) },
-                                 enabled: model.view != .done && model.view != .deleted))
     }
 
     /// The open card (PLAN 8.2, canvas "Task open with a note"): the title
@@ -1175,16 +1184,3 @@ extension UTType {
     nonisolated static let dootTasks = UTType(exportedAs: "dev.amree.doot.mac.tasks")
 }
 
-/// Makes a row draggable (`TaskDrag`) only where a drop could move it.
-struct TaskDragSource: ViewModifier {
-    let ids: () -> Set<UUID>
-    let enabled: Bool
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content.draggable(TaskDrag(ids: Array(ids())))
-        } else {
-            content
-        }
-    }
-}

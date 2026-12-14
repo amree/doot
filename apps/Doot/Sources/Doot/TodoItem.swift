@@ -26,9 +26,14 @@ final class TodoItem {
     /// Sorted out of the Inbox (1.1): undated, it is in Anytime. The default
     /// makes it a lightweight migration, and keeps older undated tasks in the Inbox.
     var leftInbox: Bool = false
+    /// Its place among the tasks with its due day, once moved by hand (1.1);
+    /// nil: by creation time. Optional: a lightweight migration that keeps
+    /// every older list in the order it had.
+    var sortIndex: Double?
 
     init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
-         createdAt: Date = .now, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil, leftInbox: Bool = false) {
+         createdAt: Date = .now, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil, leftInbox: Bool = false,
+         sortIndex: Double? = nil) {
         self.id = id
         self.title = title
         self.statusRaw = status.rawValue
@@ -39,6 +44,7 @@ final class TodoItem {
         self.note = note
         self.deletedAt = deletedAt
         self.leftInbox = leftInbox
+        self.sortIndex = sortIndex
     }
 
     var status: Status {
@@ -54,17 +60,18 @@ final class TodoItem {
 extension TodoItem {
     convenience init(_ r: TaskRecord) {
         self.init(id: r.id, title: r.title, status: r.status, due: r.due, url: r.url, createdAt: r.createdAt,
-                  completedAt: r.completedAt, note: r.note, deletedAt: r.deletedAt, leftInbox: r.leftInbox)
+                  completedAt: r.completedAt, note: r.note, deletedAt: r.deletedAt, leftInbox: r.leftInbox,
+                  sortIndex: r.sortIndex)
     }
 
     /// Every field, as `ListState` reads it and undo puts it back.
     var record: TaskRecord {
         TaskRecord(id: id, title: title, status: status, due: due, url: url, createdAt: createdAt, completedAt: completedAt,
-                   note: note, deletedAt: deletedAt, leftInbox: leftInbox)
+                   note: note, deletedAt: deletedAt, leftInbox: leftInbox, sortIndex: sortIndex)
     }
 
     func apply(_ r: TaskRecord) {
-        (title, statusRaw, due, url, createdAt, completedAt, note, deletedAt, leftInbox) =
-            (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt, r.note, r.deletedAt, r.leftInbox)
+        (title, statusRaw, due, url, createdAt, completedAt, note, deletedAt, leftInbox, sortIndex) =
+            (r.title, r.status.rawValue, r.due, r.url, r.createdAt, r.completedAt, r.note, r.deletedAt, r.leftInbox, r.sortIndex)
     }
 }

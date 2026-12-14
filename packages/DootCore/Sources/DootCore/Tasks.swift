@@ -22,12 +22,19 @@ public struct TaskRecord: Identifiable, Equatable, Sendable {
     /// cleared (`setDue`), so a task that had a date never goes back to the
     /// Inbox by itself. False for tasks from before 1.1, so they stay put.
     public var leftInbox: Bool
+    /// Its place among the tasks with its due day, once moved by hand
+    /// (`ListRules.orderKey`); nil: by creation time, as before manual order.
+    public var sortIndex: Double?
 
     public init(id: UUID = UUID(), title: String, status: Status = .todo, due: CalendarDay? = nil, url: URL? = nil,
-                createdAt: Date, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil, leftInbox: Bool = false) {
+                createdAt: Date, completedAt: Date? = nil, note: String = "", deletedAt: Date? = nil, leftInbox: Bool = false,
+                sortIndex: Double? = nil) {
         (self.id, self.title, self.status, self.due, self.url, self.createdAt, self.completedAt, self.note, self.deletedAt,
-         self.leftInbox) = (id, title, status, due, url, createdAt, completedAt, note, deletedAt, leftInbox)
+         self.leftInbox, self.sortIndex) = (id, title, status, due, url, createdAt, completedAt, note, deletedAt, leftInbox, sortIndex)
     }
+
+    /// Its manual-order key (`ListRules.orderKey`).
+    public var orderKey: Double { ListRules.orderKey(sortIndex: sortIndex, createdAt: createdAt) }
 
     public var isDeleted: Bool { deletedAt != nil }
 

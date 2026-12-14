@@ -42,6 +42,7 @@ public enum ShortcutMap {
         g("Tasks", [
             ("↑ ↓  J K", "Move the selection"),
             ("⇧↑ ⇧↓  ⌘A", "Extend the selection, select all"),
+            ("⌥⌘↑  ⌥⌘↓", "Move up or down by hand (or drag), among the same day's tasks"),
             ("Return", "Open the task as a card"),
             ("Space  ⌥⌘3", "Done or not done"),
             ("⌥⌘2", "In progress or not"),

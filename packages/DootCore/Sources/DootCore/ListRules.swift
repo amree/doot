@@ -11,15 +11,27 @@ public enum ListRules {
         return calendar.isDate(completedAt, inSameDayAs: now)
     }
 
-    /// Sort order: by due date with undated tasks last, then oldest first,
-    /// so a new task lands at the bottom beside "+ New task".
-    public static func precedes(due a: Date?, createdAt ca: Date, due b: Date?, createdAt cb: Date) -> Bool {
+    /// Sort order: by due date with undated tasks last, then by the manual
+    /// order (`orderKey`: the task's own place, else its creation time), so
+    /// a new task lands at the bottom beside "+ New task".
+    public static func precedes(due a: Date?, createdAt ca: Date, sortIndex ia: Double? = nil,
+                                due b: Date?, createdAt cb: Date, sortIndex ib: Double? = nil) -> Bool {
         switch (a, b) {
         case let (a?, b?) where a != b: return a < b
         case (.some, .none): return true
         case (.none, .some): return false
-        default: return ca < cb
+        default:
+            let (ka, kb) = (orderKey(sortIndex: ia, createdAt: ca), orderKey(sortIndex: ib, createdAt: cb))
+            return ka != kb ? ka < kb : ca < cb
         }
+    }
+
+    /// A task's place among tasks with its due day (DECISIONS 2026-12-14,
+    /// manual order): its `sortIndex` once it has been moved, else its
+    /// creation time in seconds, so a store from before manual order keeps
+    /// the order it had and a new task still lands last.
+    public static func orderKey(sortIndex: Double?, createdAt: Date) -> Double {
+        sortIndex ?? createdAt.timeIntervalSinceReferenceDate
     }
 
     /// Selection after `removed` rows leave `order`: the next remaining row

@@ -139,7 +139,8 @@ public struct ListState: Equatable, Sendable {
 
     func info(_ t: TaskRecord) -> TaskInfo {
         TaskInfo(id: t.id, status: t.status, due: t.due?.start(in: calendar), createdAt: t.createdAt,
-                 completedAt: t.completedAt, keptIn: keptNew[t.id], deletedAt: t.deletedAt, leftInbox: t.leftInbox)
+                 completedAt: t.completedAt, keptIn: keptNew[t.id], deletedAt: t.deletedAt, leftInbox: t.leftInbox,
+                 sortIndex: t.sortIndex)
     }
 
     /// The sections of a view (this one by default, or the search results
@@ -184,7 +185,7 @@ public struct ListState: Equatable, Sendable {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
                   popover: popoverOpen, hasLink: !links(tasks).isEmpty, searching: isSearching,
                   deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil, moveTo: moveDestination(tasks),
-                  editingNew: editor?.isNew == true)
+                  editingNew: editor?.isNew == true, canMoveUp: canShift(by: -1, tasks), canMoveDown: canShift(by: 1, tasks))
     }
 
     // MARK: Navigation and clock
@@ -718,6 +719,87 @@ public struct ListState: Equatable, Sendable {
         // On a ⌘N card the open card is the target: its draft (`setDue`).
         datePopoverID = nil
         return setDue(day, nil, tasks)
+    }
+
+    // MARK: Manual order
+
+    /// Rows can be put in order by hand here: not in Done or Recently
+    /// Deleted (by completion and deletion time), not in search results,
+    /// not while a card is open or a sheet is up.
+    public var canReorder: Bool {
+        view != .done && view != .deleted && !isSearching && editor == nil && pending == nil
+    }
+
+    /// A drag within a section (List's move): the rows at `from` go before
+    /// the row now at `to`, as `onMove` says. Only among the tasks with the
+    /// same due day: a drop onto another day, or out of the group, changes
+    /// nothing (manual order never moves a date; DECISIONS 2026-12-14). One
+    /// undo step, "Move"; the moved rows stay selected.
+    public mutating func reorder(_ kind: ListSection.Kind, from: IndexSet, to: Int, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in s.reorder(kind, from: from, to: to, &w) }
+    }
+
+    /// ⌥⌘↑ (`delta` -1) and ⌥⌘↓ (+1), Task > Move Up / Move Down: the
+    /// selection, one block in one section, one place past its neighbour
+    /// with the same due day. At the group's edge nothing happens.
+    public mutating func shift(by delta: Int, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            guard s.canReorder, !s.selection.isEmpty,
+                  let section = s.sections(w.tasks).first(where: { !$0.ids.filter(s.selection.contains).isEmpty })
+            else { return }
+            let at = section.ids.indices.filter { s.selection.contains(section.ids[$0]) }
+            guard at.count == s.selection.count, let first = at.first, let last = at.last, last - first + 1 == at.count
+            else { return }
+            let to = delta < 0 ? first - 1 : last + 2
+            guard to >= 0, to <= section.ids.count else { return }
+            s.reorder(section.kind, from: IndexSet(at), to: to, &w)
+        }
+    }
+
+    /// Whether Move Up / Move Down has somewhere to go (the menus).
+    public func canShift(by delta: Int, _ tasks: [TaskRecord]) -> Bool {
+        var copy = self
+        return copy.shift(by: delta, tasks).undo != nil
+    }
+
+    private mutating func reorder(_ kind: ListSection.Kind, from: IndexSet, to: Int, _ w: inout Work) {
+        guard canReorder, let section = sections(w.tasks).first(where: { $0.kind == kind }) else { return }
+        let ids = section.ids
+        guard !from.isEmpty, from.allSatisfy({ $0 < ids.count }), (0...ids.count).contains(to) else { return }
+        let byID = Dictionary(w.tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let moving = from.sorted().map { ids[$0] }
+        let day = byID[moving[0]]?.due
+        guard moving.allSatisfy({ byID[$0]?.due == day }) else { return }
+        let movingSet = Set(moving)
+        let rest = ids.filter { !movingSet.contains($0) }
+        let pos = to - from.count(where: { $0 < to })
+        let prev = pos > 0 ? rest[pos - 1] : nil
+        let next = pos < rest.count ? rest[pos] : nil
+        let inGroup = { (id: UUID?) in id.flatMap { byID[$0] }.map { $0.due == day } ?? false }
+        // Within its own day's tasks, beside at least one of them.
+        guard inGroup(prev) || inGroup(next) else { return }
+        var final = rest
+        final.insert(contentsOf: moving, at: pos)
+        guard final != ids else { return }
+        var updated: [TaskRecord]
+        if let keys = ManualOrder.keys(count: moving.count, after: inGroup(prev) ? byID[prev!]!.orderKey : nil,
+                                       before: inGroup(next) ? byID[next!]!.orderKey : nil) {
+            updated = zip(moving, keys).map { id, key in
+                var r = byID[id]!
+                r.sortIndex = key
+                return r
+            }
+        } else {
+            let group = final.filter { inGroup($0) }
+            let base = group.compactMap { byID[$0]?.orderKey }.min() ?? 0
+            updated = zip(group, ManualOrder.renumbered(group.count, from: base)).map { id, key in
+                var r = byID[id]!
+                r.sortIndex = key
+                return r
+            }
+        }
+        change(updated, name: "Move", &w)
+        selection = movingSet
     }
 
     // MARK: Inbox and Anytime
