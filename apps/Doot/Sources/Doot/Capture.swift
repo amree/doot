@@ -422,7 +422,8 @@ struct CaptureView: View {
                 // At the title's text, as in both cards (review trash.md should-fix 3;
                 // the canvas Capture frames put them under the circle: DECISIONS).
                 DraftPills(draft: capture.draft,
-                           tips: [.status: "Status", .date: "Date (or type one, like “fri”)", .link: "Link (⌃L, or paste one)"],
+                           tips: [.status: ("Status", []), .date: ("Date, or type one like “fri”", []),
+                                  .link: ("Link, or paste one", ShortcutMap.keys(.editLink, in: .panel))],
                            open: { capture.openPill($0) }, shown: { capture.pillShown($0) },
                            removeDate: capture.removeDate, removeLink: capture.removeLink,
                            statusPopover: {

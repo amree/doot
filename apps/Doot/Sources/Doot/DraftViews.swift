@@ -480,8 +480,8 @@ enum DraftPill: Hashable { case status, date, link }
 
 struct DraftPills<StatusPop: View, DatePop: View, LinkPop: View>: View {
     let draft: CaptureDraft
-    /// Each pill's tooltip, naming its key where it has one.
-    let tips: [DraftPill: String]
+    /// Each pill's tooltip: the action and the keys that work where it is.
+    let tips: [DraftPill: (text: String, keys: [String])]
     let open: (DraftPill) -> Void
     let shown: (DraftPill) -> Binding<Bool>
     let removeDate: () -> Void
@@ -495,13 +495,14 @@ struct DraftPills<StatusPop: View, DatePop: View, LinkPop: View>: View {
         let spoken = draft.pillDue.map { DateRules.format($0.start(in: draft.calendar), "EEEE d MMMM", draft.calendar) }
         HStack(spacing: 8) {
             Pill(symbol: draft.status.symbol, text: draft.status.title, empty: false, spoken: "Status, \(draft.status.title)",
-                 tip: tips[.status] ?? "Status", action: { open(.status) })
+                 tip: tips[.status] ?? ("Status", []), action: { open(.status) })
                 .popover(isPresented: shown(.status), arrowEdge: .bottom) { statusPopover() }
             Pill(symbol: "calendar", text: date ?? "Add date", empty: date == nil, spoken: "Date, \(spoken ?? "add date")",
-                 tip: tips[.date] ?? "Date", action: { open(.date) }, remove: date == nil ? nil : removeDate)
+                 tip: tips[.date] ?? ("Date", []), action: { open(.date) }, remove: date == nil ? nil : removeDate)
                 .popover(isPresented: shown(.date), arrowEdge: .bottom) { datePopover() }
             Pill(symbol: "link", text: draft.link?.label ?? "Add link", empty: draft.link == nil,
-                 spoken: draft.link.map { LinkService.spoken($0.url, label: $0.label) } ?? "Link, add link", tip: tips[.link] ?? "Link", action: { open(.link) },
+                 spoken: draft.link.map { LinkService.spoken($0.url, label: $0.label) } ?? "Link, add link", tip: tips[.link] ?? ("Link", []),
+                 action: { open(.link) },
                  remove: draft.link == nil ? nil : removeLink, fetching: draft.linkStatus != nil, linkURL: draft.link?.url)
                 .popover(isPresented: shown(.link), arrowEdge: .bottom) { linkPopover() }
             if let status = draft.linkStatus {
@@ -525,7 +526,7 @@ struct Pill: View {
     let text: String
     let empty: Bool
     let spoken: String
-    let tip: String
+    let tip: (text: String, keys: [String])
     let action: () -> Void
     var remove: (() -> Void)?
     var fetching = false
@@ -558,7 +559,7 @@ struct Pill: View {
             .buttonStyle(.plain)
             // Dim, but at the hints' 0.8 on glass, which passed contrast (RELEASE).
             .foregroundStyle(empty ? AnyShapeStyle(.primary.opacity(0.8)) : AnyShapeStyle(.primary))
-            .help(tip)
+            .keyTooltip(tip.text, keys: tip.keys)
             .accessibilityLabel(spoken)
             if let remove {
                 Button(action: remove) {

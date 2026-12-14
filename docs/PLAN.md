@@ -132,6 +132,8 @@ Every property of a task (status, date, link; the note is the card's body, not a
 4. **Text shortcuts only while creating.** Typed dates and pasted links fill properties in the capture panel and a ⌘N card only; editing a saved task's title never changes its properties.
 5. **On a closed row** the value shows (unless the section header already says it, as a date under Today or a Done day), and clicking it does what the chip does. The status circle is the one exception: it toggles Done (the Mac checkbox).
 
+Keys are shown wherever they can be (user request 2026-12-15): context-menu items show their primary key, the popovers a key footer, and controls a Linear-style hover tooltip with keycaps (only the keys that work there), all from `ShortcutMap`.
+
 The link is the first property built to it: chip, the link popover (URL field, Remove Link, Open, Get Page Title and then "Use title: …" when Fetch Link Titles is on; a page is fetched only for a pasted link or that button), Task > Edit Link… `⌘L` for exactly one saved task, "Add Link…" / "Edit Link…" in the context menu, the host label on a row opens the popover; ⌘O (and O) still open the link itself. The ⌘N card keeps its draft link chip. The date follows it (its empty chip reads "Add date" since this round). Status follows it since the Linear round (the chip and S / ⇧⌘S open the status popover; the row's circle stays a Done toggle on purpose). Move is not aligned yet (DECISIONS 2026-12-14).
 
 ## 4. Capture mechanisms

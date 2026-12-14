@@ -55,7 +55,7 @@ struct MainView: View {
                         ToolbarItem(placement: .primaryAction) {
                             Button("Empty") { model.confirmEmpty() }
                                 .disabled(model.count(.deleted, from: items) == 0)
-                                .help("Empty Recently Deleted (⇧⌘⌫)")
+                                .keyTooltip("Empty Recently Deleted", .empty, in: .list)
                                 .accessibilityLabel("Empty Recently Deleted")
                         }
                         ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -64,7 +64,7 @@ struct MainView: View {
                     // an overflow menu, which left + alone mid-toolbar.
                     ToolbarItem(placement: .primaryAction) {
                         Button("New Task", systemImage: "plus") { model.newTask() }
-                            .help("New task (⌘N)")
+                            .keyTooltip("New task", .newTask, in: .list)
                     }
                     // Its own capsule: the field's focus ring cut into the + button's.
                     ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -93,7 +93,7 @@ struct MainView: View {
                                        maxWidth: SearchToolbar.fieldWidth(listWidth: listWidth))
                         } else {
                             Button("Search", systemImage: "magnifyingglass") { model.beginSearch() }
-                                .help("\(Search.placeholder(in: model.view)) (⌘F)")
+                                .keyTooltip(Search.placeholder(in: model.view), .search, in: .list)
                         }
                     }
                 }
@@ -277,14 +277,17 @@ struct TaskList: View {
             .contextMenu(forSelectionType: UUID.self) { ids in
                 if model.view == .deleted {
                     // A deleted task is read only: Recover or delete it for good.
+                    // Each item shows its key (ShortcutMap; user request 2026-12-15).
                     Button("Recover") {
                         model.selection = ids
                         model.recover()
                     }
+                    .menuKey(.recover)
                     Button("Delete Immediately…") {
                         model.selection = ids
                         model.confirmDeleteImmediately()
                     }
+                    .menuKey(.deleteImmediately)
                 } else {
                 let statuses = Set(model.allItems().filter { ids.contains($0.id) }.map(\.status))
                 // Todo, In progress, Done with a check on the current one (PLAN 8.2).
@@ -292,27 +295,33 @@ struct TaskList: View {
                     Toggle(isOn: Binding(get: { statuses == [status] }, set: { _ in model.setStatus(status, ids) })) {
                         Label(status.title, systemImage: status.symbol)
                     }
+                    .menuKey(status == .todo ? .markTodo : status == .inProgress ? .markInProgress : .toggleDone)
                 }
                 Divider()
                 Button("Set Date…") { model.openDatePopover(ids.count == 1 ? ids.first : nil) }
+                    .menuKey(.setDate)
                 // Not on a ⌘N card's own row: its draft has its link chip.
                 if ids.count == 1, let id = ids.first, !(model.editingID == id && model.state.editor?.isNew == true) {
                     let hasLink = model.allItems().first { $0.id == id }?.url != nil
                     Button(hasLink ? "Edit Link…" : "Add Link…") { model.openLinkPopover(id) }
+                        .menuKey(.editLink)
                 }
                 // Only when there is a link (RESEARCH Part 3: hide what does not apply).
                 let links = model.allItems().filter { ids.contains($0.id) }.compactMap(\.url)
                 if !links.isEmpty {
                     Button("Open Link") { Links.open(links) }
+                        .menuKey(.openLink)
                 }
                 if let dest = model.moveDestination(ids) {
                     Button("Move to \(dest.title)") { model.move(ids) }
+                        .menuKey(.move)
                 }
                 Divider()
                 Button("Delete") {
                     model.selection = ids
                     model.deleteSelection()
                 }
+                .menuKey(.delete)
                 }
             } primaryAction: { ids in
                 // Return and double-click open the row as a card.
@@ -440,7 +449,7 @@ struct SectionHeader: View {
                 Button("Reschedule") { model.rescheduleOverdue() }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
-                    .help("Move every overdue task to today (⇧⌘R)")
+                    .keyTooltip("Move every overdue task to today", .reschedule, in: .list)
             }
         }
         .padding(.top, kind == .plain ? 0 : Layout.aboveHeader)
@@ -515,7 +524,8 @@ struct TaskRow: View {
         .padding(.horizontal, -2)
         // A deleted task is read only until recovered.
         .disabled(item.deletedAt != nil)
-        .help(item.deletedAt != nil ? "Recover to change (⌘⌫)" : item.status == .done ? "Mark as todo (Space)" : "Mark as done (Space)")
+        .keyTooltip(item.deletedAt != nil ? "Recover to change" : item.status == .done ? "Mark as todo" : "Mark as done",
+                    item.deletedAt != nil ? .recover : .toggleDone, in: .list)
         .accessibilityHidden(true)
     }
 
@@ -569,7 +579,8 @@ struct TaskRow: View {
                 .foregroundStyle(grey)
                 // Read only in Recently Deleted: drawn the same, does nothing.
                 .disabled(daysLeft != nil)
-                .help(daysLeft != nil ? "Recover to edit the link (⌘⌫)" : "Edit link (⌘L); open it with ⌘O")
+                .keyTooltip(daysLeft != nil ? "Recover to edit the link" : "Edit link", daysLeft != nil ? .recover : .editLink,
+                            in: .list)
                 .accessibilityLabel(LinkService.spoken(url, label: host))
             }
             if let left = daysLeft {
@@ -590,7 +601,7 @@ struct TaskRow: View {
                 .buttonStyle(.plain)
                 .font(.subheadline)
                 .foregroundStyle(due.overdue && !selected ? AnyShapeStyle(Color.overdue) : grey)
-                .help("Set date (⌘D)")
+                .keyTooltip("Set date", .setDate, in: .list)
             }
         }
         .frame(height: Layout.row)
@@ -635,7 +646,7 @@ struct TaskRow: View {
                     Chip(text: item.status.title, symbol: item.status.symbol)
                 }
                 .buttonStyle(.plain)
-                .help("Status (⇧⌘S; ⌥⌘1, ⌥⌘2, ⌥⌘3)")
+                .keyTooltip("Status", .status, in: .field)
                 .accessibilityLabel("Status, \(item.status.title)")
                 .popover(isPresented: statusBinding, arrowEdge: .bottom) { StatusPopover(model: model) }
                 Button { model.openDatePopover(item.id) } label: {
@@ -643,7 +654,7 @@ struct TaskRow: View {
                          symbol: "calendar")
                 }
                 .buttonStyle(.plain)
-                .help("Set date (⌘D)")
+                .keyTooltip("Set date", .setDate, in: .field)
                 .accessibilityLabel("Date, \(model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "none")")
                 .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
                 // Always shown (the property standard): "Add link" when empty;
@@ -651,7 +662,7 @@ struct TaskRow: View {
                 let link = ListRules.linkChipLabel(item.url)
                 Button { model.openLinkPopover(item.id) } label: { Chip(text: link ?? "Add link", symbol: "link", linkURL: item.url) }
                     .buttonStyle(.plain)
-                    .help(link == nil ? "Add a link (⌘L)" : "Edit link (⌘L); open it with ⌘O")
+                    .keyTooltip(link == nil ? "Add link" : "Edit link", .editLink, in: .field)
                     .accessibilityLabel(link.map { LinkService.spoken(item.url, label: $0) } ?? "Add link")
                     .popover(isPresented: linkBinding, arrowEdge: .bottom) { LinkPopover(model: model) }
                 Spacer()
@@ -660,7 +671,7 @@ struct TaskRow: View {
                     .foregroundStyle(Color.metadata)
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.separator))
-                    .help("Close (⌘↩ or Esc)")
+                    .keyTooltip("Close", keys: ["⌘↩", "Esc"])
                     .accessibilityHidden(true)
             }
             .padding(.leading, titleX)
@@ -859,7 +870,9 @@ struct NewTaskCard<Glyph: View>: View {
         } chips: {
             // The pills (the property standard on a new task): each opens
             // the window's popover on this draft.
-            DraftPills(draft: draft, tips: [.status: "Status (⇧⌘S)", .date: "Date (⌘D, or type one)", .link: "Link (⌘L, ⌃L)"],
+            DraftPills(draft: draft, tips: [.status: ("Status", ShortcutMap.keys(.status, in: .field)),
+                                            .date: ("Date, or type one", ShortcutMap.keys(.setDate, in: .field)),
+                                            .link: ("Link", ShortcutMap.keys(.editLink, in: .field))],
                        open: { pill in
                            switch pill {
                            case .status: model.openStatusPopover(id)

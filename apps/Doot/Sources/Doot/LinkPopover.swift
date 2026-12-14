@@ -83,6 +83,11 @@ struct LinkPopover: View {
                     .disabled(state.url == nil)
                     .help("Open the link in its app")
             }
+            // The popover's keys (user request 2026-12-15).
+            HStack(spacing: 12) {
+                KeyHint(keys: ["↩"], label: "Save")
+                KeyHint(keys: ["Esc"], label: "Close")
+            }
         }
         .padding(10)
         .frame(width: 320)

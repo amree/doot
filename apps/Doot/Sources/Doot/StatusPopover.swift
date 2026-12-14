@@ -43,6 +43,14 @@ struct StatusPopover: View {
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { pick(status) }
             }
+            // The popover's keys (the digits are on each row).
+            HStack(spacing: 12) {
+                KeyHint(keys: ["↩"], label: "Pick")
+                KeyHint(keys: ["Esc"], label: "Close")
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 6)
+            .padding(.bottom, 4)
         }
         .padding(4)
         .frame(width: 200)

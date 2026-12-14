@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (shortcut hints everywhere, Linear-style tooltips)
+
+- **User request:** every key shown, wherever it can be. `ShortcutMap`'s table stays the one source: `ShortcutMap.Command` names its rows (the raw value is the row's text, so the page generator still reads literal rows), and a test proves every command and every context-menu command has a row and a key.
+- **Context menus** show each item's primary key on the right, as the main menus do: the first chord the table lists (Status toggles ⌥⌘1 ⌥⌘2 and Space; Set Date… D; Add/Edit Link… ⌘L; Move ⇧⌘M; Open Link O; Delete ⌫; in Recently Deleted Recover ⌘⌫, Delete Immediately… ⌫). They are the items' key equivalents, which a context menu honours only while it is open, so a bare letter still acts only on the focused list (a person checks, RELEASE). The sidebar has no context menu.
+- **Popovers** show their keys in a footer in the footer hints' keycap style: the status popover's rows show 1 2 3 and "↩ Pick, Esc Close"; the date popover "↩ Set, ↓↑ Presets, Esc Close"; the link popover "↩ Save, Esc Close".
+- **Hover tooltips, Linear-style** (user screenshot): after 0.4 s over a control, a small dark label with the action and its keys as keycaps, just under it; gone on leaving, a click, a key or a scroll. One shared `Tooltip`, drawn in its own small window (a List row would clip an overlay; it also works over the non-activating capture panel, tracking areas being active always). On the new-task pills, the saved card's chips, the row's host label, date button and status circle, and the toolbar's New Task, Search, Empty and Reschedule. **Decided by Claude, user may revisit: a tooltip lists only the keys that work where the control is** (`ShortcutMap.keys(_:in:)`): on the list every key; in a card or the ⌘N card only chords with ⌘, ⌥ or ⌃ (a bare letter types); in the capture panel only ⌃ chords (it swallows ⌘ keys), so the panel's Status and Date pills show no keys and its Link pill shows ⌃L. These replace the system's `.help` text there.
+
 ## 2026-12-15 (a status change that moves a task to another section)
 
 - **User decision:** a status change that moves a task to another section (Todo to In progress lands in Today's In progress; back to Todo returns it to its home section) drops its hand-made place and **lands it last** in the new section: a key just after the last task of that section with its due day (none when it is alone there). One that leaves it in its section (Done in place, Done from In progress kept in In progress) keeps the key. Undo restores the old key with the record. Supersedes "A status change keeps it" (manual order review).

@@ -121,7 +121,16 @@ struct DatePopover: View {
                     }
                 }
                 .padding(.horizontal, 10)
-                .padding(.bottom, 10)
+                .padding(.bottom, 8)
+            // The popover's keys (user request 2026-12-15).
+            HStack(spacing: 12) {
+                KeyHint(keys: ["↩"], label: "Set")
+                KeyHint(keys: ["↓", "↑"], label: "Presets")
+                KeyHint(keys: ["Esc"], label: "Close")
+            }
+            .font(.caption)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
         }
         .frame(width: 260)
         .onExitCommand { close() }
