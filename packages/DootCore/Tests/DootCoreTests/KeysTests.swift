@@ -56,27 +56,106 @@ import Testing
 }
 
 @Suite struct ListKeysTests {
+    let t0 = Date(timeIntervalSince1970: 1_000)
+
+    func press(_ c: String, shift: Bool = false, other: Bool = false, editing: Bool = false, popover: Bool = false) -> ListKeys.Command? {
+        var k = ListKeys()
+        return k.press(c, shift: shift, other: other, editing: editing, popover: popover, now: t0)
+    }
+
+    /// Linear's keys (DECISIONS 2026-12-14): P is retired, S is status, C new,
+    /// / search, ? shortcuts, # recover; Space, J, K, T, D, O as before.
     @Test func bareKeysMap() {
-        let map = ListKeys.keys.map { ListKeys.command($0, shiftOnly: true, editing: false, popover: false) }
-        #expect(map == [.toggleDone, .down, .up, .toggleInProgress, .dueToday, .datePopover, .openLink])
+        #expect(press(" ") == .toggleDone)
+        #expect(press("j") == .down)
+        #expect(press("k") == .up)
+        #expect(press("t") == .dueToday)
+        #expect(press("d") == .datePopover)
+        #expect(press("o") == .openLink)
+        #expect(press("s") == .statusPopover)
+        #expect(press("c") == .newTask)
+        #expect(press("/") == .search)
+        #expect(press("p") == nil)
+        // Linear's other letters stay unbound.
+        for c in ["a", "i", "l", "h", "u", "f", "m", "v", "x", "e", "r"] { #expect(press(c) == nil, "\(c)") }
     }
 
-    @Test func ignoredWhileCardOpen() {
-        #expect(ListKeys.keys.allSatisfy { ListKeys.command($0, shiftOnly: true, editing: true, popover: false) == nil })
+    /// Shift is taken from the character: ⇧D is the date popover, ? and #
+    /// arrive with Shift on a US keyboard, other shifted letters do nothing.
+    @Test func shiftedKeys() {
+        #expect(press("D", shift: true) == .datePopover)
+        #expect(press("?", shift: true) == .shortcuts)
+        #expect(press("#", shift: true) == .recover)
+        #expect(press("S", shift: true) == nil)
+        #expect(press("T", shift: true) == nil)
+        #expect(press("J", shift: true) == nil)
     }
 
-    @Test func ignoredWhilePopoverOpen() {
-        #expect(ListKeys.keys.allSatisfy { ListKeys.command($0, shiftOnly: true, editing: false, popover: true) == nil })
+    @Test func ignoredWhileCardOrPopoverOpenOrWithModifiers() {
+        for c in [" ", "s", "c", "/", "?", "#", "D", "g"] {
+            #expect(press(c, editing: true) == nil)
+            #expect(press(c, popover: true) == nil)
+            #expect(press(c, other: true) == nil)
+        }
+        #expect(press("ab") == nil)
     }
 
-    @Test func modifierOtherThanShiftIgnored() {
-        #expect(ListKeys.command("j", shiftOnly: false, editing: false, popover: false) == nil)
+    @Test func goSequences() {
+        var k = ListKeys()
+        #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
+        #expect(k.press("i", editing: false, popover: false, now: t0 + 0.5) == .show(.inbox))
+        #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
+        #expect(k.press("e", editing: false, popover: false, now: t0 + 1) == .show(.all))
+        #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
+        #expect(k.press("x", editing: false, popover: false, now: t0 + 0.2) == .show(.deleted))
+        // Only those three: G T is not Today (Linear's teams).
+        #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
+        #expect(k.press("t", editing: false, popover: false, now: t0 + 0.2) == .dueToday)
+        // Too late: I alone does nothing.
+        #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
+        #expect(k.press("i", editing: false, popover: false, now: t0 + 1.5) == nil)
+        // Any other key cancels it and is handled as itself.
+        #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
+        #expect(k.press("j", editing: false, popover: false, now: t0 + 0.1) == .down)
+        #expect(k.press("i", editing: false, popover: false, now: t0 + 0.2) == nil)
+        // A card opening in between cancels it too.
+        #expect(k.press("g", editing: false, popover: false, now: t0) == .prefix)
+        #expect(k.press("i", editing: true, popover: false, now: t0 + 0.1) == nil)
+        #expect(k.press("i", editing: false, popover: false, now: t0 + 0.2) == nil)
+        #expect(k.pendingG == nil)
+    }
+
+    @Test func commandKIsSearch() {
+        #expect(ListKeys.isSearchAlias(command: true, shift: false, option: false, control: false, characters: "k"))
+        #expect(!ListKeys.isSearchAlias(command: true, shift: true, option: false, control: false, characters: "K"))
+        #expect(!ListKeys.isSearchAlias(command: true, shift: false, option: true, control: false, characters: "k"))
+        #expect(!ListKeys.isSearchAlias(command: false, shift: false, option: false, control: false, characters: "k"))
     }
 
     @Test func leftArrowToSidebarOnlyWhenIdle() {
         #expect(ListKeys.leftGoesToSidebar(editing: false, popover: false))
         #expect(!ListKeys.leftGoesToSidebar(editing: true, popover: false))
         #expect(!ListKeys.leftGoesToSidebar(editing: false, popover: true))
+    }
+}
+
+@Suite struct StatusPopoverStateTests {
+    @Test func startsOnTheSharedStatus() {
+        #expect(StatusPopoverState(current: [.inProgress]).picked == .inProgress)
+        #expect(StatusPopoverState(current: [.done, .done]).picked == .done)
+        #expect(StatusPopoverState(current: [.todo, .done]).picked == .todo)
+        #expect(StatusPopoverState(current: []).picked == .todo)
+    }
+
+    @Test func digitsAndArrows() {
+        #expect(["1", "2", "3", "4", "0", "a"].map(StatusPopoverState.status(forKey:)) == [.todo, .inProgress, .done, nil, nil, nil])
+        var s = StatusPopoverState(current: [.todo])
+        s.up()
+        #expect(s.picked == .todo)
+        s.down(); s.down(); s.down()
+        #expect(s.picked == .done)
+        s.up()
+        #expect(s.picked == .inProgress)
     }
 }
 

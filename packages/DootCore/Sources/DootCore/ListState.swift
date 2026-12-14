@@ -22,6 +22,13 @@ public struct ListState: Equatable, Sendable {
     public var datePopoverID: UUID?
     /// The row (or open card) the link popover hangs from, if it is open.
     public var linkPopoverID: UUID?
+    /// The row (or open card) the status popover hangs from, if it is open.
+    public var statusPopoverID: UUID?
+
+    /// Any of the three popovers is open: the task commands wait.
+    public var popoverOpen: Bool { datePopoverID != nil || linkPopoverID != nil || statusPopoverID != nil }
+
+    mutating func closePopovers() { (datePopoverID, linkPopoverID, statusPopoverID) = (nil, nil, nil) }
     /// The moment the lists are drawn for: which day is "today" for every
     /// view rule, the presets and ⌘T. Moved by `dayChanged`. Timestamps
     /// (created, completed) take `now` from the caller.
@@ -30,7 +37,7 @@ public struct ListState: Equatable, Sendable {
     /// Tasks marked Done from In progress today: they keep their place in
     /// Today's In progress section until the day changes (PLAN 3.4).
     public private(set) var keptInProgress: Set<UUID> = []
-    /// Tasks started (P, ⇧⌘K, the status menu) on a row in Inbox or
+    /// Tasks started (⌥⌘2, the status popover) on a row in Inbox or
     /// Upcoming: they stay in that view, by their date, until the view
     /// changes or the day ends, as a Done row stays (DECISIONS, M4.5 review
     /// fixes). So a second P toggles the same row back.
@@ -173,7 +180,7 @@ public struct ListState: Equatable, Sendable {
 
     public func menuState(_ tasks: [TaskRecord]) -> MenuState {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
-                  popover: datePopoverID != nil || linkPopoverID != nil, hasLink: !links(tasks).isEmpty, searching: isSearching,
+                  popover: popoverOpen, hasLink: !links(tasks).isEmpty, searching: isSearching,
                   deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil, moveTo: moveDestination(tasks),
                   editingNew: editor?.isNew == true)
     }
@@ -194,7 +201,7 @@ public struct ListState: Equatable, Sendable {
     public mutating func beginSearch(_ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { s, w in
             s.closeEditor(&w)
-            (s.datePopoverID, s.linkPopoverID) = (nil, nil)
+            s.closePopovers()
         }
     }
 
@@ -206,7 +213,7 @@ public struct ListState: Equatable, Sendable {
             let was = s.isSearching
             if !was {
                 s.closeEditor(&w)
-                (s.datePopoverID, s.linkPopoverID) = (nil, nil)
+                s.closePopovers()
                 s.lastSelection[s.view] = s.selection
             }
             s.query = text
@@ -304,7 +311,7 @@ public struct ListState: Equatable, Sendable {
 
     /// Adds a row dated to stay in this view (PLAN 3.4) and opens `draft` on it.
     private mutating func openNew(id: UUID, now: Date, draft: CaptureDraft, _ w: inout Work) {
-        (datePopoverID, linkPopoverID) = (nil, nil)
+        closePopovers()
         leaveSearch(&w)
         if view == .done || view == .deleted { show(.inbox, &w) }
         let due = ViewRules.newTaskDue(view, now: today, calendar: calendar).map { CalendarDay($0, calendar: calendar) }
@@ -551,7 +558,7 @@ public struct ListState: Equatable, Sendable {
 
     // MARK: Status and dates (ids nil = the open card, else the selected rows in this view)
 
-    /// Space, ⌘K and the status circle: Done ↔ Todo. A task marked Done from
+    /// Space, ⌥⌘3 and the status circle: Done ↔ Todo. A task marked Done from
     /// In progress today goes back to In progress, so Space twice leaves it
     /// as it was. With a card open it marks the open task and leaves the card
     /// open, so the title commits later as a step of its own.
@@ -560,18 +567,18 @@ public struct ListState: Equatable, Sendable {
         return run(tasks) { $0.setStatus(new, ids, now: now, restoreInProgress: true, &$1) }
     }
 
-    /// P and ⇧⌘K: In progress ↔ Todo.
+    /// ⌥⌘2: In progress ↔ Todo.
     public mutating func toggleInProgress(_ ids: Set<UUID>? = nil, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
         let new = Status.toggledInProgress(targets(ids, tasks).map(\.status))
         return run(tasks) { $0.setStatus(new, ids, now: now, &$1) }
     }
 
-    /// ⌥⌘K, the context menu, the status chip.
+    /// ⌥⌘1, the context menu, the status popover.
     public mutating func setStatus(_ new: Status, _ ids: Set<UUID>? = nil, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { $0.setStatus(new, ids, now: now, &$1) }
     }
 
-    /// ⌘T, ⇧⌘T, ⇧⌘I, the date popover.
+    /// ⌘T, ⇧⌘T, ⇧⌘D, the date popover.
     public mutating func setDue(_ day: CalendarDay?, _ ids: Set<UUID>? = nil, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { $0.setDue(day, ids, &$1) }
     }
@@ -587,13 +594,50 @@ public struct ListState: Equatable, Sendable {
         }
     }
 
-    /// ⇧⌘D, D, the date chip, the due text: open the date popover on `id`,
+    /// ⌘D, D, ⇧D, the date chip, the due text: open the date popover on `id`,
     /// else the open card, else the first selected row.
     public mutating func openDatePopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) {
         if let id, editingID != id { selection = [id] }
         let target = id ?? editingID ?? rows(tasks).first { selection.contains($0) }
-        linkPopoverID = nil
+        (linkPopoverID, statusPopoverID) = (nil, nil)
         datePopoverID = tasks.first { $0.id == target }?.isDeleted == false ? target : nil
+    }
+
+    /// S, ⇧⌘S Status…, the status chip: open the status popover on `id`,
+    /// else the open card, else the first selected row; it acts on the open
+    /// card or the whole selection, as the status commands do.
+    public mutating func openStatusPopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) {
+        guard pending == nil else { return }
+        if let id, editingID != id { selection = [id] }
+        let target = id ?? editingID ?? rows(tasks).first { selection.contains($0) }
+        (datePopoverID, linkPopoverID) = (nil, nil)
+        statusPopoverID = tasks.first { $0.id == target }?.isDeleted == false ? target : nil
+    }
+
+    /// The statuses the status popover acts on, for its starting highlight.
+    public func statusTargets(_ tasks: [TaskRecord]) -> [Status] { targets(nil, tasks).map(\.status) }
+
+    /// 1, 2, 3, Return or a click in the status popover: set that status
+    /// on the open card or the selection, one undo step, and close it.
+    public mutating func pickStatus(_ new: Status, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        statusPopoverID = nil
+        return setStatus(new, nil, now: now, tasks)
+    }
+
+    // MARK: Copy
+
+    /// ⌘C on the list: each target's title, and its link on the next line
+    /// (RESEARCH Part 2), in list order. nil: nothing to copy.
+    public func copyText(_ tasks: [TaskRecord]) -> String? {
+        let items = targets(nil, tasks)
+        guard !items.isEmpty else { return nil }
+        return items.map { [$0.title, $0.url?.absoluteString].compactMap { $0 }.joined(separator: "\n") }.joined(separator: "\n")
+    }
+
+    /// ⌥⌘C Copy Link: the targets' links, one per line. nil: none.
+    public func copyLinkText(_ tasks: [TaskRecord]) -> String? {
+        let links = links(tasks)
+        return links.isEmpty ? nil : links.map(\.absoluteString).joined(separator: "\n")
     }
 
     /// ⌘L, Edit Link…, the link chip, a row's host label, the context menu:
@@ -609,7 +653,7 @@ public struct ListState: Equatable, Sendable {
         }
         let target = id ?? editingID ?? (selection.count == 1 ? rows(tasks).first { selection.contains($0) } : nil)
         guard target != editingID || editor?.isNew != true else { return }
-        datePopoverID = nil
+        (datePopoverID, statusPopoverID) = (nil, nil)
         linkPopoverID = tasks.first { $0.id == target }?.isDeleted == false ? target : nil
     }
 
@@ -771,7 +815,7 @@ public struct ListState: Equatable, Sendable {
         leaveSearch(&w)
         guard kind != view else { return }
         closeEditor(&w)
-        (datePopoverID, linkPopoverID) = (nil, nil)
+        closePopovers()
         lastSelection[view] = selection
         view = kind
         keptInPlace = []

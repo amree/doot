@@ -77,6 +77,9 @@ public struct MenuState: Equatable, Sendable {
     public var openEnabled: Bool { selected == 1 && !editing && !inRecentlyDeleted && !confirming }
     /// File > Open Link (⌘O): the target has a link (PLAN 8.6).
     public var openLinkEnabled: Bool { hasLink && !popover && !confirming }
+    /// Edit > Copy Link (⌥⌘C): the target has a link.
+    public var copyLinkEnabled: Bool { hasLink && !popover && !confirming }
+
     /// File > Close Task (⌘↩).
     public var closeEnabled: Bool { editing && !confirming }
 }

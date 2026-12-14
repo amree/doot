@@ -15,9 +15,19 @@ import Testing
     let all = ShortcutMap.groups(capture: "⌥Space").flatMap(\.items)
 
     @Test func listsTheMenuShortcutsAndTheNewOnes() {
-        for keys in ["⌘N", "⌘F", "⌘0", "⌘/", "⌥⌘K", "⇧⌘D", "⇧⌘R", "⌘⌫", "⇧⌘↩", "⌥Space", "⌘7", "⇧⌘M", "⌥⌘⌫", "⇧⌘⌫"] {
+        for keys in ["⌘N", "⌘F", "⌘K", "⌘0", "⌘/", "⌥⌘1", "⌥⌘2", "⌥⌘3", "⇧⌘S", "⌘D", "⇧⌘D", "⇧⌘R", "⌘⌫", "⇧⌘↩", "⌥Space",
+                     "⌘7", "⇧⌘M", "⌥⌘⌫", "⇧⌘⌫", "⌘L", "⌘C", "⌥⌘C", "G I", "#", "?"] {
             #expect(all.contains { $0.keys.contains(keys) }, "\(keys)")
         }
+    }
+
+    /// The Linear round (DECISIONS 2026-12-14) retired these; ⌘. and ⌘M are never taken.
+    @Test func retiredKeysAreGone() {
+        for keys in ["⇧⌘K", "⌥⌘K", "⇧⌘I", "⌘.", "⌘M", "P"] {
+            #expect(!all.contains { $0.keys.split(separator: " ").contains(Substring(keys)) }, "\(keys)")
+        }
+        #expect(!all.contains { $0.keys.hasPrefix("P") })
+        #expect(!all.contains { $0.keys.split(separator: " ").contains("⌘K") && $0.action.contains("Done") })
     }
 
     @Test func showsTheCaptureShortcutAsSet() {

@@ -96,6 +96,11 @@ final class ListModel {
         get { state.linkPopoverID }
         set { state.linkPopoverID = newValue }
     }
+    /// The row (or open card) the status popover hangs from, if it is open.
+    var statusPopoverID: UUID? {
+        get { state.statusPopoverID }
+        set { state.statusPopoverID = newValue }
+    }
     /// The day the lists are drawn for (see `ListState.today`).
     var today: Date { state.today }
 
@@ -246,13 +251,32 @@ final class ListModel {
     func toggleInProgress(_ ids: Set<UUID>? = nil) { apply(state.toggleInProgress(ids, now: now(), records())) }
     func setStatus(_ new: Status, _ ids: Set<UUID>? = nil) { apply(state.setStatus(new, ids, now: now(), records())) }
 
-    /// ⌘T, ⇧⌘T, ⇧⌘I. Stored as the calendar day.
+    /// ⌘T, ⇧⌘T, ⇧⌘D. Stored as the calendar day.
     func setDue(_ date: Date?, _ ids: Set<UUID>? = nil) { apply(state.setDue(day(date), ids, records())) }
     func dueToday() { setDue(today) }
     func dueTomorrow() { setDue(ViewRules.tomorrow(now: today, calendar: calendar)) }
     func rescheduleOverdue() { apply(state.rescheduleOverdue(records())) }
     func openDatePopover(_ id: UUID? = nil) { state.openDatePopover(id, records()) }
     func pickDate(_ date: Date?) { apply(state.pickDate(day(date), records())) }
+    /// S, ⇧⌘S Status…, the card's status chip.
+    func openStatusPopover(_ id: UUID? = nil) { state.openStatusPopover(id, records()) }
+    /// 1, 2, 3, Return or a click in the status popover.
+    func pickStatus(_ status: Status) { apply(state.pickStatus(status, now: now(), records())) }
+    /// The statuses the status popover acts on (its starting row).
+    var statusTargets: [Status] { state.statusTargets(records()) }
+
+    /// ⌘C on the list, ⌥⌘C Copy Link: plain text on the general pasteboard.
+    func copyRows() { Self.copy(state.copyText(records())) }
+    func copyLinks() { Self.copy(state.copyLinkText(records())) }
+    private static func copy(_ text: String?) {
+        guard let text else { return NSSound.beep() }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    /// The list's bare keys and the G prefix (`ListKeys`).
+    @ObservationIgnored var keys = ListKeys()
+
     /// ⌘L, Edit Link…, the link chip, a row's host label.
     func openLinkPopover(_ id: UUID? = nil) { state.openLinkPopover(id, records()) }
     /// The link popover's save: link, and title for "Use title", one step.

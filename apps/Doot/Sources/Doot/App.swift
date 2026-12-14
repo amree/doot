@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if Self.textFieldTookDelete(event) { return nil }
+            if Self.commandKSearched(event) { return nil }
             if event.modifierFlags.contains(.command) { MenuState.refreshMainMenu() }
             return event
         }
@@ -74,6 +75,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             text.keyDown(with: event)
         }
+        return true
+    }
+
+    /// ⌘K is a second key for Search (Linear's command menu, DECISIONS
+    /// 2026-12-14), in the main window only: no menu item can carry two
+    /// shortcuts, so it is caught here, before the menus. The capture panel,
+    /// Settings and the popovers' windows are left alone.
+    static func commandKSearched(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags
+        guard ListKeys.isSearchAlias(command: flags.contains(.command), shift: flags.contains(.shift),
+                                     option: flags.contains(.option), control: flags.contains(.control),
+                                     characters: event.charactersIgnoringModifiers),
+              NSApp.keyWindow?.identifier?.rawValue.hasPrefix("main") == true,
+              ListModel.main.menuState.searchEnabled
+        else { return false }
+        ListModel.main.beginSearch()
         return true
     }
 
@@ -172,7 +189,15 @@ struct TaskCommands: Commands {
         // go to the first responder as the standard items do.
         CommandGroup(replacing: .pasteboard) {
             Button("Cut") { send(#selector(NSText.cut(_:))) }.keyboardShortcut("x")
-            Button("Copy") { send(#selector(NSText.copy(_:))) }.keyboardShortcut("c")
+            // A text field with the keys copies its text; the list copies the
+            // selected rows' titles, each with its link below (RESEARCH Part 2).
+            Button("Copy") {
+                if NSApp.keyWindow?.firstResponder is NSText { send(#selector(NSText.copy(_:))) } else { model.copyRows() }
+            }
+            .keyboardShortcut("c")
+            Button("Copy Link") { model.copyLinks() }
+                .keyboardShortcut("c", modifiers: [.command, .option])
+                .disabled(!state.copyLinkEnabled)
             Button("Paste") { send(#selector(NSText.paste(_:))) }.keyboardShortcut("v")
             // Off while the date popover is open: ⌘⌫ there belongs to its
             // field (delete to the start of the line), not to the task.
@@ -235,19 +260,24 @@ struct TaskCommands: Commands {
         CommandMenu("Task") {
             // Off while the date popover is open, so its field keeps its keys.
             let none = !state.taskItemsEnabled
-            // ⌘K toggles Done ↔ Todo, like Space; ⌥⌘K is the plain Mark as Todo.
-            Button("Mark as Done") { model.toggleDone() }
-                .keyboardShortcut("k")
-                .disabled(none)
-            Button("Mark as In Progress") { model.toggleInProgress() }
-                .keyboardShortcut("k", modifiers: [.command, .shift])
+            // The property standard's popover (S on the list), then the
+            // statuses by position, as Linear's ⌥⌘1–⌥⌘3 (DECISIONS 2026-12-14).
+            // In Progress and Done toggle back, as Space does.
+            Button("Status…") { model.openStatusPopover() }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(none)
             Button("Mark as Todo") { model.setStatus(.todo) }
-                .keyboardShortcut("k", modifiers: [.command, .option])
+                .keyboardShortcut("1", modifiers: [.command, .option])
+                .disabled(none)
+            Button("Mark as In Progress") { model.toggleInProgress() }
+                .keyboardShortcut("2", modifiers: [.command, .option])
+                .disabled(none)
+            Button("Mark as Done") { model.toggleDone() }
+                .keyboardShortcut("3", modifiers: [.command, .option])
                 .disabled(none)
             Divider()
             Button("Set Date…") { model.openDatePopover() }
-                .keyboardShortcut("d", modifiers: [.command, .shift])
+                .keyboardShortcut("d")
                 .disabled(none)
             Button("Due Today") { model.dueToday() }
                 .keyboardShortcut("t")
@@ -256,7 +286,7 @@ struct TaskCommands: Commands {
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 .disabled(none)
             Button("Clear Date") { model.setDue(nil) }
-                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .keyboardShortcut("d", modifiers: [.command, .shift])
                 .disabled(none)
             Divider()
             // The link's popover (the property standard): one saved task.

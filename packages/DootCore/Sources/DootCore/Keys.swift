@@ -1,34 +1,86 @@
 import Foundation
 
-/// The list's bare keys (RESEARCH Part 2, 3): handled on the list only, never
-/// while a card or the date popover is open, never with a modifier other
-/// than Shift. They are not menu key equivalents, so a text field always gets
-/// its letters.
-public enum ListKeys {
-    public enum Command: Equatable, Sendable { case toggleDone, down, up, toggleInProgress, dueToday, datePopover, openLink }
-
-    /// The keys the list routes here: Space, J, K, P, T, D, O.
-    public static let keys: [Character] = [" ", "j", "k", "p", "t", "d", "o"]
-
-    /// What one of `keys` does; nil = leave it to the list.
-    public static func command(_ key: Character, shiftOnly: Bool, editing: Bool, popover: Bool) -> Command? {
-        guard !editing, !popover, shiftOnly else { return nil }
-        switch key {
-        case " ": return .toggleDone
-        case "j": return .down
-        case "k": return .up
-        case "p": return .toggleInProgress
-        case "t": return .dueToday
-        case "o": return .openLink
-        default: return .datePopover
-        }
+/// The list's bare keys (RESEARCH Part 2, 3; Linear's, DECISIONS 2026-12-14):
+/// handled on the list only, never while a card or a popover is open, never
+/// with Command, Option or Control. They are not menu key equivalents, so a
+/// text field always gets its letters, and the capture panel never sees them.
+/// Matched on the character typed, so ⇧D is "D" and `?` and `#` work on any
+/// layout that types them. G then I, E or X within a second goes to a view.
+public struct ListKeys: Equatable, Sendable {
+    public enum Command: Equatable, Sendable {
+        case toggleDone, down, up, dueToday, datePopover, openLink, statusPopover, newTask, search, shortcuts, recover
+        /// G then a letter: show this view.
+        case show(ViewKind)
+        /// G alone: waiting for the second key.
+        case prefix
     }
+
+    /// How long G waits for its second key.
+    public static let prefixTimeout: TimeInterval = 1
+    /// When G was pressed, while it waits.
+    public private(set) var pendingG: Date?
+
+    public init() {}
+
+    /// One key press on the list. `characters` as typed (with Shift's
+    /// effect); `shift` and `other` (Command, Option, Control) from the
+    /// event. nil = leave it to the list (arrows, type-to-select).
+    public mutating func press(_ characters: String, shift: Bool = false, other: Bool = false, editing: Bool,
+                               popover: Bool, now: Date) -> Command? {
+        let waiting = pendingG.map { now.timeIntervalSince($0) <= Self.prefixTimeout } ?? false
+        pendingG = nil
+        guard !editing, !popover, !other, characters.count == 1 else { return nil }
+        if waiting, let view = Self.goTo[characters] { return .show(view) }
+        // Any other key after G cancels it and does what it does alone.
+        if characters == "g" {
+            pendingG = now
+            return .prefix
+        }
+        return Self.single[characters]
+    }
+
+    /// G then: Inbox, All (Linear's "all issues"), Recently Deleted (Linear's archive).
+    static let goTo: [String: ViewKind] = ["i": .inbox, "e": .all, "x": .deleted]
+
+    static let single: [String: Command] = [
+        " ": .toggleDone, "j": .down, "k": .up, "t": .dueToday, "d": .datePopover, "D": .datePopover, "o": .openLink,
+        "s": .statusPopover, "c": .newTask, "/": .search, "?": .shortcuts, "#": .recover,
+    ]
 
     /// ← goes from the list to the sidebar (RESEARCH Part 2, 2), unless a
     /// card or the popover is open (its field takes the arrow).
     public static func leftGoesToSidebar(editing: Bool, popover: Bool) -> Bool {
         !editing && !popover
     }
+
+    /// ⌘K is a second key for Search (Linear's command menu; DECISIONS
+    /// 2026-12-14), handled before the menus in the main window only: the
+    /// capture panel swallows it as before.
+    public static func isSearchAlias(command: Bool, shift: Bool, option: Bool, control: Bool, characters: String?) -> Bool {
+        command && !shift && !option && !control && characters?.lowercased() == "k"
+    }
+}
+
+/// The status popover (the property standard, PLAN 3.5): Todo, In progress,
+/// Done in that order; 1, 2, 3 pick at once, ↑ ↓ move, Return picks, Esc
+/// cancels (the view's). Opens on the targets' status when they share one.
+public struct StatusPopoverState: Equatable, Sendable {
+    public static let options = Status.allCases
+    public private(set) var highlight: Int
+
+    public init(current: [Status]) {
+        let shared = Set(current).count == 1 ? current.first : nil
+        highlight = shared.flatMap { Self.options.firstIndex(of: $0) } ?? 0
+    }
+
+    /// A digit: its status, or nil.
+    public static func status(forKey characters: String) -> Status? {
+        Int(characters).flatMap { (1...options.count).contains($0) ? options[$0 - 1] : nil }
+    }
+
+    public mutating func down() { highlight = min(highlight + 1, Self.options.count - 1) }
+    public mutating func up() { highlight = max(highlight - 1, 0) }
+    public var picked: Status { Self.options[highlight] }
 }
 
 /// The capture panel's Command keys. No main-window command may fire while

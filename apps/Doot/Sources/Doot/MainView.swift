@@ -215,6 +215,7 @@ struct TaskList: View {
     @Bindable var model: ListModel
     let sections: [(section: ListSection, items: [TodoItem])]
     var focus: FocusState<MainView.Focus?>.Binding
+    @Environment(\.openWindow) private var openWindow
 
     /// 32 pt rows with no padding above or below (PLAN 8.5).
     private let rowInsets = EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 8)
@@ -304,23 +305,34 @@ struct TaskList: View {
             // never with a modifier other than Shift (RESEARCH Part 2, 3).
             // ← goes to the sidebar (RESEARCH Part 2, 2).
             .onKeyPress(.leftArrow) {
-                guard ListKeys.leftGoesToSidebar(editing: model.editingID != nil, popover: model.datePopoverID != nil)
+                guard ListKeys.leftGoesToSidebar(editing: model.editingID != nil, popover: model.state.popoverOpen)
                 else { return .ignored }
                 focus.wrappedValue = .sidebar
                 return .handled
             }
-            .onKeyPress(keys: Set(ListKeys.keys.map { KeyEquivalent($0) })) { press in
-                guard let command = ListKeys.command(press.key.character, shiftOnly: press.modifiers.subtracting(.shift).isEmpty,
-                                                     editing: model.editingID != nil, popover: model.datePopoverID != nil)
+            // Every key press reaches `ListKeys`, which matches the typed
+            // character (⇧D, ?, #) and keeps the G prefix; arrows and the
+            // rest go on to the list.
+            .onKeyPress(phases: .down) { press in
+                let other = !press.modifiers.isDisjoint(with: [.command, .option, .control])
+                guard let command = model.keys.press(press.characters, shift: press.modifiers.contains(.shift), other: other,
+                                                     editing: model.editingID != nil, popover: model.state.popoverOpen,
+                                                     now: model.now())
                 else { return .ignored }
                 switch command {
                 case .toggleDone: model.toggleDone()
                 case .down: model.moveSelection(by: 1)
                 case .up: model.moveSelection(by: -1)
-                case .toggleInProgress: model.toggleInProgress()
                 case .dueToday: model.dueToday()
                 case .datePopover: model.openDatePopover()
                 case .openLink: model.openLinks()
+                case .statusPopover: model.openStatusPopover()
+                case .newTask: model.newTask()
+                case .search: model.beginSearch()
+                case .shortcuts: openWindow(id: "shortcuts")
+                case .recover: model.recover()
+                case .show(let kind): model.showFromMenu(kind)
+                case .prefix: break
                 }
                 return .handled
             }
@@ -553,13 +565,14 @@ struct TaskRow: View {
                 .buttonStyle(.plain)
                 .font(.subheadline)
                 .foregroundStyle(due.overdue && !selected ? AnyShapeStyle(Color.overdue) : grey)
-                .help("Set date (⇧⌘D)")
+                .help("Set date (⌘D)")
             }
         }
         .frame(height: Layout.row)
         // The popover hangs from the right end of the row (canvas, Date popover).
         .overlay(alignment: .trailing) { popoverAnchor }
         .overlay(alignment: .trailing) { linkAnchor }
+        .overlay(alignment: .trailing) { statusAnchor }
         // Onto the Inbox or Anytime in the sidebar: the selection if the drag
         // starts in it, else this row (`ListState.dragged`). Not from Done or
         // Recently Deleted, where nothing could move.
@@ -597,25 +610,20 @@ struct TaskRow: View {
                 .padding(.leading, titleX)
         } chips: {
             HStack(spacing: 8) {
-                Menu {
-                    ForEach(Status.allCases, id: \.self) { status in
-                        Button(status.title, systemImage: status.symbol) { model.setStatus(status, [item.id]) }
-                    }
-                } label: {
+                // The status popover (the property standard; S, ⇧⌘S).
+                Button { model.openStatusPopover(item.id) } label: {
                     Chip(text: item.status.title, symbol: item.status.symbol)
                 }
-                .menuStyle(.button)
                 .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("Status (⌘K, ⇧⌘K, ⌥⌘K)")
+                .help("Status (⇧⌘S; ⌥⌘1, ⌥⌘2, ⌥⌘3)")
                 .accessibilityLabel("Status, \(item.status.title)")
+                .popover(isPresented: statusBinding, arrowEdge: .bottom) { StatusPopover(model: model) }
                 Button { model.openDatePopover(item.id) } label: {
                     Chip(text: model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "Add date",
                          symbol: "calendar")
                 }
                 .buttonStyle(.plain)
-                .help("Set date (⇧⌘D)")
+                .help("Set date (⌘D)")
                 .accessibilityLabel("Date, \(model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "none")")
                 .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
                 // Always shown (the property standard): "Add link" when empty;
@@ -643,6 +651,18 @@ struct TaskRow: View {
         .padding(.vertical, 9)
         .onChange(of: model.datePopoverID) { if $1 == nil { fields.focusTitle() } }
         .onChange(of: model.linkPopoverID) { if $1 == nil { fields.focusTitle() } }
+        .onChange(of: model.statusPopoverID) { if $1 == nil { fields.focusTitle() } }
+    }
+
+    private var statusBinding: Binding<Bool> {
+        Binding(get: { model.statusPopoverID == item.id },
+                set: { if !$0, model.statusPopoverID == item.id { model.statusPopoverID = nil } })
+    }
+
+    /// A closed row's status popover hangs from its right end, as the date's does.
+    private var statusAnchor: some View {
+        Color.clear.frame(width: 40, height: Layout.row)
+            .popover(isPresented: statusBinding, arrowEdge: .bottom) { StatusPopover(model: model) }
     }
 
     private var linkBinding: Binding<Bool> {
