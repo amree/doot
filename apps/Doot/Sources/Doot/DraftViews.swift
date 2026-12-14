@@ -501,7 +501,7 @@ struct DraftPills<StatusPop: View, DatePop: View, LinkPop: View>: View {
                  tip: tips[.date] ?? "Date", action: { open(.date) }, remove: date == nil ? nil : removeDate)
                 .popover(isPresented: shown(.date), arrowEdge: .bottom) { datePopover() }
             Pill(symbol: "link", text: draft.link?.label ?? "Add link", empty: draft.link == nil,
-                 spoken: draft.link.map { "\(LinkService.spokenName($0.url)), \($0.label)" } ?? "Link, add link", tip: tips[.link] ?? "Link", action: { open(.link) },
+                 spoken: draft.link.map { LinkService.spoken($0.url, label: $0.label) } ?? "Link, add link", tip: tips[.link] ?? "Link", action: { open(.link) },
                  remove: draft.link == nil ? nil : removeLink, fetching: draft.linkStatus != nil, linkURL: draft.link?.url)
                 .popover(isPresented: shown(.link), arrowEdge: .bottom) { linkPopover() }
             if let status = draft.linkStatus {
@@ -539,6 +539,7 @@ struct Pill: View {
                     if fetching {
                         ProgressView().controlSize(.mini)
                     } else if linkURL != nil {
+                        // The font sizes the chain when there is no mark.
                         LinkIcon(url: linkURL, size: 10).font(.system(size: 11))
                     } else {
                         Image(systemName: symbol).font(.system(size: 11))
@@ -615,25 +616,31 @@ struct DraftHints: View {
 /// template images (they tint like an SF Symbol), else the chain. Matched by
 /// `LinkService` from the link alone; nothing is fetched. `size` is the
 /// mark's box, set to the symbol it stands beside (the marks fill a 24 pt
-/// square edge to edge, a symbol sits inside its font's cap height). The
-/// `swift build` binary has no asset catalog: there it draws the chain.
+/// square edge to edge, a symbol sits inside its font's cap height). One
+/// fixed frame in every branch, so nothing beside it shifts. A missing
+/// asset (the `swift build` binary has no asset catalog: make run, drive,
+/// snapshots) draws the chain; `service.symbol` only stands in when a
+/// service has no mark on purpose (`assetName` nil, Slack's fallback).
 struct LinkIcon: View {
     let url: URL?
     var size: CGFloat
 
     var body: some View {
-        let service = LinkService.of(url)
-        if let name = service?.assetName, NSImage(named: name) != nil {
-            Image(name)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        } else if let service {
-            Image(systemName: service.symbol).accessibilityHidden(true)
-        } else {
-            Image(systemName: "link").accessibilityHidden(true)
+        Group {
+            let service = LinkService.of(url)
+            if let name = service?.assetName {
+                if NSImage(named: name) != nil {
+                    Image(name).renderingMode(.template).resizable().scaledToFit()
+                } else {
+                    Image(systemName: "link")
+                }
+            } else if let service {
+                Image(systemName: service.symbol)
+            } else {
+                Image(systemName: "link")
+            }
         }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }

@@ -550,7 +550,7 @@ struct TaskRow: View {
                 // Read only in Recently Deleted: drawn the same, does nothing.
                 .disabled(daysLeft != nil)
                 .help(daysLeft != nil ? "Recover to edit the link (⌘⌫)" : "Edit link (⌘L); open it with ⌘O")
-                .accessibilityLabel("\(LinkService.spokenName(url)), \(host)")
+                .accessibilityLabel(LinkService.spoken(url, label: host))
             }
             if let left = daysLeft {
                 // Recently Deleted: how long it is kept, not a button (read only).
@@ -637,7 +637,7 @@ struct TaskRow: View {
                 Button { model.openLinkPopover(item.id) } label: { Chip(text: link ?? "Add link", symbol: "link", linkURL: item.url) }
                     .buttonStyle(.plain)
                     .help(link == nil ? "Add a link (⌘L)" : "Edit link (⌘L); open it with ⌘O")
-                    .accessibilityLabel(link.map { "\(LinkService.spokenName(item.url)), \($0)" } ?? "Add link")
+                    .accessibilityLabel(link.map { LinkService.spoken(item.url, label: $0) } ?? "Add link")
                     .popover(isPresented: linkBinding, arrowEdge: .bottom) { LinkPopover(model: model) }
                 Spacer()
                 Text("⌘↩")

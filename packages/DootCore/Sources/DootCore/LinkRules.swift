@@ -172,6 +172,14 @@ public enum LinkRules {
 
     // MARK: Host rules
 
+    /// A link's host, lowercased, with one trailing dot dropped ("github.com."
+    /// is github.com); nil when it has none or starts with a dot (not a host).
+    public static func host(_ url: URL) -> String? {
+        guard var host = url.host()?.lowercased(), !host.isEmpty, !host.hasPrefix(".") else { return nil }
+        if host.hasSuffix(".") { host.removeLast() }
+        return host.isEmpty ? nil : host
+    }
+
     /// The grey label beside a linked task: "Mail" for a Mail message,
     /// "Slack" for a `slack:` link, otherwise the host without "www.", with
     /// workspace subdomains of Basecamp and Slack dropped ("3.basecamp.com"
@@ -182,7 +190,7 @@ public enum LinkRules {
         case "slack": return "Slack"
         default: break
         }
-        guard var host = url.host()?.lowercased(), !host.isEmpty else { return nil }
+        guard var host = host(url) else { return nil }
         if host.hasPrefix("www.") { host.removeFirst(4) }
         for site in ["basecamp.com", "slack.com"] where host.hasSuffix("." + site) { return site }
         return host
