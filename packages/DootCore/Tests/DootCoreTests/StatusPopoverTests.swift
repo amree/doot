@@ -43,7 +43,7 @@ import Testing
         h.popover()
         h.state.openStatusPopover(nil, h.tasks)
         #expect(h.state.datePopoverID == nil)
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         #expect(h.state.statusPopoverID == nil)
         h.state.linkPopoverID = nil
         h.delete()

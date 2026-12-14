@@ -25,8 +25,10 @@ public struct ListState: Equatable, Sendable {
     /// The row (or open card) the status popover hangs from, if it is open.
     public var statusPopoverID: UUID?
 
+    /// The row (or card) whichever popover is open hangs from (one at a time).
+    public var popoverID: UUID? { datePopoverID ?? linkPopoverID ?? statusPopoverID }
     /// Any of the three popovers is open: the task commands wait.
-    public var popoverOpen: Bool { datePopoverID != nil || linkPopoverID != nil || statusPopoverID != nil }
+    public var popoverOpen: Bool { popoverID != nil }
 
     mutating func closePopovers() { (datePopoverID, linkPopoverID, statusPopoverID) = (nil, nil, nil) }
     /// The moment the lists are drawn for: which day is "today" for every
@@ -644,18 +646,24 @@ public struct ListState: Equatable, Sendable {
     /// open the link popover on `id`, else the open card, else the one
     /// selected row. Exactly one saved task: not a multi-selection, not a
     /// new task's card (its draft has its own link chip), never a deleted task.
-    public mutating func openLinkPopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) {
-        guard pending == nil else { return }
-        // Another row while a card is open: the card keeps the keys.
-        if let id, editingID != id {
-            guard editor == nil else { return }
-            selection = [id]
+    /// Another row while a card is open (its host label, the context menu,
+    /// VoiceOver): the card closes first, keeping what was typed, as Return
+    /// on another row does.
+    public mutating func openLinkPopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) -> ListEffect {
+        run(tasks) { s, w in
+            if let id, s.editingID != id {
+                s.closeEditor(&w)
+                s.selection = [id]
+            }
+            let target = id ?? s.editingID ?? (s.selection.count == 1 ? s.rows(w.tasks).first { s.selection.contains($0) } : nil)
+            guard target != s.editingID || s.editor?.isNew != true else { return }
+            (s.datePopoverID, s.statusPopoverID) = (nil, nil)
+            s.linkPopoverID = w.tasks.first { $0.id == target }?.isDeleted == false ? target : nil
         }
-        let target = id ?? editingID ?? (selection.count == 1 ? rows(tasks).first { selection.contains($0) } : nil)
-        guard target != editingID || editor?.isNew != true else { return }
-        (datePopoverID, statusPopoverID) = (nil, nil)
-        linkPopoverID = tasks.first { $0.id == target }?.isDeleted == false ? target : nil
     }
+
+    /// The undo names `setLink` gives its steps.
+    static let linkSteps: Set<String> = ["Add Link", "Change Link", "Remove Link", "Use Page Title"]
 
     /// The link popover's save (`LinkPopoverState.Submit`): its task's link,
     /// and its title when "Use title" was pressed, as one undo step. The
@@ -950,6 +958,16 @@ public struct ListState: Equatable, Sendable {
                                   _ w: inout Work) {
         let found = records.filter { w.record($0.id) != nil }
         let current = snapshot(found.compactMap { w.record($0.id) })
+        // The link popover's steps: an open card whose title field was left
+        // as the task's title follows the title undo puts back (as "Use
+        // title" set it), so closing the card does not commit the undone
+        // page title again. Other steps keep the field as it is (pinned:
+        // undo of Edit Title with the card open, then Return, keeps the typed title).
+        if Self.linkSteps.contains(name), case .title(var d) = editor, let restored = found.first(where: { $0.id == d.id }),
+           let now = w.record(d.id), d.text.trimmingCharacters(in: .whitespacesAndNewlines) == now.title {
+            d.text = restored.title
+            editor = .title(d)
+        }
         found.forEach { w.write(.update($0)) }
         for id in found.map(\.id) {
             if kept.contains(id) { keptInProgress.insert(id) } else { keptInProgress.remove(id) }

@@ -15,18 +15,19 @@ public extension LinkRules {
     /// link's does (2xx, no login page or login title), else nil: never the
     /// host fallback, which the popover does not offer.
     static func pageTitle(_ url: URL, _ fetch: LinkFetch?) -> String? {
-        guard let fetch, let title = fetch.html.flatMap(pageTitle(html:)).flatMap(clean),
-              (200..<300).contains(fetch.status ?? 200), !isLoginTitle(title),
-              !isLoginRedirect(requested: url, final: fetch.finalURL) else { return nil }
-        return title
+        guard let fetch else { return nil }
+        return acceptedFetch(fetch.html.flatMap(pageTitle(html:)), url: url, finalURL: fetch.finalURL, status: fetch.status)
     }
 }
 
 /// The link popover (PLAN, Properties; DECISIONS 2026-12-14): one field with
 /// the task's link, Return saves it, an emptied field removes it, Esc
-/// cancels (the view's part). With Fetch Link Titles on, the page's title is
-/// offered as "Use title: …", which saves the link and renames the task in
-/// one step. Setting a link never renames a task by itself.
+/// cancels (the view's part). With Fetch Link Titles on, the page is fetched
+/// only when a whole link is pasted into the field or Get Page Title is
+/// pressed, never on opening or while typing (the privacy promise: a request
+/// only for a link you add); its title is offered as "Use title: …", which
+/// saves the link and renames the task in one step. Setting a link never
+/// renames a task by itself.
 public struct LinkPopoverState: Equatable, Sendable {
     public private(set) var text: String
     /// The task's link and title when the popover opened.
@@ -56,29 +57,46 @@ public struct LinkPopoverState: Equatable, Sendable {
     public var url: URL? { LinkRules.typed(text) }
 
     /// Every edit of the field. The offer stays only while the field still
-    /// means its link.
-    public mutating func setText(_ new: String) {
+    /// means its link. True when the edit looks like a paste of a link: two
+    /// or more characters put in at once (typing puts in one) that leave the
+    /// field holding a link. The view then asks for a fetch.
+    @discardableResult
+    public mutating func setText(_ new: String) -> Bool {
+        let old = text
         text = new
         message = nil
         if url != offerURL { offer = nil }
+        let prefix = zip(old, new).prefix { $0 == $1 }.count
+        let suffix = zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count
+        let inserted = new.count - min(prefix + suffix, old.count, new.count)
+        return inserted >= 2 && url != nil
     }
 
-    /// Asked after the field settles: a fetch to start, if titles are
-    /// fetched, the field is a public web link and it was not asked already.
+    /// Get Page Title is shown: titles are fetched, the field is a public
+    /// web link, and its title is not offered or on its way.
+    public func canFetch(enabled: Bool) -> Bool {
+        guard let url else { return false }
+        return url != offerURL && url != fetching?.url && LinkFetch.shouldFetch(url, enabled: enabled)
+    }
+
+    /// After a paste or Get Page Title: the fetch to start, if `canFetch`.
     public mutating func fetchRequest(enabled: Bool, id: UUID = UUID()) -> Fetch? {
-        guard let url, url != offerURL, url != fetching?.url, LinkFetch.shouldFetch(url, enabled: enabled) else { return nil }
+        guard canFetch(enabled: enabled), let url else { return nil }
         fetching = Fetch(id: id, url: url)
         return fetching
     }
 
     /// A fetch came back: a page title the rules accept, unlike the task's
-    /// own, is offered while the field still holds that link.
+    /// own, is offered while the field still holds that link. A failed or
+    /// cancelled fetch (nil) or one for a link no longer in the field
+    /// leaves Get Page Title to try again.
     public mutating func fetched(_ request: Fetch, _ result: LinkFetch?) {
         guard request == fetching else { return }
         fetching = nil
+        guard let result, url == request.url else { return }
         offerURL = request.url
         let page = LinkRules.pageTitle(request.url, result)
-        offer = page != title && url == request.url ? page : nil
+        offer = page != title ? page : nil
     }
 
     public enum Submit: Equatable, Sendable {

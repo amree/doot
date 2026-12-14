@@ -132,7 +132,7 @@ struct MainView: View {
         }
         // The popover closing gives focus back to the list; an open card
         // takes its own field back (CardFields).
-        .onChange(of: model.datePopoverID) { old, new in
+        .onChange(of: model.popoverID) { old, new in
             if old != nil, new == nil, model.editingID == nil { focus = .list }
         }
         // Closing the window keeps an open title too (quitting: AppDelegate).
@@ -279,7 +279,8 @@ struct TaskList: View {
                 }
                 Divider()
                 Button("Set Date…") { model.openDatePopover(ids.count == 1 ? ids.first : nil) }
-                if ids.count == 1, let id = ids.first {
+                // Not on a ⌘N card's own row: its draft has its link chip.
+                if ids.count == 1, let id = ids.first, !(model.editingID == id && model.state.editor?.isNew == true) {
                     let hasLink = model.allItems().first { $0.id == id }?.url != nil
                     Button(hasLink ? "Edit Link…" : "Add Link…") { model.openLinkPopover(id) }
                 }
@@ -353,7 +354,7 @@ struct TaskList: View {
             // single selected row so J and K keep it in view (RESEARCH Part 2, 7).
             .onChange(of: model.editingID) { if let id = $1 { proxy.scrollTo(id) } }
             // The popover hangs from a row, which must be built to show it.
-            .onChange(of: model.datePopoverID) { if let id = $1 { proxy.scrollTo(id) } }
+            .onChange(of: model.popoverID) { if let id = $1 { proxy.scrollTo(id) } }
             .onChange(of: model.selection) { if $1.count == 1, let id = $1.first { proxy.scrollTo(id) } }
         }
     }
@@ -649,9 +650,7 @@ struct TaskRow: View {
         .background { CardBackground() }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
-        .onChange(of: model.datePopoverID) { if $1 == nil { fields.focusTitle() } }
-        .onChange(of: model.linkPopoverID) { if $1 == nil { fields.focusTitle() } }
-        .onChange(of: model.statusPopoverID) { if $1 == nil { fields.focusTitle() } }
+        .onChange(of: model.popoverID) { if $1 == nil { fields.focusTitle() } }
     }
 
     private var statusBinding: Binding<Bool> {
@@ -743,7 +742,8 @@ final class CardFields {
     static func closeIfLeft(_ id: UUID, _ model: ListModel) {
         Task {
             try? await Task.sleep(for: .milliseconds(150))
-            if model.editingID == id, model.datePopoverID == nil, !cardHasKeys { model.closeEditor() }
+            // Never under its own popover (date, link or status).
+            if model.editingID == id, model.popoverID == nil, !cardHasKeys { model.closeEditor() }
         }
     }
 }

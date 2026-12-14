@@ -131,6 +131,11 @@ struct Harness {
     mutating func move() { run { $0.move($1) } }
     mutating func reschedule() { run { $0.rescheduleOverdue($1) } }
     mutating func popover(_ title: String? = nil) { state.openDatePopover(title.map(id), tasks) }
+    /// ⌘L, or the link chip / host label of `title`'s row.
+    mutating func linkPopover(_ title: String? = nil) {
+        let target = title.map(id)
+        run { $0.openLinkPopover(target, $1) }
+    }
     mutating func pick(_ day: CalendarDay?) { run { $0.pickDate(day, $1) } }
     mutating func down(_ n: Int = 1) { for _ in 0..<n { state.moveSelection(by: 1, tasks) } }
     mutating func up(_ n: Int = 1) { for _ in 0..<n { state.moveSelection(by: -1, tasks) } }

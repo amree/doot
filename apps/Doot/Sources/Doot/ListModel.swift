@@ -96,6 +96,8 @@ final class ListModel {
         get { state.linkPopoverID }
         set { state.linkPopoverID = newValue }
     }
+    /// Whichever popover is open (date, link or status), by its row.
+    var popoverID: UUID? { state.popoverID }
     /// The row (or open card) the status popover hangs from, if it is open.
     var statusPopoverID: UUID? {
         get { state.statusPopoverID }
@@ -278,7 +280,7 @@ final class ListModel {
     @ObservationIgnored var keys = ListKeys()
 
     /// ⌘L, Edit Link…, the link chip, a row's host label.
-    func openLinkPopover(_ id: UUID? = nil) { state.openLinkPopover(id, records()) }
+    func openLinkPopover(_ id: UUID? = nil) { apply(state.openLinkPopover(id, records())) }
     /// The link popover's save: link, and title for "Use title", one step.
     func setLink(_ url: URL?, title: String? = nil) { apply(state.setLink(url, title: title, records())) }
     func deleteSelection() { apply(state.deleteSelection(now: now(), records())) }

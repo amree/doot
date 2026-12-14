@@ -476,11 +476,16 @@ public enum LinkRules {
         clipboard: String?, url: URL, fetched: String? = nil, finalURL: URL? = nil, status: Int? = nil
     ) -> String {
         if let c = clipboardTitle(clipboard) { return c }
-        if let f = fetched.flatMap(clean), (200..<300).contains(status ?? 200), !isLoginTitle(f),
-           !isLoginRedirect(requested: url, final: finalURL) {
-            return f
-        }
-        return hostTitle(url)
+        return acceptedFetch(fetched, url: url, finalURL: finalURL, status: status) ?? hostTitle(url)
+    }
+
+    /// A fetched title, cleaned, if the fetch counts: 2xx (nil status taken
+    /// as fine), not a login page, not a login title. Shared by the paste
+    /// rule above and the link popover's offer.
+    static func acceptedFetch(_ fetched: String?, url: URL, finalURL: URL?, status: Int?) -> String? {
+        guard let f = fetched.flatMap(clean), (200..<300).contains(status ?? 200), !isLoginTitle(f),
+              !isLoginRedirect(requested: url, final: finalURL) else { return nil }
+        return f
     }
 
     /// A title the clipboard carried, cleaned; nil when blank or only a

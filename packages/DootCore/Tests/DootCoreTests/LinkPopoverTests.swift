@@ -79,6 +79,66 @@ import Testing
         #expect(s.fetchRequest(enabled: true) == nil)
     }
 
+    /// Review fix 3 (privacy): a fetch only after a paste or Get Page Title,
+    /// never on opening or while typing.
+    @Test func onlyAPasteAsksForAFetch() {
+        var s = LinkPopoverState(current: page, title: "x")
+        // Opening on a link asks for nothing; typing a host letter by letter neither.
+        #expect(s.canFetch(enabled: true))
+        var typed = LinkPopoverState(current: nil, title: "x")
+        var pasted = false
+        for c in "https://github.co" { pasted = typed.setText(typed.text + String(c)) || pasted }
+        #expect(!pasted)
+        let retyped = typed.setText("https://github.com")
+        #expect(!retyped)
+        // A whole link put in at once is a paste, also over a selected link.
+        let overSelection = s.setText("https://example.com/other")
+        #expect(overSelection)
+        var empty = LinkPopoverState(current: nil, title: "x")
+        let intoEmpty = empty.setText("https://example.com/post")
+        #expect(intoEmpty)
+        let oneDeleted = empty.setText("https://example.com/pos")
+        #expect(!oneDeleted)
+        let words = empty.setText("not a link at all")
+        #expect(!words)
+    }
+
+    @Test func aFailedFetchCanBeTriedAgain() {
+        var s = LinkPopoverState(current: nil, title: "x")
+        s.setText("https://example.com/post")
+        let f = s.fetchRequest(enabled: true)!
+        s.fetched(f, nil)
+        #expect(s.offer == nil)
+        #expect(s.canFetch(enabled: true))
+        let again = s.fetchRequest(enabled: true)!
+        s.fetched(again, html("Post"))
+        #expect(s.offer == "Post")
+        // Done once: not asked again for the same link.
+        #expect(!s.canFetch(enabled: true))
+        #expect(s.fetchRequest(enabled: true) == nil)
+    }
+
+    @Test func aResultForALinkNoLongerInTheFieldIsDropped() {
+        var s = LinkPopoverState(current: nil, title: "x")
+        s.setText("https://example.com/post")
+        let f = s.fetchRequest(enabled: true)!
+        s.setText("https://example.com/other")
+        s.fetched(f, html("Post"))
+        #expect(s.offer == nil)
+        // The field's link can still be fetched.
+        #expect(s.canFetch(enabled: true))
+        s.setText("https://example.com/post")
+        #expect(s.canFetch(enabled: true))
+    }
+
+    @Test func loginRedirectsAndUnknownStatus() {
+        let login = LinkFetch(html: "<title>Welcome back</title>", finalURL: URL(string: "https://example.com/login"), status: 200)
+        #expect(LinkRules.pageTitle(page, login) == nil)
+        let noStatus = LinkFetch(html: "<title>A good post</title>", finalURL: nil, status: nil)
+        #expect(LinkRules.pageTitle(page, noStatus) == "A good post")
+        #expect(LinkRules.pageTitle(page, nil) == nil)
+    }
+
     @Test func aStaleFetchIsIgnored() {
         var s = LinkPopoverState(current: nil, title: "x")
         s.setText("https://example.com/post")
@@ -98,16 +158,16 @@ import Testing
     @Test func opensOnExactlyOneSavedTask() {
         var h = Harness()
         h.select("Send November invoice")
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         #expect(h.state.linkPopoverID == h.id("Send November invoice"))
         #expect(h.state.menuState(h.tasks).popover)
         h.state.linkPopoverID = nil
         h.select("Send November invoice", "Review launch checklist")
         #expect(!h.state.menuState(h.tasks).linkEnabled)
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         #expect(h.state.linkPopoverID == nil)
         // A row's host label or chip names its task.
-        h.state.openLinkPopover(h.id("Review launch checklist"), h.tasks)
+        h.linkPopover("Review launch checklist")
         #expect(h.selected == ["Review launch checklist"])
         #expect(h.state.linkPopoverID == h.id("Review launch checklist"))
     }
@@ -116,7 +176,7 @@ import Testing
         var h = Harness()
         h.newTask()
         #expect(!h.state.menuState(h.tasks).linkEnabled)
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         #expect(h.state.linkPopoverID == nil)
         h.esc()
         h.select("Send November invoice")
@@ -124,7 +184,7 @@ import Testing
         h.show(.deleted)
         h.select("Send November invoice")
         #expect(!h.state.menuState(h.tasks).linkEnabled)
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         #expect(h.state.linkPopoverID == nil)
     }
 
@@ -132,7 +192,7 @@ import Testing
         var h = Harness()
         h.open("Send November invoice")
         #expect(h.state.menuState(h.tasks).linkEnabled)
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         #expect(h.state.linkPopoverID == h.id("Send November invoice"))
         h.state.linkPopoverID = nil
         h.esc()
@@ -145,17 +205,15 @@ import Testing
     @Test func addChangeRemoveEachOneUndoStep() {
         var h = Harness()
         h.select("Send November invoice")
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.run { [other] in $0.setLink(other, $1) }
         #expect(h.state.linkPopoverID == nil)
         #expect(h.record("Send November invoice")?.url == other)
         #expect(h.undoName == "Undo Add Link")
-        // Never renamed by a link alone.
-        #expect(h.record("Send November invoice") != nil)
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.run { $0.setLink(URL(string: "https://example.com/third")!, $1) }
         #expect(h.undoName == "Undo Change Link")
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.run { $0.setLink(nil, $1) }
         #expect(h.undoName == "Undo Remove Link")
         #expect(h.record("Send November invoice")?.url == nil)
@@ -172,7 +230,7 @@ import Testing
     @Test func useTitleRenamesInTheSameStep() {
         var h = Harness()
         h.select("Send November invoice")
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.run { [other] in $0.setLink(other, title: "Invoice page", $1) }
         #expect(h.record("Invoice page")?.url == other)
         #expect(h.undos.count == 1)
@@ -180,7 +238,7 @@ import Testing
         #expect(h.record("Send November invoice")?.url == nil)
         // The same link, a title only.
         h.redo()
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.run { [other] in $0.setLink(other, title: "Better", $1) }
         #expect(h.undoName == "Undo Use Page Title")
     }
@@ -188,7 +246,7 @@ import Testing
     @Test func useTitleWithTheCardOpen() {
         var h = Harness()
         h.open("Send November invoice")
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.run { [other] in $0.setLink(other, title: "Invoice page", $1) }
         // The untouched title field follows, so closing keeps the new title.
         #expect(h.editing == "Invoice page")
@@ -197,7 +255,7 @@ import Testing
         // A typed title wins.
         h.open("Invoice page")
         h.setDraft("Typed")
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.run { $0.setLink(URL(string: "https://example.com/b")!, title: "Page", $1) }
         h.returnKey()
         #expect(h.record("Typed") != nil)
@@ -208,20 +266,67 @@ import Testing
         h.select("Send November invoice")
         h.run { [other] in $0.setLink(other, $1) }
         #expect(h.undos.isEmpty)
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.run { $0.setLink(nil, $1) }
         #expect(h.undos.isEmpty)
+    }
+
+    @Test func anotherRowsLinkClosesTheCardFirst() {
+        var h = Harness()
+        h.open("Send November invoice")
+        h.setDraft("Send invoice now")
+        h.linkPopover("Review launch checklist")
+        #expect(h.state.editingID == nil)
+        #expect(h.record("Send invoice now") != nil)
+        #expect(h.state.linkPopoverID == h.id("Review launch checklist"))
+        #expect(h.selected == ["Review launch checklist"])
+    }
+
+    /// Review fix 2: undo of "Use title" with the card open puts the field back too.
+    @Test func undoOfUseTitleWithTheCardOpen() {
+        var h = Harness()
+        let other = URL(string: "https://example.com/other")!
+        h.open("Send November invoice")
+        h.linkPopover()
+        h.run { $0.setLink(other, title: "Invoice page", $1) }
+        h.undo()
+        #expect(h.editing == "Send November invoice")
+        h.returnKey()
+        #expect(h.record("Send November invoice")?.url == nil)
+        #expect(h.record("Invoice page") == nil)
+    }
+
+    @Test func searchAndNewTaskCloseIt() {
+        var h = Harness()
+        h.select("Send November invoice")
+        h.linkPopover()
+        h.run { $0.beginSearch($1) }
+        #expect(h.state.linkPopoverID == nil)
+        h.run { $0.endSearch($1) }
+        h.linkPopover()
+        h.run { $0.setQuery("invoice", $1) }
+        #expect(h.state.linkPopoverID == nil)
+        h.run { $0.endSearch($1) }
+        h.select("Send November invoice")
+        h.linkPopover()
+        h.newTask()
+        #expect(h.state.linkPopoverID == nil)
+    }
+
+    @Test func closeTaskIsOffUnderAPopover() {
+        #expect(MenuState(editing: true).closeEnabled)
+        #expect(!MenuState(editing: true, popover: true).closeEnabled)
     }
 
     @Test func otherPopoverCloses() {
         var h = Harness()
         h.select("Send November invoice")
         h.popover()
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         #expect(h.state.datePopoverID == nil)
         h.popover()
         #expect(h.state.linkPopoverID == nil)
-        h.state.openLinkPopover(nil, h.tasks)
+        h.linkPopover()
         h.show(.inbox)
         #expect(h.state.linkPopoverID == nil)
     }

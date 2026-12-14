@@ -81,5 +81,6 @@ public struct MenuState: Equatable, Sendable {
     public var copyLinkEnabled: Bool { hasLink && !popover && !confirming }
 
     /// File > Close Task (⌘↩).
-    public var closeEnabled: Bool { editing && !confirming }
+    /// Off under a popover: ⌘↩ in its field must not close the card below.
+    public var closeEnabled: Bool { editing && !popover && !confirming }
 }

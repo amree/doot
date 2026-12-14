@@ -88,6 +88,10 @@ public enum ShortcutMap {
             ("↓ ↑  Return", "Move, then pick"),
             ("Esc", "Close without a change"),
         ]),
+        g("Link popover", [
+            ("Return", "Save the link (an emptied field removes it)"),
+            ("Esc", "Close without a change"),
+        ]),
         g("Date popover", [
             ("Return", "Set the typed date"),
             ("↓ ↑", "Presets, then the calendar"),

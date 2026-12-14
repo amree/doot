@@ -4,8 +4,10 @@ import SwiftUI
 
 /// The link popover (the property standard, DECISIONS 2026-12-14): the URL
 /// field, focused with its text selected; Return saves, Esc cancels, an
-/// emptied field removes the link. Remove Link, Open, and "Use title: …" when
-/// the page's title was fetched. What each does is `LinkPopoverState`'s.
+/// emptied field removes the link. Remove Link, Open, Get Page Title, and
+/// "Use title: …" when the page's title was fetched. The page is fetched only
+/// for a link pasted into the field or on Get Page Title (the privacy
+/// promise), never on opening or while typing. The rules are `LinkPopoverState`'s.
 struct LinkPopover: View {
     let model: ListModel
     @State private var state: LinkPopoverState
@@ -19,7 +21,7 @@ struct LinkPopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("https://…", text: Binding(get: { state.text }, set: { state.setText($0) }))
+            TextField("https://…", text: Binding(get: { state.text }, set: { if state.setText($0) { fetchTitle() } }))
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .accessibilityLabel("Link")
@@ -35,6 +37,9 @@ struct LinkPopover: View {
                 .accessibilityLabel("Use title, \(offer)")
             } else if state.fetching != nil {
                 Text("Looking for the page's title…").font(.caption).foregroundStyle(Color.metadata)
+            } else if state.canFetch(enabled: Links.fetchEnabled) {
+                Button("Get Page Title") { fetchTitle() }
+                    .help("Fetch this page's title (HTML only, no cookies)")
             }
             HStack {
                 if state.current != nil {
@@ -43,19 +48,12 @@ struct LinkPopover: View {
                 Spacer()
                 Button("Open") { state.url.map { Links.open([$0]) } }
                     .disabled(state.url == nil)
-                    .help("Open the link (⌘O)")
+                    .help("Open the link in its app")
             }
         }
         .padding(10)
         .frame(width: 320)
         .onExitCommand { model.linkPopoverID = nil }
-        // Fetch the title once the field settles on a link (the setting on).
-        .task(id: state.text) {
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled, let request = state.fetchRequest(enabled: Links.fetchEnabled) else { return }
-            let result = await Links.fetch(request.url)
-            state.fetched(request, result)
-        }
         // Focus set as the popover appears is often dropped; set it once on
         // screen. The text is selected, so typing replaces it.
         .task {
@@ -63,6 +61,12 @@ struct LinkPopover: View {
             focused = true
             DispatchQueue.main.async { NSApp.keyWindow?.firstResponder.flatMap { $0 as? NSTextView }?.selectAll(nil) }
         }
+    }
+
+    /// After a paste or Get Page Title, with Fetch Link Titles on.
+    private func fetchTitle() {
+        guard let request = state.fetchRequest(enabled: Links.fetchEnabled) else { return }
+        Task { @MainActor in state.fetched(request, await Links.fetch(request.url)) }
     }
 
     private func finish(_ submit: LinkPopoverState.Submit) {

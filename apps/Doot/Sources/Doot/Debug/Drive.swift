@@ -393,7 +393,7 @@ enum Drive {
         }
         print("  panel=\(capture.isOpen ? "open \"\(capture.text)\"" : "closed") keyWindow=\(NSApp.keyWindow.map { "\"\($0.title)\" \(type(of: $0))" } ?? "none") shortcut=\(shortcut) fetch=\(fetchLinkTitles) login=\(LoginItem.shared.isOn)")
         if let alert = Confirm.current { print("  alert=\"\(alert.messageText)\" buttons=\(alert.buttons.map(\.title).joined(separator: " | "))") }
-        print("  view=\(model.isSearching ? "Search \"\(model.query)\"" : model.view.title) counts=\(counts) popover=\(model.datePopoverID == nil ? "closed" : "open")")
+        print("  view=\(model.isSearching ? "Search \"\(model.query)\"" : model.view.title) counts=\(counts) popover=\(model.popoverID == nil ? "closed" : "open")")
         let sections = model.sections(from: all)
         if sections.isEmpty { print("  (empty)") }
         for (section, items) in sections {
@@ -487,8 +487,8 @@ enum Drive {
             let actual = [ViewKind.inbox, .today, .upcoming].compactMap { model.count($0, from: all) }
             return actual == n ? nil : "counts \(n), found \(actual)"
         case .popover(let open):
-            return (model.datePopoverID != nil) == open && (popoverWindow() != nil) == open
-                ? nil : "popover \(open ? "open" : "closed"), model \(model.datePopoverID != nil), window \(popoverWindow() != nil)"
+            return (model.popoverID != nil) == open && (popoverWindow() != nil) == open
+                ? nil : "popover \(open ? "open" : "closed"), model \(model.popoverID != nil), window \(popoverWindow() != nil)"
         case .panel(let open):
             return capture.isOpen == open ? nil : "panel \(open ? "open" : "closed"), found \(capture.isOpen ? "open" : "closed")"
         case .capture(let text):
