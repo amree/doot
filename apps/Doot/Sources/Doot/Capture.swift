@@ -264,6 +264,13 @@ final class CaptureController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// After a press in the panel: the title takes the keys back if no pill
+    /// popover is open and neither the title nor the note has them.
+    func refocusIfIdle() {
+        guard isOpen, pill == nil, !(panel.firstResponder is NSTextView), let field else { return }
+        panel.makeFirstResponder(field)
+    }
+
     /// A pick in the status or date popover: on the draft, then close it.
     func pick(_ change: (inout CaptureDraft) -> Void) {
         edit(change)
@@ -438,6 +445,13 @@ struct CaptureView: View {
             .padding(.vertical, 8)
         }
         .frame(width: 640)
+        // A press on the panel's own space (or a pill) never leaves it: the
+        // panel closes only by Esc, a save, the hotkey or losing key. If no
+        // popover opened and no field has the keys, the title takes them back.
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onEnded { _ in
+            DispatchQueue.main.async { capture.refocusIfIdle() }
+        })
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
 }

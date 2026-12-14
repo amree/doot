@@ -63,3 +63,20 @@ public enum ListRules {
         return "\(host)/…/\(parts.suffix(2).joined(separator: "/"))"
     }
 }
+
+/// When an open card closes because focus left it (clicking away keeps what
+/// was typed). A click inside the card's own bounds is never leaving (user
+/// report 2026-12-14: a click on the card's padding or a pill went to the
+/// list, which took the keys, and the card closed): it puts the keys back in
+/// the title instead. Nor does a popover of the card's.
+public enum CardFocus {
+    /// How long a click inside the card counts: the focus check runs a
+    /// moment after the field lets go of the keys.
+    public static let clickGrace: TimeInterval = 1
+
+    public static func closes(cardHasKeys: Bool, popoverOpen: Bool, lastClickInside: Date?, now: Date) -> Bool {
+        guard !cardHasKeys, !popoverOpen else { return false }
+        if let click = lastClickInside, now.timeIntervalSince(click) <= clickGrace, now >= click { return false }
+        return true
+    }
+}

@@ -598,7 +598,7 @@ struct TaskRow: View {
                     submit: { _ in model.closeEditor() },
                     cancel: { model.cancelEditor() },
                     removeChip: {},
-                    endEditing: { CardFields.closeIfLeft(id, model) },
+                    endEditing: { CardFields.closeIfLeft(id, model, refocus: { fields.focusTitle() }) },
                     toNote: { fields.focusNote(atStart: $0) }),
                     made: { fields.field = $0; fields.focusTitle() })
                     .draftTitleX($titleX)
@@ -610,7 +610,7 @@ struct TaskRow: View {
                 backToTitle: { fields.focusTitle() },
                 cancel: { model.cancelEditor() },
                 submit: { _ in model.closeEditor() },
-                focus: { if !$0 { CardFields.closeIfLeft(id, model) } }),
+                focus: { if !$0 { CardFields.closeIfLeft(id, model, refocus: { fields.focusTitle() }) } }),
                 made: { fields.note = $0 })
                 .padding(.leading, titleX)
         } chips: {
@@ -652,6 +652,8 @@ struct TaskRow: View {
         }
         .padding(.vertical, DraftRhythm.cardPadding)
         .background { CardBackground() }
+        // A click inside the card is not leaving it (`CardFocus`).
+        .modifier(CardClicks(id: item.id, model: model, refocus: { fields.focusTitle() }))
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
         .onChange(of: model.popoverID) { if $1 == nil { fields.focusTitle() } }
@@ -742,13 +744,45 @@ final class CardFields {
 
     /// Focus left a card's field: clicking away keeps what was typed. Wait a
     /// moment (focus may be moving between the title and the note, or into
-    /// a rebuilt card), and leave the card open under the date popover.
-    static func closeIfLeft(_ id: UUID, _ model: ListModel) {
+    /// a rebuilt card). Never under its own popover, and never after a click
+    /// inside the card (its padding, a pill: the list took the keys), which
+    /// puts the keys back in the title instead (`CardFocus`, user report
+    /// 2026-12-14).
+    static func closeIfLeft(_ id: UUID, _ model: ListModel, refocus: @escaping () -> Void) {
         Task {
             try? await Task.sleep(for: .milliseconds(150))
-            // Never under its own popover (date, link or status).
-            if model.editingID == id, model.popoverID == nil, !cardHasKeys { model.closeEditor() }
+            guard model.editingID == id else { return }
+            let click = model.lastCardClick.flatMap { $0.id == id ? $0.at : nil }
+            if CardFocus.closes(cardHasKeys: cardHasKeys, popoverOpen: model.popoverID != nil, lastClickInside: click,
+                                now: .now) {
+                model.closeEditor()
+            } else if !cardHasKeys, model.popoverID == nil {
+                refocus()
+            }
         }
+    }
+}
+
+/// Marks a press anywhere on an open card (its padding, the pills, the chips
+/// row), so the focus check knows the click stayed inside. The title and
+/// note are AppKit fields and take their own clicks. After the press, if no
+/// popover opened and no field has the keys, the title takes them back.
+struct CardClicks: ViewModifier {
+    let id: UUID
+    let model: ListModel
+    let refocus: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in model.lastCardClick = (id, .now) }
+                .onEnded { _ in
+                    model.lastCardClick = (id, .now)
+                    DispatchQueue.main.async {
+                        if model.editingID == id, model.popoverID == nil, !CardFields.cardHasKeys { refocus() }
+                    }
+                })
     }
 }
 
@@ -776,7 +810,7 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                     submit: { shift in shift ? model.addAnother() : model.closeEditor() },
                     cancel: { model.cancelEditor() },
                     removeChip: { model.removeDraftChip() },
-                    endEditing: { CardFields.closeIfLeft(id, model) },
+                    endEditing: { CardFields.closeIfLeft(id, model, refocus: { fields.focusTitle() }) },
                     toNote: { fields.focusNote(atStart: $0) }),
                     made: { f in
                         fields.field = f
@@ -793,7 +827,7 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                 submit: { shift in shift ? model.addAnother() : model.closeEditor() },
                 focus: { focused in
                     model.setNoteFocused(focused)
-                    if !focused { CardFields.closeIfLeft(id, model) }
+                    if !focused { CardFields.closeIfLeft(id, model, refocus: { fields.focusTitle() }) }
                 }),
                 made: { fields.note = $0 })
                 .padding(.leading, titleX)
@@ -828,6 +862,8 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
         }
         .padding(.vertical, DraftRhythm.cardPadding)
         .background { CardBackground() }
+        // A click inside the card is not leaving it (`CardFocus`).
+        .modifier(CardClicks(id: item.id, model: model, refocus: { fields.focusTitle() }))
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
         // The pills anchor the popovers (the row's own anchor is not drawn here).

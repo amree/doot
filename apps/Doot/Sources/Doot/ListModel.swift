@@ -269,6 +269,10 @@ final class ListModel {
     /// The statuses the status popover acts on (its starting row).
     var statusTargets: [Status] { state.statusTargets(records()) }
 
+    /// The last press inside an open card (`CardClicks`): the focus check
+    /// does not take it for leaving the card.
+    @ObservationIgnored var lastCardClick: (id: UUID, at: Date)?
+
     /// The task list has the keys (set by the window's focus).
     @ObservationIgnored var listHasFocus = false
 
