@@ -4,13 +4,19 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (a status change that moves a task to another section)
+
+- **User decision:** a status change that moves a task to another section (Todo to In progress lands in Today's In progress; back to Todo returns it to its home section) drops its hand-made place and **lands it last** in the new section: a key just after the last task of that section with its due day (none when it is alone there). One that leaves it in its section (Done in place, Done from In progress kept in In progress) keeps the key. Undo restores the old key with the record. Supersedes "A status change keeps it" (manual order review).
+- **A row kept in place** (started in the Inbox, Upcoming or Anytime, still shown there) keeps its key while it shows there, and is placed last in its new section when it actually leaves: when the view changes or the day ends (`forgetPlaceOnLeave`; the day change now writes too). Undoing the status change before then cancels it.
+- Decided by Claude, user may revisit: the earlier cases (a new date, Inbox and Anytime, Recover) still clear the key, landing the task by its creation time there, as recorded on 2026-12-14; only status changes place it last, as asked.
+
 ## 2026-12-15 (All: the Inbox first)
 
 - **User request:** in All the Inbox section comes first, above In progress, Overdue, Today, Upcoming and Anytime (what is not sorted yet is what needs a look). Supersedes the 2026-12-14 order "In progress, Overdue, Today, Upcoming, Anytime, Inbox".
 
 ## 2026-12-14 (review of manual order; coordinator decisions)
 
-- **A task's hand-made place goes when it leaves its group** (coordinator decision): a new due day (any date change, Reschedule Overdue), the Inbox to Anytime and back (⇧⌘M, a drop on the sidebar) and Recover clear `sortIndex`, so it lands last in its new group by creation time, as before 1.1; undo puts the old key back with the record. A status change keeps it. A never-moved task given a hand-ordered day's date lands by its creation time among that day's tasks (not necessarily last).
+- **A task's hand-made place goes when it leaves its group** (coordinator decision): a new due day (any date change, Reschedule Overdue), the Inbox to Anytime and back (⇧⌘M, a drop on the sidebar) and Recover clear `sortIndex`, so it lands last in its new group by creation time, as before 1.1; undo puts the old key back with the record. ~~A status change keeps it.~~ (Superseded 2026-12-15, below.) A never-moved task given a hand-ordered day's date lands by its creation time among that day's tasks (not necessarily last).
 - **Keys at a group's end are 0.001 apart** (and renumbering too), so a moved row stays below a task created a moment later (the review's case: a block moved to the end with keys one second apart let a new task land inside it). The renumbering threshold is 1e-5.
 - **Undo and redo of a move select only the moved rows** (`UndoStep.select`), not the whole day's group a renumbering wrote; a drag selects only the moved rows too.
 - **⌥⌘↑ ⌥⌘↓ at a group's edge do nothing** (the list swallows them when the menu item is off), never moving the selection. No reordering under an open popover either.

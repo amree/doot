@@ -126,7 +126,7 @@ final class ListModel {
 
     /// Re-reads the clock. Also called after `now` is replaced (snapshots, drive).
     func dayChanged() {
-        state.dayChanged(now: now(), records())
+        apply(state.dayChanged(now: now(), records()))
     }
 
     /// At launch and on the system's day change only (never a clock or time

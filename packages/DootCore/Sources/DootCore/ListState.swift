@@ -44,6 +44,11 @@ public struct ListState: Equatable, Sendable {
     /// view changes or the day ends, as a Done row stays (DECISIONS, M4.5
     /// review fixes). So a second ⌥⌘2 toggles the same row back.
     public private(set) var keptInPlace: Set<UUID> = []
+    /// Rows kept in place whose status moved them to another section: they
+    /// lose their hand-made place when they actually leave (the view
+    /// changes or the day ends), not while they still show here (user
+    /// decision 2026-12-15).
+    private var forgetPlaceOnLeave: Set<UUID> = []
     /// New tasks saved in a view their date does not belong to ("call bank
     /// fri" in the Inbox): they stay in that view, grey with their date,
     /// until the view changes or the day ends, as a started row does
@@ -257,17 +262,53 @@ public struct ListState: Equatable, Sendable {
 
     /// Midnight, a clock or time zone change, coming back to the app: Done
     /// rows leave and "today" moves. Nothing happens on the same day.
-    public mutating func dayChanged(now: Date, _ tasks: [TaskRecord]) {
-        guard !calendar.isDate(now, inSameDayAs: today) else { return }
+    @discardableResult
+    public mutating func dayChanged(now: Date, _ tasks: [TaskRecord]) -> ListEffect {
+        guard !calendar.isDate(now, inSameDayAs: today) else { return ListEffect() }
         today = now
         keptInProgress = []
+        let forget = forgetPlaces(tasks)
         keptInPlace = []
         keptNew = [:]
         if case .newTask(let id, var d) = editor {
             d.today = now
             editor = .newTask(id: id, draft: d)
         }
-        ensureSelection(in: rows(tasks))
+        var after = tasks
+        after.apply(forget)
+        ensureSelection(in: rows(after))
+        return ListEffect(changes: forget)
+    }
+
+    /// The writes for rows leaving the place they were kept in: their
+    /// hand-made place goes (`forgetPlaceOnLeave`). No undo step of its own:
+    /// undoing the status change puts the key back with the record.
+    private mutating func forgetPlaces(_ tasks: [TaskRecord]) -> [StoreChange] {
+        defer { forgetPlaceOnLeave = [] }
+        return tasks.filter { forgetPlaceOnLeave.contains($0.id) }.map {
+            var r = $0
+            placeLast(&r, among: tasks)
+            return .update(r)
+        }
+    }
+
+    /// Last among the tasks of its (new) section with its due day: a key
+    /// just after theirs, or none when it is alone there (user decision
+    /// 2026-12-15: a status change that moves a task lands it last).
+    private func placeLast(_ r: inout TaskRecord, among tasks: [TaskRecord]) {
+        let group = orderGroup(r)
+        let keys = tasks.filter {
+            $0.id != r.id && !$0.isDeleted && $0.due == r.due && orderGroup($0) == group
+        }.map(\.orderKey)
+        r.sortIndex = keys.max().map { $0 + ManualOrder.endStep }
+    }
+
+    /// A task's section, for manual order: its home, and whether it is in
+    /// Today's In progress part. A status change that changes it changes
+    /// the task's group (user decision 2026-12-15).
+    private func orderGroup(_ t: TaskRecord) -> String {
+        let started = t.status == .inProgress || (t.status == .done && keptInProgress.contains(t.id))
+        return "\(ViewRules.home(info(t), markedDoneFromInProgress: keptInProgress, now: today, calendar: calendar))-\(started)"
     }
 
     // MARK: The card
@@ -953,6 +994,7 @@ public struct ListState: Equatable, Sendable {
         closePopovers()
         lastSelection[view] = selection
         view = kind
+        for change in forgetPlaces(w.tasks) { w.write(change) }
         keptInPlace = []
         keptNew = [:]
         selection = ListRules.ensureSelection(lastSelection[kind] ?? [], in: rows(w.tasks))
@@ -1028,6 +1070,7 @@ public struct ListState: Equatable, Sendable {
         let visible = Set(rows(w.tasks))
         for i in items.indices {
             let id = items[i].id
+            let groupBefore = orderGroup(items[i])
             if new == .done, items[i].status == .inProgress { keptInProgress.insert(id) }
             let back = restoreInProgress && new == .todo && keptInProgress.contains(id)
             if new != .done { keptInProgress.remove(id) }
@@ -1035,6 +1078,14 @@ public struct ListState: Equatable, Sendable {
             if status == .inProgress, [.inbox, .upcoming, .anytime].contains(view), visible.contains(id) { keptInPlace.insert(id) }
             if status == .todo { keptInPlace.remove(id) }
             items[i].setStatus(status, now: now)
+            // Another section: the hand-made place goes, at once, or when a
+            // row kept in place here leaves (user decision 2026-12-15).
+            if orderGroup(items[i]) != groupBefore {
+                if keptInPlace.contains(id) { forgetPlaceOnLeave.insert(id) } else {
+                    placeLast(&items[i], among: w.tasks)
+                    forgetPlaceOnLeave.remove(id)
+                }
+            }
         }
         change(items, name: name, before: before, &w)
     }
@@ -1138,6 +1189,7 @@ public struct ListState: Equatable, Sendable {
             editor = .title(d)
         }
         found.forEach { w.write(.update($0)) }
+        forgetPlaceOnLeave.subtract(found.map(\.id))
         for id in found.map(\.id) {
             if kept.contains(id) { keptInProgress.insert(id) } else { keptInProgress.remove(id) }
             if inPlace.contains(id) { keptInPlace.insert(id) } else { keptInPlace.remove(id) }

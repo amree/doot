@@ -151,7 +151,7 @@ struct Harness {
     mutating func selectAll() { state.selection = Set(state.rows(tasks)) }
     mutating func dayChanged(_ y: Int, _ m: Int, _ d: Int) {
         clock = cal.at(y, m, d, 9)
-        state.dayChanged(now: clock, tasks)
+        tasks.apply(state.dayChanged(now: clock, tasks).changes)
     }
 
     // MARK: Reading
