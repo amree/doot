@@ -153,6 +153,8 @@ Three more decisions for the user. They are new commands, not polish, so they si
 
 ### 2. Shortcut map
 
+**Changed 2026-12-14 (the Linear round, user decision; DECISIONS 2026-12-14, LINEAR-KEYS mapping):** `⌘K` is Search (as `⌘F`), no longer Mark as Done; statuses are `⌥⌘1` Todo, `⌥⌘2` In progress, `⌥⌘3` Done; bare `P`, `⇧⌘K`, `⌥⌘K` are retired; `S` and `⇧⌘S` open the status popover; Set Date… is `⌘D` (bare `D` and `⇧D`), Clear Date `⇧⌘D` (`⇧⌘I` retired); `G` `I`, `G` `E`, `G` `X`; bare `C`, `/`, `?`, `#`; `⌘C` copies rows, `⌥⌘C` copies the link. The tables below are updated; older parts of this file (Parts 3 to 5) keep the keys of their day.
+
 Scope: G = global, M = main window (any focus), L = task list focused and not editing, E = a task open as a card, C = capture panel, D = date popover.
 
 **Global and app**
@@ -173,8 +175,9 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 |---|---|---|---|
 | Inbox, Today, Upcoming, Anytime, Done, All, Recently Deleted | `⌘1` … `⌘7` | M | View menu, in sidebar order. Focus lands in the list. Was `⌘1`–`⌘7` for seven views until M4.5 (Part 6), then `⌘1`–`⌘5` (Recently Deleted `⌘5`, 2026-12-10); since 1.1 (2026-12-14) Anytime is `⌘4` as in Things, Done `⌘5`, All `⌘6`, Recently Deleted `⌘7`. |
 | Next / previous view | `⌘}` / `⌘{` | M | Wraps through All and Recently Deleted. Same keys as tab switching in Safari. The HIG lists them as align right/left for text, which Doot does not have. |
+| Go to Inbox, All, Recently Deleted | `G` then `I`, `E`, `X` | L | Linear's. Within a second; any other key cancels the `G` and does what it does alone. The other views have no Linear twin (`G` `T` is Linear's teams), so `⌘` digits only. |
 | Move focus list ↔ sidebar | `Tab` / `⇧Tab` | M | Lists are in the default Tab loop. `←` from the list and `→` or Return from the sidebar are aliases. |
-| Search | `⌘F` | M | Focuses the toolbar search field: one global search of every task, Done included (Part 4, where the rest of its keys are). `↓` or Return moves to the first result; `Esc` clears it and returns to the list. Was "Filter tasks". |
+| Search | `⌘F`, `⌘K`, bare `/` | M | `⌘K` is Linear's command menu: typing after it lands in the search field (caught before the menus in the main window only; the panel swallows it). Focuses the toolbar search field: one global search of every task, Done included (Part 4, where the rest of its keys are). `↓` or Return moves to the first result; `Esc` clears it and returns to the list. Was "Filter tasks". |
 
 **List**
 
@@ -183,18 +186,21 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Move selection | `↑` `↓` (`J` `K`) | L | Section headers are skipped. |
 | Extend selection / select all | `⇧↑` `⇧↓` / `⌘A` | L | Every task command applies to the whole selection. |
 | First / last task | `⌥↑` / `⌥↓` | L | Standard list keys. |
-| New task | `⌘N` | M | File menu. Adds a row in the current view with that view's default date and opens it as a card with the title focused. |
+| New task | `⌘N` (`C`) | M | File menu. `C` is Linear's. Adds a row in the current view with that view's default date and opens it as a card with the title focused. |
 | Open task | Return | L | Opens the row in place as a card (PLAN.md 8.2): title editable, chips for status, date and link. Same as double-click. |
-| Toggle Done | Space or `⌘K` | L / M | Done ↔ Todo. `⌘K` is the Task menu item "Mark as Done". |
-| Toggle In progress | `P` or `⇧⌘K` | L / M | In progress ↔ Todo. `⇧⌘K` is the Task menu item "Mark as In Progress". |
-| Mark as Todo | `⌥⌘K` | M | Task menu. With the two above, every status has a menu command, so the right-click menu is never the only route. |
-| Set date… | `⇧⌘D` (`D`) | M | Opens the date popover on the selected row or open card. Decided by the user on 2026-12-10: it replaces Things' `⌘S`, which stays unbound so Save is not redefined. |
+| Toggle Done | Space or `⌥⌘3` | L / M | Done ↔ Todo. `⌥⌘3` is the Task menu item "Mark as Done" (Linear's status by position). Was `⌘K` until 2026-12-14. |
+| Toggle In progress | `⌥⌘2` | M | In progress ↔ Todo, Task menu "Mark as In Progress". Bare `P` (Linear's priority) and `⇧⌘K` retired 2026-12-14. |
+| Mark as Todo | `⌥⌘1` | M | Task menu. Was `⌥⌘K`. |
+| Status… | `S` or `⇧⌘S` | L / M | The status popover (PLAN 3.5): `1` `2` `3` pick Todo, In progress, Done; `↓` `↑` and Return; `Esc` cancels. Acts on the selection or the open card, one undo step. `⇧⌘S` is Save As in the HIG, which Doot does not have. |
+| Set date… | `⌘D` (`D`, `⇧D`) | M | Opens the date popover on the selected row or open card. `⇧D` is Linear's; `⌘D` was Linear's until 2021 and is the HIG's Duplicate, which Doot does not have. Was `⇧⌘D` (decided 2026-12-10) until 2026-12-14. |
 | Due today | `⌘T` (`T`) | M | Turn off window tabbing so `⌘T` is not "New Tab". |
 | Due tomorrow | `⇧⌘T` | M | |
-| Clear date (move to Anytime) | `⇧⌘I` | M | Since 1.1 a task that had a date is sorted, so it goes to Anytime, not back to the Inbox. |
+| Clear date (move to Anytime) | `⇧⌘D` | M | Linear's remove-due-date per cheat sheets only (tier C); was `⇧⌘I` until 2026-12-14. Since 1.1 a task that had a date is sorted, so it goes to Anytime, not back to the Inbox. |
 | Move to Anytime / Move to Inbox | `⇧⌘M` | M | Task menu, one item that toggles (Things' Move is `⇧⌘M`; no clash in this map or the system's: `⌘M` minimises, `⇧⌘M` is free). In the Inbox it moves the selection to Anytime, in Anytime back to the Inbox; in All it toggles undated tasks. Off elsewhere and during a search. Dragging rows onto the Inbox or Anytime sidebar item does the same (1.1). |
 | Reschedule overdue to today | `⇧⌘R` | M | Same as the Reschedule button. Enabled only when something is overdue. |
 | Open link | `⌘O` (`O`) | M | Disabled when the task has no link. |
+| Copy | `⌘C` | L | The selected rows' titles, each with its link on the next line. A text field with the keys copies its own text. (Promised here since M1; built 2026-12-14.) |
+| Copy link | `⌥⌘C` | M | Edit menu. The targets' links, one per line; off without one. |
 | Edit link… | `⌘L` | M | Task menu (1.1, the property standard, PLAN 3.5): opens the link popover on the open card or the one selected row; off for a multi-selection, a new task's card, Recently Deleted, under a popover or a sheet. `⌘L` was free: nothing in this map, no standard menu item, and no text-field binding on macOS (Safari's "Open Location" is app-specific). As a menu equivalent it reaches an open card too, which is wanted. The bare-letter alias comes with the shortcut round. |
 | Copy | `⌘C` | L | Title, and the link on a second line. |
 | Delete | `⌫` or `⌘⌫` | L | Edit menu "Delete": to Recently Deleted. No confirmation; undo instead. Only from the list: a text field with the keys takes `⌘⌫` (and `⇧⌘⌫`, `⌥⌘⌫`) itself (2026-12-10). |
@@ -204,13 +210,13 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 
 | Action | Shortcut | Scope | Notes |
 |---|---|---|---|
-| Recover | `⌘⌫` | L in Recently Deleted | Edit menu's Delete item, titled Recover there (Finder's Put Back). Back to its home view; undoable. |
+| Recover | `⌘⌫` (`#`, Linear's) | L in Recently Deleted | Edit menu's Delete item, titled Recover there (Finder's Put Back). Back to its home view; undoable. |
 | Delete immediately… | `⌫` or `⌥⌘⌫` | L in Recently Deleted | Edit menu, right-click. A confirmation sheet: Return deletes, `Esc` cancels. Not undoable. |
 | Empty Recently Deleted… | `⇧⌘⌫` | M | Edit menu, the view's Empty toolbar button. Off when empty. A confirmation naming the count: Return empties, `Esc` cancels. Not undoable. |
 
-Space, `P`, `T`, `D`, `O`, Return and the Task menu do nothing on a deleted task: it is read only until recovered.
+Space, `S`, `T`, `D`, `O`, Return and the Task menu do nothing on a deleted task: it is read only until recovered.
 
-"Move between views" means two things. Navigating is `⌘1`–`⌘7`. Moving a task is changing its date (`⌘T`, `⇧⌘T`, `⇧⌘D`, `⇧⌘I`), its status (P puts it in Today), or, undated, Move (`⇧⌘M`) between the Inbox and Anytime, because a view is only where its date, status and that one flag put it.
+"Move between views" means two things. Navigating is `⌘1`–`⌘7`. Moving a task is changing its date (`⌘T`, `⇧⌘T`, `⌘D`, `⇧⌘D`), its status (In progress puts it in Today), or, undated, Move (`⇧⌘M`) between the Inbox and Anytime, because a view is only where its date, status and that one flag put it.
 
 **Task open as a card**
 
@@ -218,8 +224,8 @@ Space, `P`, `T`, `D`, `O`, Return and the Task menu do nothing on a deleted task
 |---|---|---|---|
 | Edit the title | type | E | The title field has focus on open, cursor at the end. |
 | Title to note and back | `Tab` or `↓`; `⇧Tab`, or `↑` on the note's first line | E, C | Part 5, 3. Text-field keys, not menu equivalents: the list's `↑` `↓` move the selection only while the list has focus. |
-| Change status | `⌘K`, `⇧⌘K`, `⌥⌘K` | E | The status chip is a button, so Tab does not reach it by default; the menu commands act on the open task. |
-| Change date | `⇧⌘D`, `⌘T`, `⇧⌘T`, `⇧⌘I` | E | `⇧⌘D` opens the popover anchored to the date chip. |
+| Change status | `⇧⌘S`, `⌥⌘1`, `⌥⌘2`, `⌥⌘3` | E | `⇧⌘S` opens the status popover on the status chip; the chip opens it too. |
+| Change date | `⌘D`, `⌘T`, `⇧⌘T`, `⇧⌘D` | E | `⌘D` opens the popover anchored to the date chip. |
 | Open link | `⌘O` | E | |
 | Edit link | `⌘L`, or a click on the link chip | E | The link popover; Return saves, Esc cancels. |
 | Close | `⌘↩` | E | Closes and keeps the changes (PLAN.md 8.2). `⌘Z` after closing reverts them. The row stays selected. |
@@ -227,7 +233,7 @@ Space, `P`, `T`, `D`, `O`, Return and the Task menu do nothing on a deleted task
 | Close with Return | Return | E | Suggestion, not in PLAN.md: the title is a single line, so plain Return can close too. |
 | Delete to the start of the line | `⌘⌫` | E | The field's own key, never Delete Task (user report 2026-12-10: it deleted the task). Close the card and press `⌘⌫` on the list to delete. |
 
-Bare keys (Space, `P`, `T`, `D`, `O`, `J`, `K`) are off while a card is open, because a text field has focus. Standard text shortcuts (`⌘A`, `⌘Z`, `⌥←`) belong to the field. An empty new task is discarded on close. `Esc` discards or reverts; `⌘↩` and Return keep (decided 2026-12-10).
+Bare keys (Space, `S`, `T`, `D`, `O`, `J`, `K`, `C`, `/`, `?`, `#`, `G`) are off while a card is open, because a text field has focus. Standard text shortcuts (`⌘A`, `⌘Z`, `⌥←`) belong to the field. An empty new task is discarded on close. `Esc` discards or reverts; `⌘↩` and Return keep (decided 2026-12-10).
 
 **Capture panel**
 
@@ -276,7 +282,7 @@ Rules that keep bare keys safe:
 
 - They run only when the list is the focused region and no card is open.
 - They are ignored when any modifier other than Shift is down.
-- The sidebar, search field, popover and panel never act on `P`, `T`, `D`, `O` or Space as task commands.
+- The sidebar, search field, popovers and panel never act on `S`, `T`, `D`, `O`, `C` or Space as task commands. Bare keys are matched on the typed character (`⇧D` is "D", `?` and `#` wherever the layout puts them), never with Command, Option or Control.
 
 ### 4. Mouse-free audit
 
@@ -287,11 +293,11 @@ Rules that keep bare keys safe:
 | Sidebar | `⌘1`–`⌘7` from anywhere. Or `⇧Tab` from the list, `↑` `↓`, then `→` or Return to enter the list. | Same. | No. Use `List(selection:)`. |
 | Task list | Focused on launch. `↑` `↓`, all L keys. | Same. | Bare keys need `onKeyPress` on the list. **Verify** that Space and Return reach it and are not consumed by `List`. |
 | "+ New task" row and the New Task toolbar button | `⌘N`. | Tab to the button, Space. | No. The button and the menu item call the same action. |
-| Task open as a card | Return on a row opens it with the title focused. Type; `⌘K` `⇧⌘K` `⌥⌘K` for status; `⇧⌘D` or `⌘T` for the date; `⌘O` for the link; `⌘↩` or `Esc` closes. | Tab also moves from the title to the three chips; Space activates one. | **Yes.** Text fields inside `List` rows have a history of focus bugs on macOS. Show the `TextField` only in the open row and set `@FocusState` one run-loop turn after it appears. Fallback: an `NSTextField` in `NSViewRepresentable`. `⌘↩` needs a menu item (File > Close Task) so it works wherever focus is in the card. **Verify in M1.** |
-| Status circle | Space, `P`, or `⌘K`, `⇧⌘K`, `⌥⌘K`. | Tab does not reach it unless made focusable; not needed. | No, as long as the circle is not the only way. |
-| Status menu (right-click) | Task menu: Mark as Todo, In Progress, Done (`⌥⌘K`, `⇧⌘K`, `⌘K`). | `⌃Return` may open the context menu on the selection. **Verify on 27.** | **Yes.** SwiftUI has no API to open a context menu from a key. Do not rely on it; the Task menu is the keyboard path. |
+| Task open as a card | Return on a row opens it with the title focused. Type; `⇧⌘S` or `⌥⌘1`–`⌥⌘3` for status; `⌘D` or `⌘T` for the date; `⌘O` for the link; `⌘↩` or `Esc` closes. | Tab also moves from the title to the three chips; Space activates one. | **Yes.** Text fields inside `List` rows have a history of focus bugs on macOS. Show the `TextField` only in the open row and set `@FocusState` one run-loop turn after it appears. Fallback: an `NSTextField` in `NSViewRepresentable`. `⌘↩` needs a menu item (File > Close Task) so it works wherever focus is in the card. **Verify in M1.** |
+| Status circle | Space, `S`, or `⇧⌘S`, `⌥⌘1`–`⌥⌘3`. | Tab does not reach it unless made focusable; not needed. | No, as long as the circle is not the only way. |
+| Status menu (right-click) | Task menu: Status… (`⇧⌘S`), Mark as Todo, In Progress, Done (`⌥⌘1`, `⌥⌘2`, `⌥⌘3`). | `⌃Return` may open the context menu on the selection. **Verify on 27.** | **Yes.** SwiftUI has no API to open a context menu from a key. Do not rely on it; the Task menu is the keyboard path. |
 | Link on a row | `⌘O` or `O` opens it; `⌘L` edits it (the link popover). | Not needed. | No. The host label opens the popover, anchored at the row's right end. |
-| Due text on a row, date chip in a card (open the popover) | `⇧⌘D` or `D`. | Not needed. | Popover must be anchored to the selected row or the chip, not to the mouse location: keep a "popover item ID" in state and attach `.popover` there. |
+| Due text on a row, date chip in a card (open the popover) | `⌘D`, `D` or `⇧D`. | Not needed. | Popover must be anchored to the selected row or the chip, not to the mouse location: keep a "popover item ID" in state and attach `.popover` there. |
 | "Reschedule" button | `⇧⌘R`. | Tab, Space. | No. |
 | Date popover: text field | Focused on open. Type, Return. | Same. | Set focus with `@FocusState` in `onAppear`; **verify** it takes on first open. |
 | Date popover: presets | `↓` from the field, Return. | Same. | Build the presets as a small `List(selection:)` or handle `↓`/`↑`/Return on the field with `onKeyPress`. Plain `Button`s would not be reachable by default. |
@@ -313,7 +319,7 @@ Hard spots in one list: the title field of an open card inside a `List`, the pop
 
 ### 5. Discoverability
 
-- **Menu bar**, in HIG order. Doot: About, Settings…, Launch at Login, Fetch Link Titles, then the standard items. File: New Task, Open Task, Close Task, Open Link, Close Window. Edit: Undo, Redo, Cut, Copy, Paste, Delete, Select All, Find > Search. View: the seven views, Next View, Previous View, Hide Sidebar, Enter Full Screen. Task: Mark as Done, Mark as In Progress, Mark as Todo, Set Date…, Due Today, Due Tomorrow, Clear Date, Move to Anytime (Move to Inbox), Reschedule Overdue. Window: Minimize, Zoom, Bring All to Front, the main window (`⌘0`). Help: Keyboard Shortcuts.
+- **Menu bar**, in HIG order. Doot: About, Settings…, Launch at Login, Fetch Link Titles, then the standard items. File: New Task, Open Task, Close Task, Open Link, Close Window. Edit: Undo, Redo, Cut, Copy, Copy Link, Paste, Delete, Select All, Find > Search. View: the seven views, Next View, Previous View, Hide Sidebar, Enter Full Screen. Task: Status…, Mark as Todo, Mark as In Progress, Mark as Done, Set Date…, Due Today, Due Tomorrow, Clear Date, Edit Link…, Move to Anytime (Move to Inbox), Reschedule Overdue. Window: Minimize, Zoom, Bring All to Front, the main window (`⌘0`). Help: Keyboard Shortcuts.
 - **Bare keys do not appear in menus.** They appear in the shortcuts window and in tooltips. The context menu shows no shortcuts at all (HIG rule).
 - **Shortcuts window (`⌘/`).** A small separate window, not a modal sheet, so it can stay open while you try the keys. Four groups (Capture, Move around, Change a task, Dates), built from the same command table as the menus so it cannot go out of date. It shows the capture hotkey as currently set.
 - **Tooltips** via `.help("Mark as done (Space)")` on the status circle, `+`, Reschedule, link and due text.
@@ -458,7 +464,7 @@ Where Doot's commands go:
 | File | New Task `⌘N` · Open Task (no key equivalent; Return is handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete, Select All · Find > Search `⌘F` |
 | View | Inbox, Today, Upcoming, Done `⌘1`–`⌘4` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Enter Full Screen `⌃⌘F` |
-| Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Reschedule Overdue `⇧⌘R` |
+| Task | Status… `⇧⌘S`, Mark as Todo `⌥⌘1`, Mark as In Progress `⌥⌘2`, Mark as Done `⌥⌘3` · Set Date… `⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘D` · Edit Link… `⌘L` · Move to Anytime / Inbox `⇧⌘M` · Reschedule Overdue `⇧⌘R` (2026-12-14) |
 | Window | Minimize, Zoom · Bring All to Front · Today (the main window) `⌘0` |
 | Help | Doot Help · Keyboard Shortcuts `⌘/` |
 

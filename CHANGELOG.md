@@ -5,6 +5,7 @@
 - **Anytime** (⌘4): the Inbox now holds only tasks you have not sorted yet. Move to Anytime (⇧⌘M, or drag rows onto Anytime in the sidebar) files an undated task away; ⇧⌘M in Anytime, or a drag onto the Inbox, brings it back. A task that gets a date is sorted, so clearing its date later sends it to Anytime. Existing undated tasks stay in the Inbox.
 - **All** (⌘6): every open task in one list, dated or not: In progress, Overdue, Today, Upcoming, Anytime, Inbox.
 - Done is now ⌘5 and Recently Deleted ⌘7.
+- **Linear's shortcuts**: ⌘K (and /) search; statuses are ⌥⌘1 Todo, ⌥⌘2 In progress, ⌥⌘3 Done; S or ⇧⌘S opens a status picker (1, 2, 3); Set Date… is ⌘D (and ⇧D), Clear Date ⇧⌘D; G then I, E or X goes to Inbox, All or Recently Deleted; C adds a task, ? shows the shortcuts, # recovers. ⌘C copies the selected tasks (title, link below), ⌥⌘C copies the link. Bare P, ⇧⌘K, ⌥⌘K and ⇧⌘I are gone, and ⌘K no longer marks done.
 - **Edit a task's link** (⌘L, Task > Edit Link…, the right-click menu, or a click on the link chip or the row's host): a small popover to add, change or remove the link, with "Use title" to take the page's title when Fetch Link Titles is on. ⌘O still opens the link. An open task always shows its link and date chips ("Add link", "Add date" when empty).
 
 ## 1.0.0 (unreleased)

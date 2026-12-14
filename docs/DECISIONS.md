@@ -4,7 +4,26 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
-## 2026-12-14 (1.1: the property standard; the link popover)
+## 2026-12-14 (1.1: Linear's shortcuts)
+
+**User decisions (confirmed by the user: "go with your recommendations"; the mapping is LINEAR-KEYS, Fable's research):** Doot's shortcuts follow Linear's so muscle memory does not conflict; macOS standards stay.
+- **⌘K opens Search** (a second key beside ⌘F), Linear's command menu: typing after it lands in the search field instead of marking tasks done. Supersedes "Mark as Done ⌘K" (PLAN 8.2, RESEARCH Part 2, from Things). Caught before the menus in the main window only (`AppDelegate.commandKSearched`, `ListKeys.isSearchAlias`), since a menu item carries one shortcut; the capture panel, Settings and the popovers are left alone.
+- **Statuses by position:** Mark as Todo `⌥⌘1`, Mark as In Progress `⌥⌘2`, Mark as Done `⌥⌘3` (Linear's `⌥⌘n`, which follows each team's workflow order: it matches only when yours runs Todo, In Progress, Done). `⇧⌘K` and `⌥⌘K` are gone.
+- **Bare P is retired** (Linear's priority). **A status popover** (the property standard): bare `S` on the list, Task > Status… `⇧⌘S`, and the card's status chip (replacing its menu); inside, `1` `2` `3` pick, `↓` `↑` and Return, `Esc` cancels; it acts on the selection or the open card like the toggles, one undo step (`ListState.openStatusPopover`, `pickStatus`, `StatusPopoverState`). **Clicking a row's status circle still toggles Done**: the Mac checkbox convention, the deliberate exception to "the value on a row does what its chip does" (PLAN 3.5).
+- **Dates:** Set Date… `⌘D` (was `⇧⌘D`, decided 2026-12-10, which this supersedes), Clear Date `⇧⌘D` (was `⇧⌘I`, retired), bare `⇧D` added beside `D` and `T`. **`⇧⌘D` as Linear's "remove due date" comes from third-party cheat sheets only** (tier C); the user can check it in Linear's own `?` list. `⌘S` stays unbound.
+- **G sequences, only three:** `G` `I` Inbox, `G` `E` All, `G` `X` Recently Deleted, within a second; any other key cancels the `G` and is handled as itself. The other views have no Linear twin (`G` `T` is Linear's teams).
+- **Space stays Mark as Done** (toggle), Linear's peek notwithstanding.
+- **Additions:** bare `C` new task (as ⌘N there), `/` search, `?` the shortcuts window (as ⌘/; RESEARCH promised it), `#` Recover in Recently Deleted (as ⌘⌫ there).
+- **Gaps fixed:** `⌘C` on the list now copies the selected rows, each title with its link on the next line (RESEARCH Part 2's promise; a text field with the keys still copies its own text); **Edit > Copy Link `⌥⌘C`**, on when a target has a link.
+- **Never adopted:** `⌘.` (Cancel) and `⌘M` (Minimise).
+
+**Decided by Claude, user may revisit:**
+- `⌥⌘2` and `⌥⌘3` **toggle** back to Todo, as ⇧⌘K and ⌘K did (so pressing one twice undoes it, and Done from In progress goes back to In progress); `⌥⌘1` sets Todo. Linear's set without toggling.
+- **Bare keys match the typed character** (`ListKeys.press`): `⇧D` arrives as "D", `?` and `#` wherever the layout puts them; shifted letters other than D do nothing (before, Shift passed through and any unlisted key opened the date popover). Command, Option and Control always leave a key to the list. The list now hears every key press and answers only the mapped ones, so the arrows and type-to-select still reach it.
+- The status popover opens on the targets' shared status, else on Todo; multi-selection is allowed, as for the date.
+- Bare keys still act only on the focused list, never in a field or the capture panel (it swallows Command chords; bare letters never reach it).
+- **Known gap left:** no row-level "Copy" in the context menu; ⌘C and Copy Link are in the Edit menu.
+
 
 **User decision (confirmed by the user): "metadata should be handled consistently, standardize it."** Every property of a task follows one standard, written in PLAN 3.5: (1) the open card always shows its chip, "Add …" when empty, and the chip opens the property's popover; (2) the popover saves on Return, cancels on Esc, can clear the value, one undo step per change; (3) one menu command with a ⌘ chord opens the same popover from a selected row or the open card, also in the row's context menu (bare letters come with the Linear shortcut round); (4) typed dates and pasted links fill properties only while creating (capture panel, ⌘N card), never when editing a saved title; (5) on a closed row the value shows and a click on it does what the chip does. The note is the card's body, not a property.
 
@@ -20,7 +39,7 @@ Newest first. Anything above overrides older entries that contradict it.
 
 **Gaps against the standard** (status and Move wait for the shortcut round; the date's small gap is fixed):
 - **Date.** Fixed: the card's empty date chip read "No date"; it reads "Add date". Different on purpose, listed: ⇧⌘D and the popover act on the whole selection (the link popover takes exactly one task). An undated closed row shows no date to click (nothing to show; the standard only asks that a shown value be clickable). Otherwise it already follows: chip, popover (Return, Esc, "No date" clears, one step), ⇧⌘D in the Task menu and Set Date… in the context menu, typed dates only while creating, the due text on a row opens the popover.
-- **Status.** The chip is a menu, not a popover; there is no one command that opens it: three toggles instead (⌘K, ⇧⌘K, ⌥⌘K); a click on a closed row's value (the circle) toggles Done instead of opening the chooser; there is no "Add" state (a status always has a value, so none is needed).
+- **Status.** The chip is a menu, not a popover; there is no one command that opens it: three toggles instead (⌘K, ⇧⌘K, ⌥⌘K); a click on a closed row's value (the circle) toggles Done instead of opening the chooser; there is no "Add" state (a status always has a value, so none is needed). (Closed in the Linear round above: S / ⇧⌘S and the chip open the status popover; the circle stays a toggle on purpose.)
 - **Move (Inbox / Anytime).** Not shown on the card at all (no chip) and not on a closed row except as a search result's "Inbox" / "Anytime"; ⇧⌘M toggles rather than opening a chooser; no popover. Context menu and Task menu items exist.
 
 
