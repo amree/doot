@@ -167,6 +167,12 @@ public struct ListState: Equatable, Sendable {
                            keptInPlace: keptInPlace, now: today, calendar: calendar)
     }
 
+    /// The count beside a section header (`ViewRules.headerCount`).
+    public func headerCount(_ section: ListSection, _ tasks: [TaskRecord]) -> Int? {
+        guard !isSearching else { return nil }
+        return ViewRules.headerCount(section, view: view, tasks: tasks.map(info))
+    }
+
     /// The current view's rows in display order.
     public func rows(_ tasks: [TaskRecord]) -> [UUID] {
         sections(tasks).flatMap(\.ids)

@@ -7,6 +7,7 @@
 - Done is now ⌘5 and Recently Deleted ⌘7.
 - **Linear's shortcuts**: ⌘K (and /) search; statuses are ⌥⌘1 Todo, ⌥⌘2 In progress, ⌥⌘3 Done; S or ⇧⌘S opens a status picker (1, 2, 3); Set Date… is ⌘D (and ⇧D), Clear Date ⇧⌘D; G then I, E or X goes to Inbox, All or Recently Deleted; C adds a task, ? shows the shortcuts, # recovers. ⌘C copies the selected tasks (title, link below), ⌥⌘C copies the link. Bare P, ⇧⌘K, ⌥⌘K and ⇧⌘I are gone, and ⌘K no longer marks done.
 - **Pills on new tasks**: the capture panel and a new task's card show Status, Date and Link pills under the title, empty ones dim ("Add date", "Add link"); click one to pick, as in Linear's new issue. A new task can be saved In progress. ⌃L opens the link (also ⌘L on a saved task).
+- Today's section headers show how many tasks are open in each; overdue tasks can be moved to tomorrow one at a time (⇧⌘T or the right-click menu), not only all at once.
 - **Plan for Today** (⌘T, or T): put a task in Today without a deadline, Things-style; it stays in Today until done, and ⌘T again takes it off. ⌘T no longer sets the due date to today: use the date popover's Today (⌘D).
 - **Keys everywhere**: right-click menus show each item's key, the status, date and link popovers show theirs, and hovering a pill, chip or button shows a small tooltip with its keys.
 - Dragging a task onto the sidebar's Inbox or Anytime now works anywhere on the row, and a dragged task shows as a small card with its title.

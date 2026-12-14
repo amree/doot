@@ -32,7 +32,7 @@ public extension ShortcutMap {
     /// Deleted: each shows its primary key on the right.
     static func contextCommands(inRecentlyDeleted: Bool) -> [Command] {
         inRecentlyDeleted ? [.recover, .deleteImmediately]
-            : [.markTodo, .markInProgress, .toggleDone, .setDate, .editLink, .move, .openLink, .delete]
+            : [.markTodo, .markInProgress, .toggleDone, .setDate, .dueTomorrow, .planToday, .editLink, .move, .openLink, .delete]
     }
 
     /// Every chord of a command, as the table lists them ("D", "⇧D", "⌘D").

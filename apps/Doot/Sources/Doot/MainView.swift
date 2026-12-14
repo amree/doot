@@ -409,6 +409,12 @@ struct TaskList: View {
                 Divider()
                 Button("Set Date…") { model.openDatePopover(ids.count == 1 ? ids.first : nil) }
                     .menuKey(.setDate)
+                // Overdue rows one by one, not only all at once (Reschedule).
+                Button("Due Tomorrow") { model.setDue(ViewRules.tomorrow(now: model.today, calendar: model.calendar), ids) }
+                    .menuKey(.dueTomorrow)
+                let planned = model.allItems().filter { ids.contains($0.id) }.allSatisfy(model.isPlanned)
+                Button(planned ? "Remove from Today" : "Plan for Today") { model.togglePlanToday(ids) }
+                    .menuKey(.planToday)
                 // Not on a ⌘N card's own row: its draft has its link chip.
                 if ids.count == 1, let id = ids.first, !(model.editingID == id && model.state.editor?.isNew == true) {
                     let hasLink = model.allItems().first { $0.id == id }?.url != nil
@@ -552,6 +558,11 @@ struct SectionHeader: View {
             default:
                 Text(title).font(.headline)
                     .foregroundStyle(kind == .overdue ? AnyShapeStyle(Color.overdue) : AnyShapeStyle(.primary))
+                // Today's sections say how many are open (Fable workflow review).
+                if let n = model.headerCount(ListSection(kind: kind, ids: items.map(\.id))) {
+                    Text("\(n)").font(.subheadline).monospacedDigit().foregroundStyle(Color.metadata)
+                        .accessibilityLabel(n == 1 ? "1 task" : "\(n) tasks")
+                }
             }
             Rectangle().fill(.separator).frame(height: 1).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 4 }
             if kind == .overdue, model.view == .today || model.view == .all, late {

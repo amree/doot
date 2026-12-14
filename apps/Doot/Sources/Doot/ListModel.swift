@@ -260,6 +260,8 @@ final class ListModel {
     func dueToday() { setDue(today) }
     /// ⌘T, bare T, Task > Plan for Today: a toggle (`ListState.togglePlanToday`).
     func togglePlanToday(_ ids: Set<UUID>? = nil) { apply(state.togglePlanToday(ids, records())) }
+    /// The count beside a section header in Today (`ListState.headerCount`).
+    func headerCount(_ section: ListSection) -> Int? { state.headerCount(section, records()) }
     /// Planned for today (or a day gone by): its row says "Planned".
     func isPlanned(_ t: TodoItem) -> Bool { state.isPlanned(t.record) }
     func dueTomorrow() { setDue(ViewRules.tomorrow(now: today, calendar: calendar)) }

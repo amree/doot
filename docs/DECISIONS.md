@@ -4,6 +4,10 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (Today stays manageable)
+
+- **From the Fable workflow review (gap 3), confirmed by the user:** overdue rows can be moved one at a time, not only all at once with Reschedule: ⇧⌘T (Due Tomorrow) already acted on the selection; the row's context menu now has **Due Tomorrow** (⇧⌘T) and **Plan for Today / Remove from Today** (T) too, each showing its key. **Today's section headers show how many of their rows are open** (In progress, Overdue, Today; Done rows not counted); no counts elsewhere or in search results (`ViewRules.headerCount`). WIP limits and rituals: skipped, as asked.
+
 ## 2026-12-15 (planned day: Things' "When"; one deadline, one plan)
 
 **User decision (revised after the Fable workflow review):** one new field, `plannedDay` (nil = not planned), lightweight migration. 1.1 offers only "Plan for Today". **Reopens "one date per task"** (M4.5 and the Things table): a task now has one deadline and one plan.

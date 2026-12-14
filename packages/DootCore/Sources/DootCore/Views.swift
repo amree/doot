@@ -88,6 +88,8 @@ public struct ListSection: Hashable, Sendable {
 
     public var kind: Kind
     public var ids: [UUID]
+
+    public init(kind: Kind, ids: [UUID]) { (self.kind, self.ids) = (kind, ids) }
 }
 
 /// Which tasks each view shows, how they are grouped, and the counts.
@@ -259,6 +261,15 @@ public enum ViewRules {
                 })
             })
         }
+    }
+
+    /// The count beside a section header in Today (In progress, Overdue,
+    /// Today; Fable workflow review, 2026-12-15): its rows not Done; nil
+    /// elsewhere (Upcoming's ranges carry their dates, Done its day).
+    public static func headerCount(_ section: ListSection, view: ViewKind, tasks: [TaskInfo]) -> Int? {
+        guard view == .today, [.inProgress, .overdue, .today].contains(section.kind) else { return nil }
+        let open = Set(tasks.filter { $0.status != .done }.map(\.id))
+        return section.ids.count(where: open.contains)
     }
 
     /// The sidebar count: tasks in the view that are not Done. Inbox, Today,
