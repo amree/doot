@@ -124,7 +124,7 @@ Sidebar, in order and in three groups: **Inbox** | **Today, Upcoming, Anytime** 
 
 Every property of a task (status, date, link; the note is the card's body, not a property) is handled the same way. Other sections point here; DECISIONS 2026-12-14 has the reasons and the gaps.
 
-1. **Chip.** The open card of a saved task always shows it; with no value it is an "Add …" placeholder chip ("Add date", "Add link"). Clicking the chip opens the property's popover. A ⌘N card shows only the chips its draft has (a typed date, a pasted link), as the capture panel does: a listed gap.
+1. **Chip.** The open card always shows it; with no value it is an "Add …" placeholder chip ("Add date", "Add link"). Clicking the chip opens the property's popover. **A new task too** (since 2026-12-14, Linear's pills): the capture panel and the ⌘N card show a row of pills under the title, Status, Date and Link, empty ones dim, each opening the same popover on the draft (gap closed).
 2. **Popover.** A small editor: Return saves, Esc cancels, the value can be cleared from it, each change is one undo step.
 3. **One key.** A menu command (Task menu, with a ⌘ chord) opens the same popover from a selected row or the open card, and the row's context menu has it too. Bare letter keys come with the Linear shortcut round.
 4. **Text shortcuts only while creating.** Typed dates and pasted links fill properties in the capture panel and a ⌘N card only; editing a saved task's title never changes its properties.
@@ -318,11 +318,13 @@ About 640 points wide, centred horizontally in the upper third of the active scr
         +------------------------------------------------------------+
         |  ENG-123 Fix login redirect|                               |
         |                                                            |
-        |  [ Fri 11 Dec  x ]  [ linear.app/…/ENG-123  x ]     Enter  |
+        |  [o Todo]  [ Fri 11 Dec  x ]  [ linear.app/…/ENG-123  x ]  |
         +------------------------------------------------------------+
 ```
 
 The field starts with an empty status circle, so the panel reads as a task row being written (Things' Quick Entry does the same). Esc discards what was typed.
+
+**Pills** (user request 2026-12-14, Linear's new-issue sheet; section 3.5): under the title, always shown in the row that held the chips (so the panel keeps its size): Status ("Todo" with its glyph), Date ("Add date" or the date), Link ("Add link" or the host). Empty ones are dim placeholders. A click opens the status, date or link popover on the draft; a typed date and a pasted link still fill them; a filled date or link keeps its x and ⌫ at the start of the title. Picking In progress saves the task started (it lands in Today). The link popover on a draft sets the link only; on an empty title it takes the host title and may fetch the page's, as a paste does. ⌃L opens the link pill's popover. The panel stays open while a pill's popover has the keys; a click elsewhere hides it as before.
 
 Empty, with a link on the clipboard:
 

@@ -21,7 +21,7 @@ On first launch the window opens on Today. `⌥Space` opens the capture panel fr
 
 ## Using it
 
-- **Capture panel:** `⌥Space` opens a small panel over whatever you are doing. Return saves, `⇧Return` saves and keeps the panel open for the next task, Esc discards. `↓` moves from the title to the task's note. Closing the main window keeps Doot running, so the shortcut still works.
+- **Capture panel:** `⌥Space` opens a small panel over whatever you are doing. Under the title, pills for status, date and link (as in Linear's new issue) show what the task will get; click one to set it, or `⌃L` for the link. Return saves, `⇧Return` saves and keeps the panel open for the next task, Esc discards. `↓` moves from the title to the task's note. Closing the main window keeps Doot running, so the shortcut still works.
 - **Dates in plain words:** "fri", "tomorrow", "next week" or "dec 20" in the title become the due date, shown as a chip you can remove. `⌘D` (or `D` on the list) opens the date popover with presets, a typed date and a calendar.
 - **Links:** paste a link and the task gets the page's title, from the clipboard or a fetch of the page. `⌘O` opens a task's link; `⌘L` (or a click on the link chip or the row's host) edits it in a small popover, which can also offer the page's title.
 - **Views:** Inbox (`⌘1`), Today (`⌘2`), Upcoming (`⌘3`), Anytime (`⌘4`), Done (`⌘5`) and All (`⌘6`), with counts in the sidebar. New tasks land in the Inbox until you sort them; every open task lives in exactly one of Inbox, Today, Upcoming and Anytime, and All shows them together. Today has In progress and Overdue sections; Upcoming runs from this week to later.

@@ -155,6 +155,8 @@ Three more decisions for the user. They are new commands, not polish, so they si
 
 **Changed 2026-12-14 (the Linear round, user decision; DECISIONS 2026-12-14, LINEAR-KEYS mapping):** `⌘K` is Search (as `⌘F`), no longer Mark as Done; statuses are `⌥⌘1` Todo, `⌥⌘2` In progress, `⌥⌘3` Done; bare `P`, `⇧⌘K`, `⌥⌘K` are retired; `S` and `⇧⌘S` open the status popover; Set Date… is `⌘D` (bare `D` and `⇧D`), Clear Date `⇧⌘D` (`⇧⌘I` retired); `G` `I`, `G` `E`, `G` `X`; bare `C`, `/`, `?`, `#`; `⌘C` copies rows, `⌥⌘C` copies the link. The tables below are updated; older parts of this file (Parts 3 to 5) keep the keys of their day.
 
+**Added 2026-12-14 (pills):** `⌃L` (Linear's add-link key, confirmed by the user's screenshot of Linear's new-issue sheet) opens the link popover beside `⌘L`, and in the capture panel the draft's link pill; caught before the menus, it replaces Cocoa's "center selection" in Doot's fields.
+
 Scope: G = global, M = main window (any focus), L = task list focused and not editing, E = a task open as a card, C = capture panel, D = date popover.
 
 **Global and app**
