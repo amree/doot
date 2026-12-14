@@ -30,10 +30,9 @@ struct DatePopover: View {
         let due = model.state.editor?.draft.flatMap { d in d.pillDue.map { $0.start(in: model.calendar) } } ?? item.flatMap(model.due)
         self.init(due: due, today: model.today, calendar: model.calendar, pick: { model.pickDate($0) },
                   close: { model.datePopoverID = nil })
-        if model.state.editor?.isNew != true {
-            plan = { model.togglePlanToday() }
-            planned = model.menuState.planned
-        }
+        // The window's tasks, a ⌘N card's draft too (its plan).
+        plan = { model.togglePlanToday() }
+        planned = model.menuState.planned
     }
 
     /// Any owner: the capture panel's draft too.
@@ -158,6 +157,12 @@ struct DatePopover: View {
         }
         .frame(width: 260)
         .onExitCommand { close() }
+        // ⌘T here too: the Task menu is off while the popover has the keys.
+        .onKeyPress(characters: ["t"]) { press in
+            guard let plan, press.modifiers == .command else { return .ignored }
+            plan()
+            return .handled
+        }
         // Focus set as the popover appears is often dropped; set it once on screen.
         .task {
             await Task.yield()

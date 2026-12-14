@@ -15,7 +15,7 @@ public extension ShortcutMap {
         case setDate = "Set date…"
         case planToday = "Plan for today, or take it off Today"
         case dueTomorrow = "Due tomorrow"
-        case clearDate = "Clear date (to Anytime)"
+        case clearDate = "Clear the due date"
         case move = "Move to Anytime, or back to the Inbox"
         case reschedule = "Reschedule overdue to today"
         case openLink = "Open the link"

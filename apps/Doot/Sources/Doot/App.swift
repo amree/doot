@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var capture: CaptureController!
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // No "New Tab" items, so ⌘T stays free for Due Today (M2).
+        // No "New Tab" items, so ⌘T stays free for Plan for Today (M2; 1.1).
         NSWindow.allowsAutomaticWindowTabbing = false
     }
 
@@ -335,7 +335,7 @@ struct TaskCommands: Commands {
             // 2026-12-15). "Due today" is the date popover's Today preset.
             Button(state.planTitle) { model.togglePlanToday() }
                 .keyboardShortcut("t")
-                .disabled(none)
+                .disabled(!state.planEnabled)
             Button("Due Tomorrow") { model.dueTomorrow() }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 .disabled(none)

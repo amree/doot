@@ -25,14 +25,17 @@ public struct MenuState: Equatable, Sendable {
     /// Task > Move Up / Move Down (⌥⌘↑ ⌥⌘↓) have somewhere to go (`ListState.canShift`).
     public var canMoveUp: Bool
     public var canMoveDown: Bool
-    /// Every target is planned for today: the item reads "Remove from Today".
+    /// Every target is planned for today: the item unplans.
     public var planned: Bool
+    /// The item's title (`ListState.planTitle`), and whether it acts (not on Done rows).
+    public var planTitle: String
+    public var canPlan: Bool
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
                 popover: Bool = false, hasLink: Bool = false, searching: Bool = false, deletedCount: Int = 0,
                 confirming: Bool = false, moveTo: ViewKind? = nil, editingNew: Bool = false, canMoveUp: Bool = false,
-                canMoveDown: Bool = false, planned: Bool = false) {
-        self.planned = planned
+                canMoveDown: Bool = false, planned: Bool = false, planTitle: String = "Plan for Today", canPlan: Bool = true) {
+        (self.planned, self.planTitle, self.canPlan) = (planned, planTitle, canPlan)
         self.editingNew = editingNew
         (self.canMoveUp, self.canMoveDown) = (canMoveUp, canMoveDown)
         (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching, self.deletedCount,
@@ -64,7 +67,7 @@ public struct MenuState: Equatable, Sendable {
     /// Edit > Find > Search (⌘F): off under the date popover, like Delete.
     public var searchEnabled: Bool { !popover && !confirming }
 
-    /// The Task menu (Mark as…, Set Date, Due Today, Due Tomorrow, Clear
+    /// The Task menu (Mark as…, Set Date, Plan for Today, Due Tomorrow, Clear
     /// Date): on for a selection or an open card. Off while the date popover
     /// is open, so its field keeps its keys (review M2, should-fix 7).
     /// Off in Recently Deleted: a deleted task is read only until recovered.
@@ -88,8 +91,8 @@ public struct MenuState: Equatable, Sendable {
     /// Edit > Copy Link (⌥⌘C): the target has a link.
     public var copyLinkEnabled: Bool { hasLink && !popover && !confirming }
 
-    /// Task > Plan for Today (⌘T), a toggle.
-    public var planTitle: String { planned ? "Remove from Today" : "Plan for Today" }
+    /// Task > Plan for Today (⌘T): a toggle, off on Done rows.
+    public var planEnabled: Bool { taskItemsEnabled && canPlan }
 
     /// Task > Move Up / Move Down: off under a popover or a sheet too.
     public var moveUpEnabled: Bool { canMoveUp && !popover && !confirming }

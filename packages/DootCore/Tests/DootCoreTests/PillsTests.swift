@@ -17,7 +17,7 @@ import Testing
         #expect(d.status == .todo)
         d.setText("Write report")
         d.setStatus(.inProgress)
-        guard case .save(_, _, _, _, _, let status) = d.save(keepOpen: true) else { Issue.record(); return }
+        guard case .save(_, _, _, _, _, let status, _) = d.save(keepOpen: true) else { Issue.record(); return }
         #expect(status == .inProgress)
         // Back to Todo for the next one.
         #expect(d.status == .todo)
@@ -36,7 +36,7 @@ import Testing
         #expect(d.pillDue == nil)
         #expect(d.pillDateText == nil)
         d.setText("Write report")
-        guard case .save(_, let due, _, _, _, _) = d.save(keepOpen: false) else { Issue.record(); return }
+        guard case .save(_, let due, _, _, _, _, _) = d.save(keepOpen: false) else { Issue.record(); return }
         #expect(due == nil)
     }
 

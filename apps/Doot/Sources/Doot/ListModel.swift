@@ -255,13 +255,19 @@ final class ListModel {
     func toggleInProgress(_ ids: Set<UUID>? = nil) { apply(state.toggleInProgress(ids, now: now(), records())) }
     func setStatus(_ new: Status, _ ids: Set<UUID>? = nil) { apply(state.setStatus(new, ids, now: now(), records())) }
 
-    /// ⌘T, ⇧⌘T, ⇧⌘D. Stored as the calendar day.
+    /// ⇧⌘T, ⇧⌘D, the date popover. Stored as the calendar day.
     func setDue(_ date: Date?, _ ids: Set<UUID>? = nil) { apply(state.setDue(day(date), ids, records())) }
-    func dueToday() { setDue(today) }
     /// ⌘T, bare T, Task > Plan for Today: a toggle (`ListState.togglePlanToday`).
     func togglePlanToday(_ ids: Set<UUID>? = nil) { apply(state.togglePlanToday(ids, records())) }
-    /// The count beside a section header in Today (`ListState.headerCount`).
-    func headerCount(_ section: ListSection) -> Int? { state.headerCount(section, records()) }
+    /// The counts beside the section headers in Today (`ListState.headerCount`),
+    /// the store read once per draw.
+    func headerCounts(_ sections: [ListSection]) -> [ListSection.Kind: Int] {
+        let all = records()
+        return Dictionary(sections.compactMap { s in state.headerCount(s, all).map { (s.kind, $0) } }, uniquingKeysWith: { a, _ in a })
+    }
+    /// Plan for Today's title and whether it acts, for these rows (the context menu).
+    func planTitle(_ ids: Set<UUID>) -> String { state.planTitle(ids, records()) }
+    func canPlan(_ ids: Set<UUID>) -> Bool { state.canPlan(ids, records()) }
     /// Planned for today (or a day gone by): its row says "Planned".
     func isPlanned(_ t: TodoItem) -> Bool { state.isPlanned(t.record) }
     func dueTomorrow() { setDue(ViewRules.tomorrow(now: today, calendar: calendar)) }

@@ -32,7 +32,7 @@ public struct ListState: Equatable, Sendable {
 
     mutating func closePopovers() { (datePopoverID, linkPopoverID, statusPopoverID) = (nil, nil, nil) }
     /// The moment the lists are drawn for: which day is "today" for every
-    /// view rule, the presets and ⌘T. Moved by `dayChanged`. Timestamps
+    /// view rule, the presets and Plan for Today. Moved by `dayChanged`. Timestamps
     /// (created, completed) take `now` from the caller.
     public private(set) var today: Date
     public var calendar: Calendar
@@ -192,7 +192,7 @@ public struct ListState: Equatable, Sendable {
                   popover: popoverOpen, hasLink: !links(tasks).isEmpty, searching: isSearching,
                   deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil, moveTo: moveDestination(tasks),
                   editingNew: editor?.isNew == true, canMoveUp: canShift(by: -1, tasks), canMoveDown: canShift(by: 1, tasks),
-                  planned: targetsPlanned(tasks))
+                  planned: targetsPlanned(nil, tasks), planTitle: planTitle(nil, tasks), canPlan: canPlan(nil, tasks))
     }
 
     // MARK: Navigation and clock
@@ -308,7 +308,8 @@ public struct ListState: Equatable, Sendable {
         for i in items.indices.sorted(by: { position(items[$0]) < position(items[$1]) }) {
             var r = items[i]
             let group = orderGroup(r)
-            let keys = (others + placed).filter { $0.due == r.due && orderGroup($0) == group }.map(\.orderKey)
+            let day = orderDay(r)
+            let keys = (others + placed).filter { orderDay($0) == day && orderGroup($0) == group }.map(\.orderKey)
             r.sortIndex = keys.max().map { $0 + ManualOrder.endStep }
             items[i] = r
             placed.append(r)
@@ -316,7 +317,20 @@ public struct ListState: Equatable, Sendable {
     }
 
     /// The group manual order is kept in: the section and the due day.
-    private func placeGroup(_ t: TaskRecord) -> String { "\(orderGroup(t))-\(t.due?.rawValue ?? 0)" }
+    private func placeGroup(_ t: TaskRecord) -> String { "\(orderGroup(t))-\(orderDay(t))" }
+
+    /// The day part of a task's group: its due day, except in Today's own
+    /// section (due today, or planned and not overdue), which is one group
+    /// (coordinator decision 2026-12-15).
+    private func orderDay(_ t: TaskRecord) -> String {
+        let started = t.status == .inProgress || (t.status == .done && keptInProgress.contains(t.id))
+        let start = calendar.startOfDay(for: today)
+        if !started, ViewRules.home(info(t), markedDoneFromInProgress: keptInProgress, now: today, calendar: calendar) == .today,
+           t.due.map({ $0.start(in: calendar) >= start }) ?? true {
+            return "today"
+        }
+        return "\(t.due?.rawValue ?? 0)"
+    }
 
     /// A task's section, for manual order: its home, and whether it is in
     /// Today's In progress part. A status change that changes it changes
@@ -349,8 +363,10 @@ public struct ListState: Equatable, Sendable {
                 return s.openNew(id: id, now: now, draft: CaptureDraft(today: s.today, calendar: s.calendar), &w)
             }
             let pending = draft.link?.fetch
-            guard case .save(let title, let due, let url, let note, _, let status) = draft.save(keepOpen: true) else { return }
-            (record.title, record.due, record.url, record.note) = (title, due, url, note)
+            guard case .save(let title, let due, let url, let note, _, let status, let planned) = draft.save(keepOpen: true)
+            else { return }
+            (record.title, record.due, record.url, record.note, record.plannedDay) = (title, due, url, note, planned)
+            if planned != nil { record.leftInbox = true }
             record.setStatus(status, now: now)
             s.keepNew(record)
             w.write(.update(record))
@@ -641,13 +657,40 @@ public struct ListState: Equatable, Sendable {
 
     /// Planned for today or a day gone by (it shows in Today for it).
     public func isPlanned(_ t: TaskRecord) -> Bool {
-        t.plannedDay.map { $0.start(in: calendar) < ViewRules.tomorrow(now: today, calendar: calendar) } ?? false
+        ViewRules.isPlanned(t.plannedDay?.start(in: calendar), status: t.status, now: today, calendar: calendar)
     }
 
-    /// Whether every target is planned: the menu item then reads "Remove from Today".
-    public func targetsPlanned(_ tasks: [TaskRecord]) -> Bool {
-        let t = targets(nil, tasks)
+    /// The tasks Plan for Today acts on: the targets not Done (a Done
+    /// task's plan counts for nothing; the item is off on Done rows).
+    private func plannable(_ ids: Set<UUID>?, _ tasks: [TaskRecord]) -> [TaskRecord] {
+        targets(ids, tasks).filter { $0.status != .done }
+    }
+
+    /// Whether every target is planned: the menu item then unplans. A ⌘N
+    /// card's is its draft's plan.
+    public func targetsPlanned(_ ids: Set<UUID>? = nil, _ tasks: [TaskRecord]) -> Bool {
+        if newCard(ids) != nil, let d = editor?.draft { return d.plannedDay != nil }
+        let t = plannable(ids, tasks)
         return !t.isEmpty && t.allSatisfy(isPlanned)
+    }
+
+    /// Whether Plan for Today has anything to act on (off on Done rows).
+    public func canPlan(_ ids: Set<UUID>? = nil, _ tasks: [TaskRecord]) -> Bool {
+        newCard(ids) != nil || !plannable(ids, tasks).isEmpty
+    }
+
+    /// The item's title: "Plan for Today"; when all are planned, "Remove
+    /// from Today" if that takes them all out of Today, else "Unplan" (an
+    /// In progress or due-today task stays in Today; decided by Claude).
+    public func planTitle(_ ids: Set<UUID>? = nil, _ tasks: [TaskRecord]) -> String {
+        guard targetsPlanned(ids, tasks) else { return "Plan for Today" }
+        if newCard(ids) != nil { return "Remove from Today" }
+        let leaves = plannable(ids, tasks).allSatisfy { t in
+            var unplanned = t
+            unplanned.plannedDay = nil
+            return ViewRules.home(info(unplanned), now: today, calendar: calendar) != .today
+        }
+        return leaves ? "Remove from Today" : "Unplan"
     }
 
     /// ⌘T, bare T, Task > Plan for Today, the date popover's row: plan the
@@ -657,18 +700,25 @@ public struct ListState: Equatable, Sendable {
     public mutating func togglePlanToday(_ ids: Set<UUID>? = nil, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { s, w in
             s.datePopoverID = nil
-            var items = s.targets(ids, w.tasks)
+            let name = s.planTitle(ids, w.tasks)
+            // A ⌘N card: its draft's plan, an undo step of its own; the card stays open.
+            if s.newCard(ids) != nil, let d = s.editor?.draft {
+                let day = d.plannedDay == nil ? CalendarDay(s.today, calendar: s.calendar) : nil
+                return s.changeDraft(name, &w) { $0.setPlanned(day) }
+            }
+            var items = s.plannable(ids, w.tasks)
             guard !items.isEmpty else { return }
             let unplan = items.allSatisfy(s.isPlanned)
             let day = unplan ? nil : CalendarDay(s.today, calendar: s.calendar)
-            items = items.filter { $0.plannedDay != day }
+            // Planning leaves a task planned already (yesterday) as it is.
+            items = items.filter { unplan ? $0.plannedDay != nil : !s.isPlanned($0) }
             for i in items.indices { items[i].setPlanned(day) }
             guard !items.isEmpty else { return }
-            s.change(items, name: unplan ? "Remove from Today" : "Plan for Today", &w)
+            s.change(items, name: name, &w)
         }
     }
 
-    /// ⌘T, ⇧⌘T, ⇧⌘D, the date popover.
+    /// ⇧⌘T, ⇧⌘D, the date popover (its Today preset is "due today").
     public mutating func setDue(_ day: CalendarDay?, _ ids: Set<UUID>? = nil, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { $0.setDue(day, ids, &$1) }
     }
@@ -869,14 +919,16 @@ public struct ListState: Equatable, Sendable {
         guard !from.isEmpty, from.allSatisfy({ $0 < ids.count }), (0...ids.count).contains(to) else { return }
         let byID = Dictionary(w.tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let moving = from.sorted().map { ids[$0] }
-        let day = byID[moving[0]]?.due
-        guard moving.allSatisfy({ byID[$0]?.due == day }) else { return }
+        // The group: the same due day, or Today's own section as a whole.
+        let days = Dictionary(ids.compactMap { id in byID[id].map { (id, orderDay($0)) } }, uniquingKeysWith: { a, _ in a })
+        let day = days[moving[0]]
+        guard moving.allSatisfy({ days[$0] == day }) else { return }
         let movingSet = Set(moving)
         let rest = ids.filter { !movingSet.contains($0) }
         let pos = to - from.count(where: { $0 < to })
         let prev = pos > 0 ? rest[pos - 1] : nil
         let next = pos < rest.count ? rest[pos] : nil
-        let inGroup = { (id: UUID?) in id.flatMap { byID[$0] }.map { $0.due == day } ?? false }
+        let inGroup = { (id: UUID?) in id.map { days[$0] == day } ?? false }
         // Within its own day's tasks, beside at least one of them.
         guard inGroup(prev) || inGroup(next) else { return }
         var final = rest
@@ -911,7 +963,7 @@ public struct ListState: Equatable, Sendable {
     /// undated targets is in the Inbox, else back to the Inbox. Only undated
     /// Todo tasks move this way (`movable`). nil, the item off: no such
     /// target, another view, a search, or a new task's card open (saving it
-    /// would keep it in this view; ⌘T there has the same, known, quirk).
+    /// would keep it in this view).
     /// `ids`: the context menu's rows instead of the selection.
     public func moveDestination(_ tasks: [TaskRecord], ids: Set<UUID>? = nil) -> ViewKind? {
         guard !isSearching, editor?.isNew != true else { return nil }
@@ -953,10 +1005,13 @@ public struct ListState: Equatable, Sendable {
         guard dest == .inbox || dest == .anytime else { return ListEffect() }
         let sorted = dest == .anytime
         return run(tasks) { s, w in
-            var items = s.targets(ids, w.tasks).filter { Self.movable($0) && ($0.due != nil || $0.leftInbox != sorted) }
+            var items = s.targets(ids, w.tasks).filter {
+                Self.movable($0) && ($0.due != nil || $0.leftInbox != sorted || $0.plannedDay != nil)
+            }
             guard !items.isEmpty else { return }
             for i in items.indices {
-                (items[i].due, items[i].leftInbox) = (nil, sorted)
+                // A plan would keep it in Today: it goes too.
+                (items[i].due, items[i].leftInbox, items[i].plannedDay) = (nil, sorted, nil)
                 s.keptNew[items[i].id] = nil
             }
             s.change(items, name: "Move to \(dest.title)", &w)
@@ -1063,13 +1118,14 @@ public struct ListState: Equatable, Sendable {
         switch editor {
         case .newTask(let id, var draft):
             // The draft is the truth for its date: the view's day as its
-            // default, and ⌘T, ⇧⌘T or its pill set on it (`setDue`).
+            // default, and ⇧⌘T, ⇧⌘D or its pill set on it (`setDue`); ⌘T its plan.
             var snapshot = draft
             snapshot.cancelFetch()
             let pending = draft.link?.fetch
             switch draft.save(keepOpen: false) {
-            case .save(let title, let due, let url, let note, _, let status):
-                (record.title, record.due, record.url, record.note) = (title, due, url, note)
+            case .save(let title, let due, let url, let note, _, let status, let planned):
+                (record.title, record.due, record.url, record.note, record.plannedDay) = (title, due, url, note, planned)
+                if planned != nil { record.leftInbox = true }
                 // The status pill (a new task is created in this moment).
                 record.setStatus(status, now: record.createdAt)
                 keepNew(record)
@@ -1147,7 +1203,12 @@ public struct ListState: Equatable, Sendable {
         if newCard(ids) != nil { return changeDraft(day == nil ? "Clear Date" : "Set Date", &w) { $0.setDate(day) } }
         var items = targets(ids, w.tasks).filter { $0.due != day }
         guard !items.isEmpty else { return }
-        for i in items.indices { items[i].setDue(day) }
+        let later = day.map { $0.start(in: calendar) >= ViewRules.tomorrow(now: today, calendar: calendar) } ?? false
+        for i in items.indices {
+            // A date after today takes a plan of today or earlier off Today.
+            if later, isPlanned(items[i]) { items[i].plannedDay = nil }
+            items[i].setDue(day)
+        }
         change(items, name: day == nil ? "Clear Date" : "Set Date", &w)
     }
 
@@ -1187,7 +1248,7 @@ public struct ListState: Equatable, Sendable {
 
     /// The open ⌘N card, when the command acts on it alone (`ids` nil means
     /// the open card). Its status and date are its draft's (the pills), set
-    /// the same way by a pill, ⌥⌘1–⌥⌘3, its circle, ⌘T, ⇧⌘T, ⇧⌘D and the
+    /// the same way by a pill, ⌥⌘1–⌥⌘3, its circle, ⇧⌘T, ⇧⌘D and the
     /// date popover; the record waits for the save (review of the pills).
     private func newCard(_ ids: Set<UUID>?) -> UUID? {
         guard case .newTask(let id, _) = editor else { return nil }

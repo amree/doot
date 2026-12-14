@@ -51,7 +51,7 @@ public enum ShortcutMap {
             ("D  ⇧D  ⌘D", "Set date…"),
             ("T  ⌘T", "Plan for today, or take it off Today"),
             ("⇧⌘T", "Due tomorrow"),
-            ("⇧⌘D", "Clear date (to Anytime)"),
+            ("⇧⌘D", "Clear the due date"),
             ("⇧⌘M", "Move to Anytime, or back to the Inbox"),
             ("⇧⌘R", "Reschedule overdue to today"),
             ("O  ⌘O", "Open the link"),

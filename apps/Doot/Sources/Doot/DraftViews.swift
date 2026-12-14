@@ -498,7 +498,7 @@ struct DraftPills<StatusPop: View, DatePop: View, LinkPop: View>: View {
                  tip: tips[.status] ?? ("Status", []), action: { open(.status) })
                 .popover(isPresented: shown(.status), arrowEdge: .bottom) { statusPopover() }
             Pill(symbol: "calendar", text: date ?? "Add date", empty: date == nil, spoken: "Date, \(spoken ?? "add date")",
-                 tip: tips[.date] ?? ("Date", []), action: { open(.date) }, remove: date == nil ? nil : removeDate)
+                 tip: tips[.date] ?? ("Date", []), action: { open(.date) }, remove: draft.pillDue == nil ? nil : removeDate)
                 .popover(isPresented: shown(.date), arrowEdge: .bottom) { datePopover() }
             Pill(symbol: "link", text: draft.link?.label ?? "Add link", empty: draft.link == nil,
                  spoken: draft.link.map { LinkService.spoken($0.url, label: $0.label) } ?? "Link, add link", tip: tips[.link] ?? ("Link", []),

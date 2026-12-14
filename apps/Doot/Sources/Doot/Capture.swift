@@ -164,7 +164,7 @@ final class CaptureController: NSObject, NSWindowDelegate {
         let pending = draft.link?.fetch
         edit { decision = $0.save(keepOpen: keepOpen) }
         switch decision {
-        case .save(let title, let due, let url, let note, let close, let status):
+        case .save(let title, let due, let url, let note, let close, let status, _):
             model.capture(title, due: due, url: url, note: note, status: status, pending: pending)
             if close { self.close() } else {
                 panel.undoManager?.removeAllActions()

@@ -28,6 +28,9 @@ public struct CaptureDraft: Equatable {
     /// The date pill was emptied (its x, ⌫, or No date in its popover): the
     /// view's day (`defaultDue`) no longer applies. A typed date still wins.
     public private(set) var noDate = false
+    /// Planned for today (⌘T on a ⌘N card; DECISIONS 2026-12-15): saved
+    /// with the task. Not carried by ⇧Return.
+    public private(set) var plannedDay: CalendarDay?
     /// "Added: …" after ⇧Return (Linear touch 3), until the next edit.
     public private(set) var added: String?
     /// The plain-text note (RESEARCH Part 5, option B). Saved trimmed; a
@@ -185,7 +188,7 @@ public struct CaptureDraft: Equatable {
         reparse()
     }
 
-    /// The date pill's popover (or ⌘D, ⌘T on a ⌘N card): this day, or
+    /// The date pill's popover (or ⇧⌘T, ⇧⌘D on a ⌘N card): this day, or
     /// none. A typed phrase stops being read; its words stay.
     public mutating func setDate(_ day: CalendarDay?) {
         guard let day else { return clearDate() }
@@ -194,6 +197,13 @@ public struct CaptureDraft: Equatable {
         noDate = false
         added = nil
         reparse()
+    }
+
+    /// ⌘T on a ⌘N card: plan it for `day`, or unplan (nil).
+    public mutating func setPlanned(_ day: CalendarDay?) {
+        plannedDay = day
+        added = nil
+        announcement = nil
     }
 
     /// The status pill's popover.
@@ -221,9 +231,10 @@ public struct CaptureDraft: Equatable {
     /// set or kept, else the view's day unless the pill was emptied.
     public var pillDue: CalendarDay? { match?.day ?? keptDue ?? (noDate ? nil : defaultDue) }
 
-    /// The date pill's text: "Fri 11 Dec", or nil for "Add date".
+    /// The date pill's text: "Fri 11 Dec", "Planned" for a plan with no
+    /// date, or nil for "Add date".
     public var pillDateText: String? {
-        pillDue.map { DateParser.chipText($0, now: today, calendar: calendar) }
+        pillDue.map { DateParser.chipText($0, now: today, calendar: calendar) } ?? (plannedDay != nil ? "Planned" : nil)
     }
 
     /// The link chip's x: the link goes, its title stays as text.
@@ -280,13 +291,15 @@ public struct CaptureDraft: Equatable {
         keptDue = nil
         noDate = false
         status = .todo
+        plannedDay = nil
         added = nil
         reparse()
     }
 
     public enum Save: Equatable, Sendable {
         /// Save this task; `close` false keeps the panel open, emptied.
-        case save(title: String, due: CalendarDay?, url: URL?, note: String, close: Bool, status: Status = .todo)
+        case save(title: String, due: CalendarDay?, url: URL?, note: String, close: Bool, status: Status = .todo,
+                  planned: CalendarDay? = nil)
         /// Nothing to save: close.
         case close
         /// Nothing to save and asked to stay open, or a note with no title
@@ -315,6 +328,7 @@ public struct CaptureDraft: Equatable {
         let due = pillDue
         let kept = self.due
         let status = self.status
+        let planned = self.plannedDay
         let note = self.note.trimmingCharacters(in: .whitespacesAndNewlines)
         clear()
         if keepOpen {
@@ -322,7 +336,7 @@ public struct CaptureDraft: Equatable {
             added = title
             announcement = "Added: \(title)"
         }
-        return .save(title: title, due: due, url: url, note: note, close: !keepOpen, status: status)
+        return .save(title: title, due: due, url: url, note: note, close: !keepOpen, status: status, planned: planned)
     }
 
     /// Esc: empties the draft and returns what was typed, trimmed, if

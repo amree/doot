@@ -351,6 +351,7 @@ struct TaskList: View {
 
     var body: some View {
         let rows = sections.flatMap(\.items)
+        let counts = model.headerCounts(sections.map(\.section))
         // The open card is drawn without the selection highlight, so it reads
         // as a card; it stays selected in the model underneath.
         let selection = Binding(get: { model.editingID == nil ? model.selection : [] }, set: { model.selection = $0 })
@@ -360,7 +361,7 @@ struct TaskList: View {
                 ForEach(sections, id: \.section.kind) { section, items in
                     if section.kind != .plain {
                         // No tag: not selectable, so arrows skip it.
-                        SectionHeader(kind: section.kind, items: items, model: model)
+                        SectionHeader(kind: section.kind, items: items, model: model, count: counts[section.kind])
                             .opacity(dimmed ? 0.4 : 1)
                             .listRowSeparator(.hidden)
                             .listRowInsets(rowInsets)
@@ -502,6 +503,8 @@ struct SectionHeader: View {
     let kind: ListSection.Kind
     let items: [TodoItem]
     let model: ListModel
+    /// Its open count in Today (`ListModel.headerCounts`), else nil.
+    var count: Int?
 
     var body: some View {
         let now = model.today, cal = model.calendar
@@ -523,7 +526,7 @@ struct SectionHeader: View {
                 Text(title).font(.headline)
                     .foregroundStyle(kind == .overdue ? AnyShapeStyle(Color.overdue) : AnyShapeStyle(.primary))
                 // Today's sections say how many are open (Fable workflow review).
-                if let n = model.headerCount(ListSection(kind: kind, ids: items.map(\.id))) {
+                if let n = count {
                     Text("\(n)").font(.subheadline).monospacedDigit().foregroundStyle(Color.metadata)
                         .accessibilityLabel(n == 1 ? "1 task" : "\(n) tasks")
                 }
@@ -1366,8 +1369,10 @@ struct ContextItem: View {
         case .dueTomorrow:
             Button("Due Tomorrow") { run { model.dueTomorrow() } }.menuKey(command)
         case .planToday:
-            let planned = !items.isEmpty && items.allSatisfy(model.isPlanned)
-            Button(planned ? "Remove from Today" : "Plan for Today") { run { model.togglePlanToday() } }.menuKey(command)
+            // Off on Done rows; "Unplan" where it would not leave Today.
+            Button(model.planTitle(ids)) { run { model.togglePlanToday() } }
+                .menuKey(command)
+                .disabled(!model.canPlan(ids))
         case .editLink:
             // One saved row (a ⌘N card's draft has its link pill).
             if items.count == 1, let item = items.first, !(model.editingID == item.id && model.state.editor?.isNew == true) {

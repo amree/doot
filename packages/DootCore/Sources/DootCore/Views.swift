@@ -158,6 +158,13 @@ public enum ViewRules {
         return "\(DateRules.format(start, sameMonth ? "d" : "d MMM", cal)) – \(DateRules.format(last, "d MMM", cal))"
     }
 
+    /// Planned for today or a day gone by, and not Done (a Done task's plan
+    /// counts for nothing): the one check for "planned" (home, rows, menus).
+    public static func isPlanned(_ planned: Date?, status: Status, now: Date, calendar cal: Calendar) -> Bool {
+        guard status != .done, let planned else { return false }
+        return planned < tomorrow(now: now, calendar: cal)
+    }
+
     /// Overdue: not Done and due before today.
     public static func isOverdue(_ t: TaskInfo, now: Date, calendar cal: Calendar) -> Bool {
         guard t.status != .done, t.deletedAt == nil, let due = t.due else { return false }
@@ -181,7 +188,7 @@ public enum ViewRules {
         if started, !keptInPlace.contains(t.id) { return .today }
         // Planned for today or a day gone by: Today (it rolls over; being
         // planned never makes it overdue; its due date still can).
-        if let planned = t.planned, planned < tomorrow(now: now, calendar: cal) { return .today }
+        if isPlanned(t.planned, status: t.status, now: now, calendar: cal) { return .today }
         guard let due = t.due else { return t.leftInbox ? .anytime : .inbox }
         return due < tomorrow(now: now, calendar: cal) ? .today : .upcoming
     }
@@ -201,6 +208,12 @@ public enum ViewRules {
         let byDue = { (ts: [TaskInfo]) in
             ts.sorted { ListRules.precedes(due: $0.due, createdAt: $0.createdAt, sortIndex: $0.sortIndex,
                                            due: $1.due, createdAt: $1.createdAt, sortIndex: $1.sortIndex) }
+        }
+        // Today's own section is one manual-order group (due today and
+        // planned alike; coordinator decision 2026-12-15): by hand only.
+        let byKey = { (ts: [TaskInfo]) in
+            ts.sorted { ListRules.precedes(due: nil, createdAt: $0.createdAt, sortIndex: $0.sortIndex,
+                                           due: nil, createdAt: $1.createdAt, sortIndex: $1.sortIndex) }
         }
         let today = cal.startOfDay(for: now)
         let nonEmpty = { (parts: [(ListSection.Kind, [TaskInfo])]) in
@@ -244,7 +257,7 @@ public enum ViewRules {
             return nonEmpty([
                 (.inProgress, byDue(mine.filter(isInProgress))),
                 (.overdue, byDue(rest.filter { t in t.due.map { $0 < today } ?? false })),
-                (.today, byDue(rest.filter { t in t.due.map { $0 >= today } ?? true })),
+                (.today, byKey(rest.filter { t in t.due.map { $0 >= today } ?? true })),
             ])
         case .upcoming:
             let rows = byDue(mine)
