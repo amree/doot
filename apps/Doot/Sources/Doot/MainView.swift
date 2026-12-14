@@ -1311,11 +1311,17 @@ struct RowDrag: ViewModifier {
     @Binding var line: DropLine?
     let enabled: Bool
     @State private var height = Layout.row
+    @State private var width: CGFloat = 0
+    /// Where the pointer was in the row when the drag began.
+    @State private var grabX: CGFloat = 0
 
     func body(content: Content) -> some View {
         if enabled {
             content
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { height = $0.height; width = $0.width }
+                .onContinuousHover { phase in
+                    if case .active(let point) = phase { grabX = point.x }
+                }
                 .onDrag {
                     let ids = model.state.dragged(item.id)
                     model.draggingIDs = ids
@@ -1326,7 +1332,17 @@ struct RowDrag: ViewModifier {
                     // The first of the dragged rows as they show, and +N.
                     let ids = model.state.dragged(item.id)
                     let first = model.rows().first { ids.contains($0.id) } ?? item
-                    DragCard(status: first.status, title: first.title, count: ids.count)
+                    // AppKit places the preview where the row was, keeping the
+                    // grab offset, and centres a smaller picture inside the row's
+                    // frame: so the card sits far from the pointer (user report
+                    // 2026-12-15). A row-sized clear picture with the card where
+                    // the pointer grabbed keeps the card under the pointer.
+                    let x = min(max(0, grabX - 24), max(0, width - 280))
+                    ZStack(alignment: .leading) {
+                        Color.clear.frame(width: max(width, 1), height: height)
+                        DragCard(status: first.status, title: first.title, count: ids.count)
+                            .offset(x: x)
+                    }
                 }
                 .onDrop(of: [.dootTasks], delegate: RowDropDelegate(id: item.id, section: section, model: model, height: height,
                                                                    line: $line))
