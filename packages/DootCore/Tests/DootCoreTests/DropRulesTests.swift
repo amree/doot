@@ -10,6 +10,17 @@ import Testing
         for y in [101.0, 114, 127] { #expect(DropRules.sidebarTarget(y: y, rows: rows) == .anytime, "\(y)") }
         #expect(DropRules.sidebarTarget(y: 2, rows: rows) == .inbox)
         #expect(DropRules.sidebarTarget(y: 27, rows: rows) == .inbox)
+        #expect(DropRules.sidebarTarget(y: 28, rows: rows) == .inbox)
+    }
+
+    /// Review 7: the reach is half the row pitch; edges and the gap between groups.
+    @Test func rowEdgesAndGaps() {
+        // Anytime's band is 100...128 (pitch 28); on the edge with Upcoming the row below wins.
+        #expect(DropRules.sidebarTarget(y: 100, rows: rows) == .anytime)
+        #expect(DropRules.sidebarTarget(y: 128, rows: rows) == .anytime)
+        #expect(DropRules.sidebarTarget(y: 129, rows: rows) == nil)
+        // Between the Inbox's group and Today's (centres 14 and 58): no row.
+        #expect(DropRules.sidebarTarget(y: 36, rows: rows) == nil)
     }
 
     @Test func otherRowsAndGapsTakeNothing() {

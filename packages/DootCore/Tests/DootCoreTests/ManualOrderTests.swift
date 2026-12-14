@@ -214,27 +214,28 @@ import Testing
         #expect(h.record("Call the bank")?.sortIndex == nil)
         h.undo()
         #expect(h.record("Call the bank")?.sortIndex != nil)
-        // A date.
+        // A date: last among today's tasks (user decision 2026-12-15).
         h.select("Call the bank")
         h.dueToday()
-        #expect(h.record("Call the bank")?.sortIndex == nil)
+        #expect(h.state.sections(h.tasks, view: .today).first { $0.kind == .today }?.ids.last == h.id("Call the bank"))
         h.undo()
-        #expect(h.record("Call the bank")?.sortIndex != nil)
+        #expect(h.rows(.inbox).first == "Call the bank")
         // Recover.
         h.select("Call the bank")
         h.delete()
         h.show(.deleted)
         h.select("Call the bank")
         h.recover()
-        #expect(h.record("Call the bank")?.sortIndex == nil)
+        #expect(h.rows(.inbox).last == "Call the bank")
     }
 
-    @Test func rescheduleForgetsThePlaceToo() {
+    @Test func rescheduleLandsLastToo() {
         var h = Harness(seed: false)
         let t = h.clock
-        h.tasks = [TaskRecord(title: "Late", due: h.day(2026, 12, 8), createdAt: t, sortIndex: 3)]
+        h.tasks = [TaskRecord(title: "Late", due: h.day(2026, 12, 8), createdAt: t - 100, sortIndex: 3),
+                   TaskRecord(title: "Today's", due: h.day(2026, 12, 10), createdAt: t)]
         h.reschedule()
-        #expect(h.record("Late")?.sortIndex == nil)
+        #expect(h.state.sections(h.tasks).first { $0.kind == .today }?.ids.map(h.title) == ["Today's", "Late"])
     }
 
     /// Review 3: a block moved to the end stays above a task created a second later.
@@ -307,5 +308,18 @@ import Testing
         h.run { $0.setQuery("a", $1) }
         let undated = h.rows.filter { ["Call the bank", "acme/api#42 Crash on launch", "Slack message (acme)"].contains($0) }
         #expect(undated.first == "Call the bank")
+    }
+
+    @Test func dryRunsSayWhetherADropMovesAnything() {
+        var h = Harness()
+        h.show(.inbox)
+        #expect(h.state.wouldReorder(.plain, from: [2], to: 0, h.tasks))
+        #expect(!h.state.wouldReorder(.plain, from: [1], to: 1, h.tasks))
+        h.show(.upcoming)
+        #expect(!h.state.wouldReorder(.upcoming(.thisWeek), from: [1], to: 0, h.tasks))
+        let bank = h.id("Call the bank")
+        #expect(h.state.wouldMove([bank], to: .anytime, h.tasks))
+        #expect(!h.state.wouldMove([bank], to: .inbox, h.tasks))
+        #expect(h.undos.isEmpty)
     }
 }

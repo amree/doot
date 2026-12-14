@@ -1070,7 +1070,9 @@ import Testing
         h.down()
         h.dueTomorrow()
         h.show(.upcoming)
-        #expect(h.selected == ["Reply to landlord about renewal"])
+        // It joined Draft Q1 plan's day: last there (user decision 2026-12-15).
+        #expect(h.rows.prefix(2) == ["Draft Q1 plan", "Reply to landlord about renewal"])
+        h.select("Reply to landlord about renewal")
         h.popover()
         h.pick(h.day(2026, 12, 24))
         #expect(h.due("Reply to landlord about renewal") == "2026-12-24")

@@ -162,7 +162,8 @@ import Testing
         h.selectAll()
         h.recover()
         #expect(h.undoName == "Undo Recover 5 Tasks")
-        #expect(titles.map { h.record($0)! } == before)
+        // Every field back; only the place is new (it lands last at home).
+        #expect(titles.map { var r = h.record($0)!; r.sortIndex = nil; return r } == before)
         #expect(h.state.view == .deleted)
         #expect(h.rows.isEmpty)
         #expect(h.rows(.inbox).contains("Call the bank"))

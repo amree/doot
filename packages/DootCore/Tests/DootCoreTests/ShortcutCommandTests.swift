@@ -50,4 +50,21 @@ import Testing
         #expect(C("⌃L").control && C("⌃L").key == "l")
         #expect(C("⌥⌘1").key == "1")
     }
+
+    /// Context menus show the main menu's chord, never a bare list key.
+    @Test func contextMenuKeysAreChords() {
+        for deleted in [false, true] {
+            for c in ShortcutMap.contextCommands(inRecentlyDeleted: deleted) {
+                let key = ShortcutMap.menuKey(c)
+                #expect(key != nil, "\(c)")
+                let chord = ShortcutMap.Chord(key ?? "")
+                #expect(chord.command || chord.option || chord.control, "\(c)")
+            }
+        }
+        #expect(ShortcutMap.menuKey(.toggleDone) == "⌥⌘3")
+        #expect(ShortcutMap.menuKey(.setDate) == "⌘D")
+        #expect(ShortcutMap.menuKey(.planToday) == "⌘T")
+        #expect(ShortcutMap.menuKey(.delete) == "⌘⌫")
+        #expect(ShortcutMap.menuKey(.deleteImmediately) == "⌥⌘⌫")
+    }
 }

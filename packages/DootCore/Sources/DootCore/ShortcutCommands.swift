@@ -44,6 +44,19 @@ public extension ShortcutMap {
     /// The one key a menu item shows: the first the table lists.
     static func primary(_ command: Command) -> String? { keys(command).first }
 
+    /// The key a context-menu item shows (coordinator decision 2026-12-15):
+    /// its first chord with ⌘, ⌥ or ⌃, the main menu's, never a bare list
+    /// key (which must stay the focused list's only). Done shows ⌥⌘3.
+    static func menuKey(_ command: Command) -> String? {
+        keys(command).first { let c = Chord($0); return c.command || c.option || c.control }
+    }
+
+    /// A system help tag's text: "New task (⌘N, C)" (toolbar items keep the system's tag).
+    static func helpText(_ text: String, _ command: Command) -> String {
+        let k = keys(command)
+        return k.isEmpty ? text : "\(text) (\(k.joined(separator: ", ")))"
+    }
+
     /// Where a tooltip's keys must work: the list (every key), a card's or
     /// a draft's text field (only chords with Command, Option or Control: a
     /// bare letter types), the capture panel (only Control chords: it

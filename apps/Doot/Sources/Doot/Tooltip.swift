@@ -12,6 +12,8 @@ import SwiftUI
 extension View {
     func keyTooltip(_ text: String, keys: [String] = []) -> some View {
         background(TooltipTracker(text: text, keys: keys))
+            // What the system's help tag said, for VoiceOver.
+            .accessibilityHint(keys.isEmpty ? text : "\(text), \(keys.joined(separator: " or "))")
     }
 
     /// A command's tooltip with the keys that work in `place`.
@@ -42,14 +44,20 @@ final class TooltipTrackingView: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                       owner: self))
+        // Always in the capture panel (it is key while another app is in
+        // front); elsewhere only in the key window, as the system's tags.
+        let active: NSTrackingArea.Options = window is CapturePanel ? .activeAlways : .activeInKeyWindow
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, active, .inVisibleRect], owner: self))
     }
 
     override func mouseEntered(with event: NSEvent) {
         pending?.cancel()
+        Tooltip.shared.watchForCancel(owner: self)
         let work = DispatchWorkItem { [weak self] in
-            guard let self, let window = self.window, !self.text.isEmpty else { return }
+            guard let self, let window = self.window, window.isVisible, !self.text.isEmpty,
+                  // Still over it when the pause ends.
+                  self.bounds.contains(self.convert(window.mouseLocationOutsideOfEventStream, from: nil))
+            else { return }
             Tooltip.shared.show(text: self.text, keys: self.keys, under: window.convertToScreen(self.convert(self.bounds, to: nil)),
                                 owner: self)
         }
@@ -64,7 +72,7 @@ final class TooltipTrackingView: NSView {
         if window == nil { dismiss() }
     }
 
-    private func dismiss() {
+    func dismiss() {
         pending?.cancel()
         pending = nil
         Tooltip.shared.hide(owner: self)
@@ -82,6 +90,24 @@ final class Tooltip {
     private let host = NSHostingView(rootView: TooltipContent(text: "", keys: []))
     private weak var owner: NSView?
     private var monitor: Any?
+    /// A pending tooltip: a click, key or scroll before it shows cancels it.
+    private weak var waiting: TooltipTrackingView?
+    private var cancelMonitor: Any?
+
+    /// Hidden when a window stops being key or the app stops being active.
+    private var observers: [NSObjectProtocol] = []
+
+    func watchForCancel(owner: TooltipTrackingView) {
+        waiting = owner
+        if cancelMonitor == nil {
+            cancelMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown, .scrollWheel]) {
+                [weak self] event in
+                self?.waiting?.dismiss()
+                self?.hide(owner: nil)
+                return event
+            }
+        }
+    }
 
     private init() {
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -92,6 +118,14 @@ final class Tooltip {
         panel.level = .popUpMenu
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.contentView = host
+        for name in [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification, NSApplication.didResignActiveNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.waiting?.dismiss()
+                    self?.hide(owner: nil)
+                }
+            })
+        }
     }
 
     func show(text: String, keys: [String], under rect: NSRect, owner: NSView) {
@@ -144,15 +178,19 @@ private struct TooltipContent: View {
 }
 
 extension ShortcutMap.Chord {
-    /// The menu item's key equivalent for this chord.
-    var shortcut: KeyboardShortcut {
-        let key: KeyEquivalent = switch self.key {
-        case "space": .space
-        case "delete": .delete
-        case "up": .upArrow
-        case "down": .downArrow
-        case "return": .return
-        default: KeyEquivalent(Character(self.key))
+    /// The menu item's key equivalent for this chord; nil for a key that is
+    /// not one character (a word the table spells out).
+    var shortcut: KeyboardShortcut? {
+        let key: KeyEquivalent
+        switch self.key {
+        case "space": key = .space
+        case "delete": key = .delete
+        case "up": key = .upArrow
+        case "down": key = .downArrow
+        case "return": key = .return
+        default:
+            guard self.key.count == 1, let c = self.key.first else { return nil }
+            key = KeyEquivalent(c)
         }
         var mods: EventModifiers = []
         if command { mods.insert(.command) }
@@ -167,7 +205,10 @@ extension View {
     /// A context-menu item showing its command's primary key on the right,
     /// as the main menus do (from `ShortcutMap`). In a context menu the key
     /// acts only while that menu is open.
+    /// The main menu's chord only (`ShortcutMap.menuKey`): a bare list key
+    /// is never a key equivalent, so a text field always gets its letters
+    /// (DEVELOPMENT invariant; coordinator decision 2026-12-15).
     func menuKey(_ command: ShortcutMap.Command) -> some View {
-        keyboardShortcut(ShortcutMap.primary(command).map { ShortcutMap.Chord($0).shortcut })
+        keyboardShortcut(ShortcutMap.menuKey(command).flatMap { ShortcutMap.Chord($0).shortcut })
     }
 }

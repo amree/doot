@@ -4,13 +4,21 @@ import Foundation
 /// often did not light up with the cursor in the middle of its row; the
 /// drop region was the label, not the row).
 public enum DropRules {
-    /// The sidebar row under the cursor: the nearest row centre within
-    /// `reach` points (half a row and a little), if that row takes drops.
-    public static func sidebarTarget(y: Double, rows: [(kind: ViewKind, centerY: Double)], reach: Double = 18,
+    /// The sidebar row under the cursor: the nearest row centre within half
+    /// the row pitch (the smallest spacing of neighbouring centres, so the
+    /// gap between groups belongs to no row), if that row takes drops. On a
+    /// row edge the row below wins.
+    public static func sidebarTarget(y: Double, rows: [(kind: ViewKind, centerY: Double)],
                                      accepting: Set<ViewKind> = [.inbox, .anytime]) -> ViewKind? {
-        guard let nearest = rows.min(by: { abs($0.centerY - y) < abs($1.centerY - y) }),
-              abs(nearest.centerY - y) <= reach, accepting.contains(nearest.kind) else { return nil }
-        return nearest.kind
+        let centres = rows.map(\.centerY).sorted()
+        let pitch = zip(centres, centres.dropFirst()).map { $1 - $0 }.filter { $0 > 0 }.min() ?? 28
+        let reach = pitch / 2
+        let near = rows.filter { abs($0.centerY - y) <= reach }
+        guard let row = near.min(by: { a, b in
+            let (da, db) = (abs(a.centerY - y), abs(b.centerY - y))
+            return da != db ? da < db : a.centerY > b.centerY
+        }), accepting.contains(row.kind) else { return nil }
+        return row.kind
     }
 
     /// A drop on a list row: before it in its upper half, after it in its lower half.

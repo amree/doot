@@ -319,6 +319,11 @@ final class ListModel {
     /// A drag within a section (List's move), and ⌥⌘↑ ⌥⌘↓ (`ListState.reorder`, `shift`).
     func reorder(_ kind: ListSection.Kind, from: IndexSet, to: Int) { apply(state.reorder(kind, from: from, to: to, records())) }
     func shift(by delta: Int) { apply(state.shift(by: delta, records())) }
+    /// Dry runs for the drop targets.
+    func wouldReorder(_ kind: ListSection.Kind, from: IndexSet, to: Int) -> Bool {
+        state.wouldReorder(kind, from: from, to: to, records())
+    }
+    func wouldMove(_ ids: Set<UUID>, to kind: ViewKind) -> Bool { state.wouldMove(ids, to: kind, records()) }
 
     /// ⇧⌘M: Move to Anytime / Move to Inbox; `ids`: the context menu's rows.
     func move(_ ids: Set<UUID>? = nil) { apply(state.move(records(), ids: ids)) }

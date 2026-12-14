@@ -82,7 +82,7 @@ public struct ListSection: Hashable, Sendable {
         case day(Date)
         /// Search results: the tasks completed before today, under "Done".
         case done
-        /// All: a home view's tasks under its name (Upcoming, Anytime, Inbox).
+        /// All: a home view's tasks under its name (Inbox first, then Upcoming, Anytime).
         case view(ViewKind)
     }
 

@@ -55,7 +55,7 @@ struct MainView: View {
                         ToolbarItem(placement: .primaryAction) {
                             Button("Empty") { model.confirmEmpty() }
                                 .disabled(model.count(.deleted, from: items) == 0)
-                                .keyTooltip("Empty Recently Deleted", .empty, in: .list)
+                                .help(ShortcutMap.helpText("Empty Recently Deleted", .empty))
                                 .accessibilityLabel("Empty Recently Deleted")
                         }
                         ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -64,7 +64,7 @@ struct MainView: View {
                     // an overflow menu, which left + alone mid-toolbar.
                     ToolbarItem(placement: .primaryAction) {
                         Button("New Task", systemImage: "plus") { model.newTask() }
-                            .keyTooltip("New task", .newTask, in: .list)
+                            .help(ShortcutMap.helpText("New task", .newTask))
                     }
                     // Its own capsule: the field's focus ring cut into the + button's.
                     ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -93,7 +93,7 @@ struct MainView: View {
                                        maxWidth: SearchToolbar.fieldWidth(listWidth: listWidth))
                         } else {
                             Button("Search", systemImage: "magnifyingglass") { model.beginSearch() }
-                                .keyTooltip(Search.placeholder(in: model.view), .search, in: .list)
+                                .help(ShortcutMap.helpText(Search.placeholder(in: model.view), .search))
                         }
                     }
                 }
@@ -195,14 +195,10 @@ struct Sidebar: View {
         let count = model.count(kind, from: items)
         return Label(kind.title, systemImage: kind.symbol)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sidebar")).midY } action: { centers[kind] = $0 }
-            .background {
-                // The drop highlight, over the whole row.
-                if dropTarget == kind {
-                    RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25))
-                        .padding(.horizontal, -8).padding(.vertical, -5)
-                }
-            }
             .badge(count ?? 0)
+            // The drop highlight, behind the whole row.
+            .listRowBackground(dropTarget == kind ? RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25))
+                .padding(.horizontal, 10) : nil)
             .tag(kind)
             .accessibilityLabel(count.map { "\(kind.title), \($0) tasks" } ?? kind.title)
     }
@@ -219,7 +215,10 @@ struct SidebarDropDelegate: DropDelegate {
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         let rows = centers.map { (kind: $0.key, centerY: Double($0.value)) }
-        target = DropRules.sidebarTarget(y: Double(info.location.y), rows: rows)
+        let kind = DropRules.sidebarTarget(y: Double(info.location.y), rows: rows)
+        // Lights up only where the drop would move something (Todo rows,
+        // not already there).
+        target = kind.flatMap { model.draggingIDs.isEmpty || model.wouldMove(model.draggingIDs, to: $0) ? $0 : nil }
         return DropProposal(operation: target == nil ? .forbidden : .move)
     }
 
@@ -229,7 +228,10 @@ struct SidebarDropDelegate: DropDelegate {
         guard let kind = target else { return false }
         target = nil
         // A drag from this window: its ids are known at once.
-        if !model.draggingIDs.isEmpty { return model.move(model.draggingIDs, to: kind) }
+        if !model.draggingIDs.isEmpty {
+            defer { model.draggingIDs = [] }
+            return model.move(model.draggingIDs, to: kind)
+        }
         for provider in info.itemProviders(for: [.dootTasks]) {
             _ = provider.loadTransferable(type: TaskDrag.self) { result in
                 guard case .success(let drag) = result else { return }
@@ -253,13 +255,19 @@ struct RowDropDelegate: DropDelegate {
     let id: UUID
     let section: ListSection
     let model: ListModel
+    /// The row's height as drawn (an open card is taller).
+    let height: CGFloat
     @Binding var line: DropLine?
 
+    /// The move, if it would reorder anything (a dry run: a drop onto
+    /// another day or section shows no line and is refused).
     private func move(_ info: DropInfo) -> (from: IndexSet, to: Int)? {
         let dragged = section.ids.filter(model.draggingIDs.contains)
-        guard model.state.canReorder, dragged.count == model.draggingIDs.count else { return nil }
-        return DropRules.move(dragged: dragged, onto: id, before: DropRules.before(y: Double(info.location.y), height: Layout.row),
-                              in: section.ids)
+        guard model.state.canReorder, dragged.count == model.draggingIDs.count,
+              let m = DropRules.move(dragged: dragged, onto: id, before: DropRules.before(y: Double(info.location.y), height: height),
+                                     in: section.ids),
+              model.wouldReorder(section.kind, from: m.from, to: m.to) else { return nil }
+        return m
     }
 
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.dootTasks]) }
@@ -269,14 +277,17 @@ struct RowDropDelegate: DropDelegate {
             if line?.id == id { line = nil }
             return DropProposal(operation: .forbidden)
         }
-        line = DropLine(id: id, before: DropRules.before(y: Double(info.location.y), height: Layout.row))
+        line = DropLine(id: id, before: DropRules.before(y: Double(info.location.y), height: height))
         return DropProposal(operation: .move)
     }
 
     func dropExited(info: DropInfo) { if line?.id == id { line = nil } }
 
     func performDrop(info: DropInfo) -> Bool {
-        defer { line = nil }
+        defer {
+            line = nil
+            model.draggingIDs = []
+        }
         guard let m = move(info) else { return false }
         model.reorder(section.kind, from: m.from, to: m.to)
         return true
@@ -384,59 +395,12 @@ struct TaskList: View {
             .contentMargins(.top, Layout.listTop, for: .scrollContent)
             .focused(focus, equals: .list)
             .contextMenu(forSelectionType: UUID.self) { ids in
-                if model.view == .deleted {
-                    // A deleted task is read only: Recover or delete it for good.
-                    // Each item shows its key (ShortcutMap; user request 2026-12-15).
-                    Button("Recover") {
-                        model.selection = ids
-                        model.recover()
-                    }
-                    .menuKey(.recover)
-                    Button("Delete Immediately…") {
-                        model.selection = ids
-                        model.confirmDeleteImmediately()
-                    }
-                    .menuKey(.deleteImmediately)
-                } else {
-                let statuses = Set(model.allItems().filter { ids.contains($0.id) }.map(\.status))
-                // Todo, In progress, Done with a check on the current one (PLAN 8.2).
-                ForEach(Status.allCases, id: \.self) { status in
-                    Toggle(isOn: Binding(get: { statuses == [status] }, set: { _ in model.setStatus(status, ids) })) {
-                        Label(status.title, systemImage: status.symbol)
-                    }
-                    .menuKey(status == .todo ? .markTodo : status == .inProgress ? .markInProgress : .toggleDone)
-                }
-                Divider()
-                Button("Set Date…") { model.openDatePopover(ids.count == 1 ? ids.first : nil) }
-                    .menuKey(.setDate)
-                // Overdue rows one by one, not only all at once (Reschedule).
-                Button("Due Tomorrow") { model.setDue(ViewRules.tomorrow(now: model.today, calendar: model.calendar), ids) }
-                    .menuKey(.dueTomorrow)
-                let planned = model.allItems().filter { ids.contains($0.id) }.allSatisfy(model.isPlanned)
-                Button(planned ? "Remove from Today" : "Plan for Today") { model.togglePlanToday(ids) }
-                    .menuKey(.planToday)
-                // Not on a ⌘N card's own row: its draft has its link chip.
-                if ids.count == 1, let id = ids.first, !(model.editingID == id && model.state.editor?.isNew == true) {
-                    let hasLink = model.allItems().first { $0.id == id }?.url != nil
-                    Button(hasLink ? "Edit Link…" : "Add Link…") { model.openLinkPopover(id) }
-                        .menuKey(.editLink)
-                }
-                // Only when there is a link (RESEARCH Part 3: hide what does not apply).
-                let links = model.allItems().filter { ids.contains($0.id) }.compactMap(\.url)
-                if !links.isEmpty {
-                    Button("Open Link") { Links.open(links) }
-                        .menuKey(.openLink)
-                }
-                if let dest = model.moveDestination(ids) {
-                    Button("Move to \(dest.title)") { model.move(ids) }
-                        .menuKey(.move)
-                }
-                Divider()
-                Button("Delete") {
-                    model.selection = ids
-                    model.deleteSelection()
-                }
-                .menuKey(.delete)
+                // Built from ShortcutMap's list, each item with the main
+                // menu's chord, acting on the selection as the main menu does
+                // (coordinator decision 2026-12-15: no bare keys here).
+                ForEach(ShortcutMap.contextCommands(inRecentlyDeleted: model.view == .deleted), id: \.self) { command in
+                    if command == .setDate || command == .delete || command == .editLink { Divider() }
+                    ContextItem(command: command, ids: ids, model: model)
                 }
             } primaryAction: { ids in
                 // Return and double-click open the row as a card.
@@ -569,7 +533,7 @@ struct SectionHeader: View {
                 Button("Reschedule") { model.rescheduleOverdue() }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
-                    .keyTooltip("Move every overdue task to today", .reschedule, in: .list)
+                    .keyTooltip("Move every overdue task to today", .reschedule, in: model.editingID == nil ? .list : .field)
             }
         }
         .padding(.top, kind == .plain ? 0 : Layout.aboveHeader)
@@ -645,7 +609,7 @@ struct TaskRow: View {
         // A deleted task is read only until recovered.
         .disabled(item.deletedAt != nil)
         .keyTooltip(item.deletedAt != nil ? "Recover to change" : item.status == .done ? "Mark as todo" : "Mark as done",
-                    item.deletedAt != nil ? .recover : .toggleDone, in: .list)
+                    item.deletedAt != nil ? .recover : .toggleDone, in: model.editingID == nil ? .list : .field)
         .accessibilityHidden(true)
     }
 
@@ -700,7 +664,7 @@ struct TaskRow: View {
                 // Read only in Recently Deleted: drawn the same, does nothing.
                 .disabled(daysLeft != nil)
                 .keyTooltip(daysLeft != nil ? "Recover to edit the link" : "Edit link", daysLeft != nil ? .recover : .editLink,
-                            in: .list)
+                            in: model.editingID == nil ? .list : .field)
                 .accessibilityLabel(LinkService.spoken(url, label: host))
             }
             TaskAgeText(item: item, model: model, style: grey)
@@ -722,7 +686,7 @@ struct TaskRow: View {
                 .buttonStyle(.plain)
                 .font(.subheadline)
                 .foregroundStyle(due.overdue && !selected ? AnyShapeStyle(Color.overdue) : grey)
-                .keyTooltip("Set date", .setDate, in: .list)
+                .keyTooltip("Set date", .setDate, in: model.editingID == nil ? .list : .field)
             }
         }
         .frame(height: Layout.row)
@@ -1131,6 +1095,15 @@ private struct RowAccessibility: ViewModifier {
                         Button(done ? "Mark as todo" : "Mark as done") { model.toggleDone([item.id]) }
                         Button("Mark in progress") { model.toggleInProgress([item.id]) }
                         Button("Set date") { model.openDatePopover(item.id) }
+                        // Manual order by keyboard for VoiceOver too (⌥⌘↑ ⌥⌘↓).
+                        Button("Move up") {
+                            model.selection = [item.id]
+                            model.shift(by: -1)
+                        }
+                        Button("Move down") {
+                            model.selection = [item.id]
+                            model.shift(by: 1)
+                        }
                         Button(item.url == nil ? "Add link" : "Edit link") { model.openLinkPopover(item.id) }
                         if item.url != nil { Button("Open link") { model.openLinks(item.id) } }
                         Button("Delete") {
@@ -1334,10 +1307,12 @@ struct RowDrag: ViewModifier {
     let model: ListModel
     @Binding var line: DropLine?
     let enabled: Bool
+    @State private var height = Layout.row
 
     func body(content: Content) -> some View {
         if enabled {
             content
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
                 .onDrag {
                     let ids = model.state.dragged(item.id)
                     model.draggingIDs = ids
@@ -1345,10 +1320,13 @@ struct RowDrag: ViewModifier {
                     provider.register(TaskDrag(ids: Array(ids)))
                     return provider
                 } preview: {
+                    // The first of the dragged rows as they show, and +N.
                     let ids = model.state.dragged(item.id)
-                    DragCard(status: item.status, title: item.title, count: ids.count)
+                    let first = model.rows().first { ids.contains($0.id) } ?? item
+                    DragCard(status: first.status, title: first.title, count: ids.count)
                 }
-                .onDrop(of: [.dootTasks], delegate: RowDropDelegate(id: item.id, section: section, model: model, line: $line))
+                .onDrop(of: [.dootTasks], delegate: RowDropDelegate(id: item.id, section: section, model: model, height: height,
+                                                                   line: $line))
                 .overlay(alignment: line?.before == false ? .bottom : .top) {
                     if line?.id == item.id {
                         Rectangle().fill(Color.accentColor).frame(height: 2).allowsHitTesting(false)
@@ -1356,6 +1334,61 @@ struct RowDrag: ViewModifier {
                 }
         } else {
             content
+        }
+    }
+}
+
+/// One row context-menu item: its title for these rows, the main menu's
+/// chord (`ShortcutMap.menuKey`), and the main menu's action on the rows
+/// it was opened on (made the selection first). Hidden where it does not
+/// apply (RESEARCH Part 3).
+struct ContextItem: View {
+    let command: ShortcutMap.Command
+    let ids: Set<UUID>
+    let model: ListModel
+
+    private func run(_ action: () -> Void) {
+        model.selection = ids
+        action()
+    }
+
+    var body: some View {
+        let items = model.allItems().filter { ids.contains($0.id) }
+        switch command {
+        case .markTodo, .markInProgress, .toggleDone:
+            let status: Status = command == .markTodo ? .todo : command == .markInProgress ? .inProgress : .done
+            Toggle(isOn: Binding(get: { Set(items.map(\.status)) == [status] }, set: { _ in run { model.setStatus(status) } })) {
+                Label(status.title, systemImage: status.symbol)
+            }
+            .menuKey(command)
+        case .setDate:
+            Button("Set Date…") { run { model.openDatePopover() } }.menuKey(command)
+        case .dueTomorrow:
+            Button("Due Tomorrow") { run { model.dueTomorrow() } }.menuKey(command)
+        case .planToday:
+            let planned = !items.isEmpty && items.allSatisfy(model.isPlanned)
+            Button(planned ? "Remove from Today" : "Plan for Today") { run { model.togglePlanToday() } }.menuKey(command)
+        case .editLink:
+            // One saved row (a ⌘N card's draft has its link pill).
+            if items.count == 1, let item = items.first, !(model.editingID == item.id && model.state.editor?.isNew == true) {
+                Button(item.url == nil ? "Add Link…" : "Edit Link…") { run { model.openLinkPopover() } }.menuKey(command)
+            }
+        case .openLink:
+            if items.contains(where: { $0.url != nil }) {
+                Button("Open Link") { run { model.openLinks() } }.menuKey(command)
+            }
+        case .move:
+            if let dest = model.moveDestination(ids) {
+                Button("Move to \(dest.title)") { run { model.move() } }.menuKey(command)
+            }
+        case .delete:
+            Button("Delete") { run { model.deleteSelection() } }.menuKey(command)
+        case .recover:
+            Button("Recover") { run { model.recover() } }.menuKey(command)
+        case .deleteImmediately:
+            Button("Delete Immediately…") { run { model.confirmDeleteImmediately() } }.menuKey(command)
+        default:
+            EmptyView()
         }
     }
 }
