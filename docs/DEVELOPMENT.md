@@ -20,6 +20,7 @@ apps/Doot/                  the app (SwiftPM executable)
     Links.swift             starting a link title fetch, opening a link (both with drive seams)
     Settings.swift          the hotkey's name and default, Settings, Appearance, Launch at
                             Login, the Doot menu's switches and View > Appearance
+    TaskAgeText.swift       a row's age in Anytime and All (TaskAge's text)
     DockIcon.swift          the Dock icon's badge (DockBadge's count), and when it is redrawn
     Shortcuts.swift         Help > Keyboard Shortcuts (⌘/): ShortcutMap, drawn
     TodoItem.swift          the one @Model, with every field PLAN 3.1 lists
@@ -53,6 +54,7 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
                             login-page check, which title wins
     LinkFetch.swift         the title fetch: the gate, the URLSession fetcher (HTML only,
                             ephemeral, 5 s, 512 KB, up to </head>, web redirects only)
+    TaskAge.swift           a task's age on its row ("3w"), and where it shows
     DockBadge.swift         the Dock badge's count: open tasks due today or overdue
     ManualOrder.swift       manual order: keys between neighbours, at the ends, renumbering
     Views.swift             the views: one home per task (Inbox, Today, Upcoming, Anytime),

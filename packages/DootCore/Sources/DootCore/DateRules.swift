@@ -142,8 +142,9 @@ public extension DateRules {
 public enum RowLabel {
     /// `completed`: `due` is the completion day (a Done search result).
     /// `daysLeft`: a row in Recently Deleted, which says that instead of a date.
+    /// `added`: the task's age, last ("added 3 weeks ago", `TaskAge`).
     public static func text(title: String, status: Status, due: String?, hasLink: Bool, hasNote: Bool = false,
-                            completed: Bool = false, daysLeft: Int? = nil) -> String {
+                            completed: Bool = false, daysLeft: Int? = nil, added: String? = nil) -> String {
         let word = switch status {
         case .done: "done"
         case .inProgress: "in progress"
@@ -153,6 +154,6 @@ public enum RowLabel {
             completed ? ", completed \(d)" : d == "Inbox" ? ", in Inbox" : d == "Anytime" ? ", in Anytime" : d.hasSuffix("d late") ? ", \(d.replacingOccurrences(of: "d late", with: " days late"))"
                 : d == "No date" ? ", no date" : ", due \(d.lowercased())"
         } ?? ""
-        return "\(title), \(word)\(dueLabel)\(hasNote ? ", has note" : "")\(hasLink ? ", has link" : "")"
+        return "\(title), \(word)\(dueLabel)\(hasNote ? ", has note" : "")\(hasLink ? ", has link" : "")\(added.map { ", \($0)" } ?? "")"
     }
 }

@@ -9,6 +9,7 @@
 - **Pills on new tasks**: the capture panel and a new task's card show Status, Date and Link pills under the title, empty ones dim ("Add date", "Add link"); click one to pick, as in Linear's new issue. A new task can be saved In progress. ⌃L opens the link (also ⌘L on a saved task).
 - **Your own order**: drag tasks within a list, or ⌥⌘↑ ⌥⌘↓, to put them in order by hand; dated lists stay by date and order each day's tasks. Existing lists keep their order.
 - **Service icons**: links to GitHub, Basecamp, Google Docs, Sheets and Slides, Linear and Slack show the service's icon instead of the chain, on rows, the card and new tasks. The icons are part of the app; nothing is downloaded.
+- **Task age**: in Anytime and All, a task added more than a week ago shows how long it has waited ("3w", "2mo"), so old tasks stand out.
 - **Dock badge**: Doot's Dock icon shows how many open tasks are due today or overdue, and nothing when there are none. Turn it off in Settings (Show count on Dock icon) or the Doot menu.
 - **Edit a task's link** (⌘L, Task > Edit Link…, the right-click menu, or a click on the link chip or the row's host): a small popover to add, change or remove the link, with "Use title" to take the page's title when Fetch Link Titles is on. ⌘O still opens the link. An open task always shows its link and date chips ("Add link", "Add date" when empty).
 

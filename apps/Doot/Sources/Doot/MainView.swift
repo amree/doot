@@ -572,6 +572,7 @@ struct TaskRow: View {
                 .help(daysLeft != nil ? "Recover to edit the link (⌘⌫)" : "Edit link (⌘L); open it with ⌘O")
                 .accessibilityLabel(LinkService.spoken(url, label: host))
             }
+            TaskAgeText(item: item, model: model, style: grey)
             if let left = daysLeft {
                 // Recently Deleted: how long it is kept, not a button (read only).
                 Text(RecentlyDeleted.daysLeftText(left)).monospacedDigit()
@@ -981,7 +982,8 @@ private struct RowAccessibility: ViewModifier {
             content
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(RowLabel.text(title: item.title, status: item.status, due: due, hasLink: item.url != nil,
-                                                  hasNote: !item.note.isEmpty, completed: completed, daysLeft: daysLeft))
+                                                  hasNote: !item.note.isEmpty, completed: completed, daysLeft: daysLeft,
+                                                  added: model.age(item)?.spoken))
                 .accessibilityActions {
                     if daysLeft != nil {
                         Button("Recover") {

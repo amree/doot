@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (task age on rows; confirmed by the user)
+
+- **Rows in Anytime and All show how long ago the task was added** (`TaskAge`), grey metadata (subheadline, monospaced digits, the row's grey, white when selected) left of the due text, with "Added 10 Dec 2026" as its help tag. From `createdAt`, in calendar days (as Recently Deleted's days left), so it ticks over at midnight.
+- **Nothing in the first week**; then whole weeks up to two months ("1w" … "8w"), whole months ("2mo" … "11mo"), then years ("1y"). Weeks past two months read poorly ("23w"). Nothing if the clock moved back past the creation.
+- **Only on open tasks, not in search results**: a Done row (still in All until the day ends) and a deleted one have none, and search rows say where a task lives instead (in either view).
+- **VoiceOver reads it last in the row's label**, "Call the bank, to do, has link, added 3 weeks ago" (`RowLabel.text`'s `added`): the row's own label replaces its children's, so a label on the text alone would never be read.
+
 ## 2026-12-15 (Dock badge; confirmed by the user)
 
 - **The Dock icon shows a count of open tasks due today or overdue** (`DockBadge`): not Done, not deleted, with a due day on or before today. By date only, so an In progress task with no date or a later one is not counted although it shows in Today; the badge says what is due, the Today count says what is in the view. Hidden at 0.
