@@ -541,7 +541,7 @@ struct TaskRow: View {
                 // The property standard: the value on a row does what its
                 // chip does, the link popover (⌘O still opens the link).
                 Button { model.openLinkPopover(item.id) } label: {
-                    Label { highlighted(host, font: .subheadline) } icon: { Image(systemName: "link") }
+                    Label { highlighted(host, font: .subheadline) } icon: { LinkIcon(url: url, size: 10) }
                         .labelStyle(.titleAndIcon).imageScale(.small)
                 }
                 .buttonStyle(.plain)
@@ -550,7 +550,7 @@ struct TaskRow: View {
                 // Read only in Recently Deleted: drawn the same, does nothing.
                 .disabled(daysLeft != nil)
                 .help(daysLeft != nil ? "Recover to edit the link (⌘⌫)" : "Edit link (⌘L); open it with ⌘O")
-                .accessibilityLabel("Link, \(host)")
+                .accessibilityLabel("\(LinkService.spokenName(url)), \(host)")
             }
             if let left = daysLeft {
                 // Recently Deleted: how long it is kept, not a button (read only).
@@ -634,10 +634,10 @@ struct TaskRow: View {
                 // Always shown (the property standard): "Add link" when empty;
                 // it opens the link popover, ⌘O opens the link itself.
                 let link = ListRules.linkChipLabel(item.url)
-                Button { model.openLinkPopover(item.id) } label: { Chip(text: link ?? "Add link", symbol: "link") }
+                Button { model.openLinkPopover(item.id) } label: { Chip(text: link ?? "Add link", symbol: "link", linkURL: item.url) }
                     .buttonStyle(.plain)
                     .help(link == nil ? "Add a link (⌘L)" : "Edit link (⌘L); open it with ⌘O")
-                    .accessibilityLabel(link.map { "Link, \($0)" } ?? "Add link")
+                    .accessibilityLabel(link.map { "\(LinkService.spokenName(item.url)), \($0)" } ?? "Add link")
                     .popover(isPresented: linkBinding, arrowEdge: .bottom) { LinkPopover(model: model) }
                 Spacer()
                 Text("⌘↩")
@@ -893,9 +893,15 @@ struct NewTaskCard<Glyph: View>: View {
 struct Chip: View {
     let text: String
     let symbol: String
+    /// The link chip: the service's icon in place of the chain (`LinkIcon`).
+    var linkURL: URL?
 
     var body: some View {
-        Label(text, systemImage: symbol)
+        Label {
+            Text(text)
+        } icon: {
+            if linkURL != nil { LinkIcon(url: linkURL, size: 9) } else { Image(systemName: symbol) }
+        }
             .labelStyle(.titleAndIcon)
             .imageScale(.small)
             .font(.caption.weight(.medium))

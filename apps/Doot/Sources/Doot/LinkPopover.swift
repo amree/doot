@@ -43,16 +43,20 @@ struct LinkPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             // The draft field: its editor knows a paste action (⌘V, Edit >
-            // Paste, right-click, a drop), the only edit that fetches.
-            DraftField(text: state.text, label: "Link", font: .systemFont(ofSize: 13), actions: DraftFieldActions(
-                text: { state.setText($0) },
-                paste: { _, after, _ in if state.paste(after), offersTitle { fetchTitle() } },
-                submit: { _ in finish(state.submit()) },
-                cancel: { close() },
-                removeChip: {}), plain: true, placeholder: "https://…", made: { f in DispatchQueue.main.async { field = f } })
-                .padding(.horizontal, 6)
-                .frame(height: 24)
-                .background(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+            // Paste, right-click, a drop), the only edit that fetches. The
+            // field's link's icon beside it.
+            HStack(spacing: 6) {
+                LinkIcon(url: state.url, size: 12).foregroundStyle(Color.metadata)
+                DraftField(text: state.text, label: "Link", font: .systemFont(ofSize: 13), actions: DraftFieldActions(
+                    text: { state.setText($0) },
+                    paste: { _, after, _ in if state.paste(after), offersTitle { fetchTitle() } },
+                    submit: { _ in finish(state.submit()) },
+                    cancel: { close() },
+                    removeChip: {}), plain: true, placeholder: "https://…", made: { f in DispatchQueue.main.async { field = f } })
+                    .padding(.horizontal, 6)
+                    .frame(height: 24)
+                    .background(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+            }
             if let message = state.message {
                 Text(message).font(.caption).foregroundStyle(Color.overdue)
             }

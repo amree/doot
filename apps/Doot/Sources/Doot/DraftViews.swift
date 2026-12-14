@@ -501,8 +501,8 @@ struct DraftPills<StatusPop: View, DatePop: View, LinkPop: View>: View {
                  tip: tips[.date] ?? "Date", action: { open(.date) }, remove: date == nil ? nil : removeDate)
                 .popover(isPresented: shown(.date), arrowEdge: .bottom) { datePopover() }
             Pill(symbol: "link", text: draft.link?.label ?? "Add link", empty: draft.link == nil,
-                 spoken: "Link, \(draft.link?.label ?? "add link")", tip: tips[.link] ?? "Link", action: { open(.link) },
-                 remove: draft.link == nil ? nil : removeLink, fetching: draft.linkStatus != nil)
+                 spoken: draft.link.map { "\(LinkService.spokenName($0.url)), \($0.label)" } ?? "Link, add link", tip: tips[.link] ?? "Link", action: { open(.link) },
+                 remove: draft.link == nil ? nil : removeLink, fetching: draft.linkStatus != nil, linkURL: draft.link?.url)
                 .popover(isPresented: shown(.link), arrowEdge: .bottom) { linkPopover() }
             if let status = draft.linkStatus {
                 Text(status).font(.system(size: 12)).foregroundStyle(.primary.opacity(0.7))
@@ -529,6 +529,8 @@ struct Pill: View {
     let action: () -> Void
     var remove: (() -> Void)?
     var fetching = false
+    /// The link pill: the service's icon in place of the chain (`LinkIcon`).
+    var linkURL: URL?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -536,6 +538,8 @@ struct Pill: View {
                 HStack(spacing: 6) {
                     if fetching {
                         ProgressView().controlSize(.mini)
+                    } else if linkURL != nil {
+                        LinkIcon(url: linkURL, size: 10).font(.system(size: 11))
                     } else {
                         Image(systemName: symbol).font(.system(size: 11))
                     }
@@ -602,6 +606,34 @@ struct DraftHints: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// A link's icon (user decision 2026-12-14): the service's mark for GitHub,
+/// Basecamp, Google Docs, Sheets and Slides, Linear and Slack, bundled as
+/// template images (they tint like an SF Symbol), else the chain. Matched by
+/// `LinkService` from the link alone; nothing is fetched. `size` is the
+/// mark's box, set to the symbol it stands beside (the marks fill a 24 pt
+/// square edge to edge, a symbol sits inside its font's cap height). The
+/// `swift build` binary has no asset catalog: there it draws the chain.
+struct LinkIcon: View {
+    let url: URL?
+    var size: CGFloat
+
+    var body: some View {
+        let service = LinkService.of(url)
+        if let name = service?.assetName, NSImage(named: name) != nil {
+            Image(name)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else if let service {
+            Image(systemName: service.symbol).accessibilityHidden(true)
+        } else {
+            Image(systemName: "link").accessibilityHidden(true)
         }
     }
 }
