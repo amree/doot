@@ -565,13 +565,13 @@ public struct ListState: Equatable, Sendable {
     /// as it was. With a card open it marks the open task and leaves the card
     /// open, so the title commits later as a step of its own.
     public mutating func toggleDone(_ ids: Set<UUID>? = nil, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
-        let new = Status.toggledDone(targets(ids, tasks).map(\.status))
+        let new = Status.toggledDone(statuses(ids, tasks))
         return run(tasks) { $0.setStatus(new, ids, now: now, restoreInProgress: true, &$1) }
     }
 
     /// ⌥⌘2: In progress ↔ Todo.
     public mutating func toggleInProgress(_ ids: Set<UUID>? = nil, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
-        let new = Status.toggledInProgress(targets(ids, tasks).map(\.status))
+        let new = Status.toggledInProgress(statuses(ids, tasks))
         return run(tasks) { $0.setStatus(new, ids, now: now, &$1) }
     }
 
@@ -639,11 +639,6 @@ public struct ListState: Equatable, Sendable {
     /// on the open card or the selection, one undo step, and close it.
     public mutating func pickStatus(_ new: Status, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
         statusPopoverID = nil
-        // A ⌘N card: the draft's pill; the task is saved with it.
-        if editor?.isNew == true {
-            editDraft { $0.setStatus(new) }
-            return ListEffect()
-        }
         return setStatus(new, nil, now: now, tasks)
     }
 
@@ -720,12 +715,8 @@ public struct ListState: Equatable, Sendable {
     /// typed date does: the card stays open, and the saved task is kept in
     /// this view if its date belongs elsewhere (`keptNew`).
     public mutating func pickDate(_ day: CalendarDay?, _ tasks: [TaskRecord]) -> ListEffect {
-        let onCard = editor?.isNew == true && datePopoverID == editingID
+        // On a ⌘N card the open card is the target: its draft (`setDue`).
         datePopoverID = nil
-        if onCard {
-            editDraft { $0.setDate(day) }
-            return ListEffect()
-        }
         return setDue(day, nil, tasks)
     }
 
@@ -802,6 +793,7 @@ public struct ListState: Equatable, Sendable {
                 case .remove(let ids): s.delete(ids, name: step.name, &w)
                 case .reopenNew(let record, let draft): s.reopenNew(record, draft: draft, name: step.name, &w)
                 case .discardNew(let record, let draft): s.discardNew(record, draft: draft, name: step.name, &w)
+                case .draft(let id, let draft): s.restoreDraft(id, draft, name: step.name, &w)
                 }
             }
         }
@@ -927,13 +919,15 @@ public struct ListState: Equatable, Sendable {
 
     private mutating func setStatus(_ new: Status, _ ids: Set<UUID>?, now: Date, restoreInProgress: Bool = false,
                                     _ w: inout Work) {
-        var items = targets(ids, w.tasks).filter { $0.status != new }
-        guard !items.isEmpty else { return }
         let name = switch new {
         case .done: "Mark as Done"
         case .inProgress: "Mark as In Progress"
         case .todo: "Mark as Todo"
         }
+        // A ⌘N card: its draft's status pill, an undo step of its own.
+        if newCard(ids) != nil { return changeDraft(name, &w) { $0.setStatus(new) } }
+        var items = targets(ids, w.tasks).filter { $0.status != new }
+        guard !items.isEmpty else { return }
         let before = snapshot(items)
         let visible = Set(rows(w.tasks))
         for i in items.indices {
@@ -945,18 +939,13 @@ public struct ListState: Equatable, Sendable {
             if status == .inProgress, [.inbox, .upcoming, .anytime].contains(view), visible.contains(id) { keptInPlace.insert(id) }
             if status == .todo { keptInPlace.remove(id) }
             items[i].setStatus(status, now: now)
-            // A ⌘N card's draft follows (⌥⌘1–⌥⌘3, its circle), so its pill
-            // and the saved task agree (review: the save used to drop it).
-            if id == editingID, editor?.isNew == true { editDraft { $0.setStatus(status) } }
         }
         change(items, name: name, before: before, &w)
     }
 
     private mutating func setDue(_ day: CalendarDay?, _ ids: Set<UUID>?, _ w: inout Work) {
-        // A ⌘N card's draft follows, so its date pill shows the day.
-        if let id = editingID, editor?.isNew == true, targets(ids, w.tasks).contains(where: { $0.id == id }) {
-            editDraft { $0.setDate(day) }
-        }
+        // A ⌘N card: its draft's date pill, an undo step of its own.
+        if newCard(ids) != nil { return changeDraft(day == nil ? "Clear Date" : "Set Date", &w) { $0.setDate(day) } }
         var items = targets(ids, w.tasks).filter { $0.due != day }
         guard !items.isEmpty else { return }
         for i in items.indices { items[i].setDue(day) }
@@ -980,6 +969,43 @@ public struct ListState: Equatable, Sendable {
         if !selection.isEmpty, selection.isDisjoint(with: visible) {
             selection = ListRules.selection(afterRemoving: selection, from: order).map { [$0] } ?? []
         }
+    }
+
+    // MARK: A ⌘N card's properties
+
+    /// The open ⌘N card, when the command acts on it alone (`ids` nil means
+    /// the open card). Its status and date are its draft's (the pills), set
+    /// the same way by a pill, ⌥⌘1–⌥⌘3, its circle, ⌘T, ⇧⌘T, ⇧⌘D and the
+    /// date popover; the record waits for the save (review of the pills).
+    private func newCard(_ ids: Set<UUID>?) -> UUID? {
+        guard case .newTask(let id, _) = editor else { return nil }
+        return ids.map { $0 == [id] ? id : nil } ?? id
+    }
+
+    /// The statuses a toggle reads: a ⌘N card's draft, else the targets'.
+    private func statuses(_ ids: Set<UUID>?, _ tasks: [TaskRecord]) -> [Status] {
+        if newCard(ids) != nil, let d = editor?.draft { return [d.status] }
+        return targets(ids, tasks).map(\.status)
+    }
+
+    /// Changes a ⌘N card's draft as one undo step that puts the whole draft
+    /// back (its typed phrase read again too). Nothing changed: no step.
+    private mutating func changeDraft(_ name: String, _ w: inout Work, _ change: (inout CaptureDraft) -> Void) {
+        guard case .newTask(let id, var before) = editor else { return }
+        editDraft(change)
+        guard editor?.draft != before else { return }
+        before.cancelFetch()
+        w.register(name, .draft(id, before))
+    }
+
+    /// Undo and redo of a draft step, while that card is still open.
+    private mutating func restoreDraft(_ id: UUID, _ draft: CaptureDraft, name: String, _ w: inout Work) {
+        guard case .newTask(let open, var current) = editor, open == id else {
+            return w.register(name, .draft(id, draft))
+        }
+        current.cancelFetch()
+        editor = .newTask(id: id, draft: draft)
+        w.register(name, .draft(id, current))
     }
 
     // MARK: Undoable primitives (each registers its own inverse)
@@ -1014,14 +1040,6 @@ public struct ListState: Equatable, Sendable {
            let now = w.record(d.id), d.text.trimmingCharacters(in: .whitespacesAndNewlines) == now.title {
             d.text = restored.title
             editor = .title(d)
-        }
-        // A ⌘N card's draft follows the date and status undo puts back.
-        // Only what the step changed: a date picked on the pill (the draft's
-        // alone) survives the undo of a status change.
-        if let id = editingID, editor?.isNew == true, let restored = found.first(where: { $0.id == id }),
-           let current = w.record(id) {
-            if restored.due != current.due { editDraft { $0.restoreDate(restored.due) } }
-            if restored.status != current.status { editDraft { $0.setStatus(restored.status) } }
         }
         found.forEach { w.write(.update($0)) }
         for id in found.map(\.id) {

@@ -87,7 +87,8 @@ import Testing
         #expect(h.due("Draft") == "2026-12-10")
     }
 
-    /// The pin: on the card's own date popover the pick is the draft's only.
+    /// The pin: on the card's own date popover the pick is the draft's only
+    /// (one undo step; the record waits for the save).
     @Test func theCardsOwnDatePopoverIsTheDrafts() {
         var h = Harness()
         h.show(.upcoming)
@@ -95,7 +96,7 @@ import Testing
         h.popover()
         #expect(h.state.datePopoverID == h.state.editingID)
         h.pick(h.day(2026, 12, 20))
-        #expect(h.undos.isEmpty)
+        #expect(h.undoName == "Undo Set Date")
         #expect(h.state.editor?.draft?.pillDue == h.day(2026, 12, 20))
     }
 
@@ -123,6 +124,77 @@ import Testing
         h.run { [clock = h.clock] in $0.addAnother(now: clock, $1) }
         #expect(h.due("Second") == nil)
         #expect(h.state.editor?.draft?.pillDue == h.day(2026, 12, 10))
+    }
+}
+
+/// Click-fix review must-fix 1: undo on a ⌘N card never wipes a date or
+/// status picked on a pill or typed; every way of setting them is the draft's.
+@MainActor @Suite struct NewCardUndoTests {
+    @Test func pillDateThenCommandTThenUndo() {
+        var h = Harness()
+        h.show(.all)
+        h.newTask()
+        h.type("Pay rent")
+        h.popover()
+        h.pick(h.day(2026, 12, 14))
+        h.dueToday()
+        h.undo()
+        #expect(h.state.editor?.draft?.pillDue == h.day(2026, 12, 14))
+    }
+
+    @Test func typedDateThenCommandTThenUndoReadsItAgain() {
+        var h = Harness()
+        h.show(.all)
+        h.newTask()
+        h.type("Pay rent mon")
+        let monday = h.day(2026, 12, 14)
+        #expect(h.state.editor?.draft?.pillDue == monday)
+        h.dueToday()
+        #expect(h.state.editor?.draft?.match == nil)
+        h.undo()
+        #expect(h.state.editor?.draft?.pillDue == monday)
+        #expect(h.state.editor?.draft?.match != nil)
+    }
+
+    @Test func pillStatusThenDoneThenUndo() {
+        var h = Harness()
+        h.show(.all)
+        h.newTask()
+        h.type("Pay rent")
+        h.statusPopover()
+        h.run { [clock = h.clock] in $0.pickStatus(.inProgress, now: clock, $1) }
+        h.run { [clock = h.clock] in $0.toggleDone(nil, now: clock, $1) }      // ⌥⌘3
+        #expect(h.state.editor?.draft?.status == .done)
+        h.undo()
+        #expect(h.state.editor?.draft?.status == .inProgress)
+    }
+
+    /// In Today the record's day was already today: ⌘T on "x mon" still
+    /// makes a step, and its undo gives Monday back.
+    @Test func commandTInTodayIsAStep() {
+        var h = Harness()
+        h.newTask()
+        h.type("x mon")
+        h.dueToday()
+        #expect(h.state.editor?.draft?.pillDue == h.day(2026, 12, 10))
+        #expect(h.undoName == "Undo Set Date")
+        h.undo()
+        #expect(h.state.editor?.draft?.pillDue == h.day(2026, 12, 14))
+    }
+
+    /// Esc, then ⌘Z reopens the card with its date, and ⌘Z again undoes the date on it.
+    @Test func undoAfterEscReopensThenUndoesTheDate() {
+        var h = Harness()
+        h.show(.inbox)
+        h.newTask()
+        h.type("Milk")
+        h.dueToday()
+        h.esc()
+        h.undo()
+        #expect(h.state.editor?.draft?.pillDue == h.day(2026, 12, 10))
+        h.undo()
+        #expect(h.state.editor?.draft?.pillDue == nil)
+        #expect(h.editing == "Milk")
     }
 }
 

@@ -14,7 +14,10 @@ import Testing
 
     @Test func aClickInsideTheCardIsNotLeaving() {
         #expect(!CardFocus.closes(cardHasKeys: false, popoverOpen: false, lastClickInside: t - 0.15, now: t))
-        #expect(!CardFocus.closes(cardHasKeys: false, popoverOpen: false, lastClickInside: t - 1, now: t))
+        #expect(!CardFocus.closes(cardHasKeys: false, popoverOpen: false, lastClickInside: t - 0.3, now: t))
+        // Just over the grace, or a click "after" now (a clock change): leaving.
+        #expect(CardFocus.closes(cardHasKeys: false, popoverOpen: false, lastClickInside: t - 0.31, now: t))
+        #expect(CardFocus.closes(cardHasKeys: false, popoverOpen: false, lastClickInside: t + 0.1, now: t))
     }
 
     @Test func keysInTheCardOrItsPopoverKeepItOpen() {

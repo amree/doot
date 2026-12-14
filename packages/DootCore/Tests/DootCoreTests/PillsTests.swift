@@ -113,7 +113,7 @@ import Testing
         h.popover()
         h.pick(h.day(2026, 12, 10))
         #expect(h.state.editor?.isNew == true)
-        #expect(h.undos.isEmpty)
+        #expect(h.undoName == "Undo Set Date")
         h.returnKey()
         #expect(h.due("Pay rent") == "2026-12-10")
         #expect(h.state.isKeptInPlace(h.id("Pay rent")))

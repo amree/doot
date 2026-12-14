@@ -74,6 +74,8 @@ public struct UndoStep: Equatable, Sendable {
         case reopenNew(TaskRecord, draft: CaptureDraft)
         /// Its redo: discard it again.
         case discardNew(TaskRecord, draft: CaptureDraft)
+        /// A ⌘N card's whole draft as it was (a status or date set on it).
+        case draft(UUID, CaptureDraft)
     }
 
     public init(name: String, parts: [Part]) {
@@ -88,6 +90,7 @@ public struct UndoStep: Equatable, Sendable {
             case .restore(let records, _, _), .reinsert(let records): all.formUnion(records.map(\.id))
             case .remove(let ids): all.formUnion(ids)
             case .reopenNew(let r, _), .discardNew(let r, _): all.insert(r.id)
+            case .draft(let id, _): all.insert(id)
             }
         }
     }

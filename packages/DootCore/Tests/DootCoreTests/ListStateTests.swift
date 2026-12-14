@@ -285,6 +285,9 @@ import Testing
         h.newTask()
         h.type("milk")
         h.dueToday()
+        // Since the pills review: the card's draft takes it, the card stays.
+        #expect(h.state.editor?.draft?.pillDue == h.day(2026, 12, 10))
+        h.returnKey()
         #expect(h.due("milk") == "2026-12-10")
     }
 
@@ -1159,29 +1162,35 @@ import Testing
         #expect(!h.rows.contains("Renew car insurance"))
     }
 
-    @Test func dateChangeClosingNewCardWithTextUndoesToNothing() {
+    /// Changed by the pills review (2026-12-14): ⌘T on a ⌘N card is its
+    /// draft's date, as a typed one; the card stays open and the step is
+    /// the draft's (it used to date the record, close the card in the Inbox
+    /// and undo to no task).
+    @Test func dateChangeOnANewCardIsTheDrafts() {
         var h = Harness()
         h.show(.inbox)
         h.newTask()
         h.type("Milk")
         h.dueToday()
-        #expect(h.due("Milk") == "2026-12-10")
+        #expect(h.editing == "Milk")
         #expect(h.undoName == "Undo Set Date")
         h.undo()
-        #expect(h.record("Milk") == nil)
+        #expect(h.state.editor?.draft?.pillDue == nil)
         h.redo()
+        #expect(h.state.editor?.draft?.pillDue == h.day(2026, 12, 10))
+        h.returnKey()
         #expect(h.due("Milk") == "2026-12-10")
     }
 
-    @Test func dateChangeOnBlankNewCardLeavesDeadStep() {
-        // Review M2 nit, still open: the blank task goes, the step stays.
+    /// Was "leaves a dead step" (review M2 nit): the blank card stays open
+    /// with its date, and Esc discards it.
+    @Test func dateChangeOnBlankNewCardKeepsTheCard() {
         var h = Harness()
         h.show(.inbox)
         h.newTask()
         h.dueToday()
-        #expect(h.tasks.count == 20)
-        #expect(h.undoName == "Undo Set Date")
-        h.undo()
+        #expect(h.state.editor?.isNew == true)
+        h.esc()
         #expect(h.tasks.count == 20)
     }
 

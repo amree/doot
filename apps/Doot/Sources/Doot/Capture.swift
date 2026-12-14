@@ -268,8 +268,13 @@ final class CaptureController: NSObject, NSWindowDelegate {
     /// After a press in the panel: the title takes the keys back if no pill
     /// popover is open and neither the title nor the note has them.
     func refocusIfIdle() {
-        guard isOpen, pill == nil, !(panel.firstResponder is NSTextView), let field else { return }
-        panel.makeFirstResponder(field)
+        guard isOpen, pill == nil, !(panel.firstResponder is NSTextView) else { return }
+        // The field that had the keys: the note if it had them.
+        if draft.noteOpen, draft.noteFocused, let noteView {
+            panel.makeFirstResponder(noteView)
+        } else if let field {
+            panel.makeFirstResponder(field)
+        }
     }
 
     /// A pick in the status or date popover: on the draft, then close it.

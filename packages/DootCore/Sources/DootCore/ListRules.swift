@@ -70,9 +70,11 @@ public enum ListRules {
 /// list, which took the keys, and the card closed): it puts the keys back in
 /// the title instead. Nor does a popover of the card's.
 public enum CardFocus {
-    /// How long a click inside the card counts: the focus check runs a
-    /// moment after the field lets go of the keys.
-    public static let clickGrace: TimeInterval = 1
+    /// How long a press inside the card counts: the focus check runs 150 ms
+    /// after the field lets go of the keys, so 0.3 s covers it, and a real
+    /// click away a moment later still closes the card (review: 1 s kept the
+    /// card open after a quick click on another row). Used once.
+    public static let clickGrace: TimeInterval = 0.3
 
     public static func closes(cardHasKeys: Bool, popoverOpen: Bool, lastClickInside: Date?, now: Date) -> Bool {
         guard !cardHasKeys, !popoverOpen else { return false }

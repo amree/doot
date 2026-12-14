@@ -106,7 +106,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// (`CaptureKeys.inPillPopover`) is carried out here instead.
     func pillPopoverTookChord(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags
-        guard capture.pill != nil, flags.contains(.command), !(NSApp.keyWindow is CapturePanel) else { return false }
+        // Only the pill's own popover window: a child of the panel, never the
+        // main window or Settings (a stray `pill` must not swallow ⌘Q there).
+        guard capture.pill != nil, flags.contains(.command), let key = NSApp.keyWindow, !(key is CapturePanel),
+              key.parent === capture.panel || key.className.contains("Popover"),
+              key.identifier?.rawValue.hasPrefix("main") != true
+        else { return false }
         let action = CaptureKeys.inPillPopover(CaptureKeys.action(
             command: true, shift: flags.contains(.shift), option: flags.contains(.option), control: flags.contains(.control),
             characters: event.charactersIgnoringModifiers, keyCode: event.keyCode))

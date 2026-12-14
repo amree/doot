@@ -753,6 +753,8 @@ final class CardFields {
             try? await Task.sleep(for: .milliseconds(150))
             guard model.editingID == id else { return }
             let click = model.lastCardClick.flatMap { $0.id == id ? $0.at : nil }
+            // Used once: a later click away is leaving.
+            model.lastCardClick = nil
             if CardFocus.closes(cardHasKeys: cardHasKeys, popoverOpen: model.popoverID != nil, lastClickInside: click,
                                 now: .now) {
                 model.closeEditor()
@@ -771,18 +773,27 @@ struct CardClicks: ViewModifier {
     let id: UUID
     let model: ListModel
     let refocus: () -> Void
+    /// A press is under way: marked once, at mouse-down.
+    @State private var pressed = false
 
     func body(content: Content) -> some View {
         content
+            // The whole drawn card, with the background's 12 pt overhang each side.
+            .padding(.horizontal, 12)
             .contentShape(Rectangle())
             .simultaneousGesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in model.lastCardClick = (id, .now) }
-                .onEnded { _ in
+                .onChanged { _ in
+                    guard !pressed else { return }
+                    pressed = true
                     model.lastCardClick = (id, .now)
+                }
+                .onEnded { _ in
+                    pressed = false
                     DispatchQueue.main.async {
                         if model.editingID == id, model.popoverID == nil, !CardFields.cardHasKeys { refocus() }
                     }
                 })
+            .padding(.horizontal, -12)
     }
 }
 

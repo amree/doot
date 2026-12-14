@@ -196,19 +196,6 @@ public struct CaptureDraft: Equatable {
         reparse()
     }
 
-    /// Undo on a ⌘N card: the date the record had. The view's day is the
-    /// default again; another day is set; none empties the pill.
-    public mutating func restoreDate(_ day: CalendarDay?) {
-        if day == defaultDue, day != nil {
-            if let match { ignored.append(match.range) }
-            keptDue = nil
-            noDate = false
-            reparse()
-        } else {
-            setDate(day)
-        }
-    }
-
     /// The status pill's popover.
     public mutating func setStatus(_ new: Status) {
         status = new
