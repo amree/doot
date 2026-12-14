@@ -22,6 +22,12 @@ public struct CaptureDraft: Equatable {
     public private(set) var keptDue: CalendarDay?
     /// The link chip.
     public private(set) var link: Link?
+    /// The status pill (Linear's new-issue pills, 2026-12-14): Todo unless
+    /// picked. Back to Todo after each save.
+    public private(set) var status: Status = .todo
+    /// The date pill was emptied (its x, ⌫, or No date in its popover): the
+    /// view's day (`defaultDue`) no longer applies. A typed date still wins.
+    public private(set) var noDate = false
     /// "Added: …" after ⇧Return (Linear touch 3), until the next edit.
     public private(set) var added: String?
     /// The plain-text note (RESEARCH Part 5, option B). Saved trimmed; a
@@ -153,13 +159,66 @@ public struct CaptureDraft: Equatable {
         link?.fetch = nil
     }
 
-    /// The chip's x: the date goes, the words stay in the title.
+    /// The chip's x: the date goes, the words stay in the title, and the
+    /// pill falls back to the view's day (as before the pills); on the
+    /// view's day itself the pill empties ("Add date").
     public mutating func removeDate() {
-        guard match != nil || keptDue != nil else { announcement = nil; return }
+        if match == nil, keptDue == nil {
+            guard defaultDue != nil, !noDate else { announcement = nil; return }
+            noDate = true
+            added = nil
+            announcement = nil
+            return
+        }
         if let match { ignored.append(match.range) }
         keptDue = nil
         added = nil
         reparse()
+    }
+
+    /// The date popover's No date: empty, whatever was typed or set.
+    private mutating func clearDate() {
+        if let match { ignored.append(match.range) }
+        keptDue = nil
+        noDate = true
+        added = nil
+        reparse()
+    }
+
+    /// The date pill's popover (or ⌘D, ⌘T on a ⌘N card): this day, or
+    /// none. A typed phrase stops being read; its words stay.
+    public mutating func setDate(_ day: CalendarDay?) {
+        guard let day else { return clearDate() }
+        if let match { ignored.append(match.range) }
+        keptDue = day
+        noDate = false
+        added = nil
+        reparse()
+    }
+
+    /// The status pill's popover.
+    public mutating func setStatus(_ new: Status) {
+        status = new
+        added = nil
+        announcement = nil
+    }
+
+    /// The link pill's popover: this link, or none. On an empty title it
+    /// fills the title as a paste does (and may ask for a fetch); on a typed
+    /// title it only sets the link.
+    public mutating func setLink(_ url: URL?) -> FetchRequest? {
+        guard let url else { removeLink(); return nil }
+        added = nil
+        return attach(url, clipboardTitle: nil)
+    }
+
+    /// The date the pill shows and a save uses: the typed one, else the one
+    /// set or kept, else the view's day unless the pill was emptied.
+    public var pillDue: CalendarDay? { match?.day ?? keptDue ?? (noDate ? nil : defaultDue) }
+
+    /// The date pill's text: "Fri 11 Dec", or nil for "Add date".
+    public var pillDateText: String? {
+        pillDue.map { DateParser.chipText($0, now: today, calendar: calendar) }
     }
 
     /// The link chip's x: the link goes, its title stays as text.
@@ -214,13 +273,15 @@ public struct CaptureDraft: Equatable {
         noteFocused = false
         link = nil
         keptDue = nil
+        noDate = false
+        status = .todo
         added = nil
         reparse()
     }
 
     public enum Save: Equatable, Sendable {
         /// Save this task; `close` false keeps the panel open, emptied.
-        case save(title: String, due: CalendarDay?, url: URL?, note: String, close: Bool)
+        case save(title: String, due: CalendarDay?, url: URL?, note: String, close: Bool, status: Status = .todo)
         /// Nothing to save: close.
         case close
         /// Nothing to save and asked to stay open, or a note with no title
@@ -246,8 +307,9 @@ public struct CaptureDraft: Equatable {
             clear()
             return .close
         }
-        let due = self.due ?? defaultDue
+        let due = pillDue
         let kept = self.due
+        let status = self.status
         let note = self.note.trimmingCharacters(in: .whitespacesAndNewlines)
         clear()
         if keepOpen {
@@ -255,7 +317,7 @@ public struct CaptureDraft: Equatable {
             added = title
             announcement = "Added: \(title)"
         }
-        return .save(title: title, due: due, url: url, note: note, close: !keepOpen)
+        return .save(title: title, due: due, url: url, note: note, close: !keepOpen, status: status)
     }
 
     /// Esc: empties the draft and returns what was typed, trimmed, if

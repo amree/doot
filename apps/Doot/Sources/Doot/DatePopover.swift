@@ -8,7 +8,9 @@ import SwiftUI
 /// `DatePopoverState`'s; this view keeps focus and the calendar. Esc closes
 /// without a change.
 struct DatePopover: View {
-    let model: ListModel
+    let calendar: Calendar
+    let pick: (Date?) -> Void
+    let close: () -> Void
     @State private var text = ""
     @State private var state: DatePopoverState
     /// The calendar's day: the task's due day, else today. Set here, before
@@ -18,12 +20,19 @@ struct DatePopover: View {
     @State private var day: Date
     @FocusState private var focus: Field?
 
+    /// The window's: the open card or the selection.
     init(model: ListModel) {
-        self.model = model
         let item = model.allItems().first { $0.id == model.datePopoverID }
-        _day = State(initialValue: DatePopoverState.initialDay(due: item.flatMap(model.due), today: model.today,
-                                                               calendar: model.calendar))
-        _state = State(initialValue: DatePopoverState(today: model.today, calendar: model.calendar))
+        let due = model.state.editor?.draft.flatMap { d in d.pillDue.map { $0.start(in: model.calendar) } } ?? item.flatMap(model.due)
+        self.init(due: due, today: model.today, calendar: model.calendar, pick: { model.pickDate($0) },
+                  close: { model.datePopoverID = nil })
+    }
+
+    /// Any owner: the capture panel's draft too.
+    init(due: Date?, today: Date, calendar: Calendar, pick: @escaping (Date?) -> Void, close: @escaping () -> Void) {
+        (self.calendar, self.pick, self.close) = (calendar, pick, close)
+        _day = State(initialValue: DatePopoverState.initialDay(due: due, today: today, calendar: calendar))
+        _state = State(initialValue: DatePopoverState(today: today, calendar: calendar))
     }
 
     enum Field { case text, calendar }
@@ -36,7 +45,7 @@ struct DatePopover: View {
 
     var body: some View {
         let presets = state.presets
-        let cal = model.calendar
+        let cal = calendar
         VStack(alignment: .leading, spacing: 0) {
             TextField("Type a date", text: $text)
                 .textFieldStyle(.roundedBorder)
@@ -59,7 +68,7 @@ struct DatePopover: View {
                 }
                 .onSubmit {
                     switch state.submit() {
-                    case .date(let date): model.pickDate(date)
+                    case .date(let date): pick(date)
                     case .beep: NSSound.beep()
                     }
                 }
@@ -77,11 +86,11 @@ struct DatePopover: View {
                 .frame(height: 28)
                 .background(RoundedRectangle(cornerRadius: 6).fill(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear)))
                 .contentShape(Rectangle())
-                .onTapGesture { model.pickDate(presets[i].date) }
+                .onTapGesture { pick(presets[i].date) }
                 .padding(.horizontal, 4)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction { model.pickDate(presets[i].date) }
+                .accessibilityAction { pick(presets[i].date) }
             }
 
             Divider().padding(.vertical, 6).padding(.horizontal, 10)
@@ -93,7 +102,7 @@ struct DatePopover: View {
                 .environment(\.calendar, cal)
                 .focused($focus, equals: .calendar)
                 .onKeyPress(.return) {
-                    model.pickDate(pickerDay)
+                    pick(pickerDay)
                     return .handled
                 }
                 .onKeyPress(.upArrow) {
@@ -108,14 +117,14 @@ struct DatePopover: View {
                     let type = NSApp.currentEvent?.type
                     if DatePopoverState.clickPicks(old: old, new: new, isClick: type == .leftMouseUp || type == .leftMouseDown,
                                                    calendar: cal) {
-                        model.pickDate(new)
+                        pick(new)
                     }
                 }
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
         }
         .frame(width: 260)
-        .onExitCommand { model.datePopoverID = nil }
+        .onExitCommand { close() }
         // Focus set as the popover appears is often dropped; set it once on screen.
         .task {
             await Task.yield()

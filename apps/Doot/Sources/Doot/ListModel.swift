@@ -98,6 +98,8 @@ final class ListModel {
     }
     /// Whichever popover is open (date, link or status), by its row.
     var popoverID: UUID? { state.popoverID }
+    /// A popover closed by a click outside it.
+    func closePopovers() { (state.datePopoverID, state.linkPopoverID, state.statusPopoverID) = (nil, nil, nil) }
     /// The row (or open card) the status popover hangs from, if it is open.
     var statusPopoverID: UUID? {
         get { state.statusPopoverID }
@@ -216,9 +218,9 @@ final class ListModel {
 
     /// The capture panel's save. `pending`: the link's title fetch still
     /// under way, which may rename this task when it ends.
-    func capture(_ title: String, due: CalendarDay? = nil, url: URL? = nil, note: String = "",
+    func capture(_ title: String, due: CalendarDay? = nil, url: URL? = nil, note: String = "", status: Status = .todo,
                  pending: CaptureDraft.FetchRequest? = nil) {
-        let change = ListState.capture(title, due: due, url: url, note: note, now: now())
+        let change = ListState.capture(title, due: due, url: url, note: note, status: status, now: now())
         apply(ListEffect(changes: [change]))
         if case .insert(let record) = change { state.awaitTitle(pending, for: record) }
     }
@@ -294,6 +296,11 @@ final class ListModel {
     func openLinkPopover(_ id: UUID? = nil) { apply(state.openLinkPopover(id, records())) }
     /// The link popover's save: link, and title for "Use title", one step.
     func setLink(_ url: URL?, title: String? = nil) { apply(state.setLink(url, title: title, records())) }
+    /// The link popover on a ⌘N card: the draft's link pill (paste rule for the title).
+    func setDraftLink(_ url: URL?) {
+        state.fetchLinkTitles = Links.fetchEnabled
+        Links.start(state.setDraftLink(url), then: linkFetched)
+    }
     func deleteSelection() { apply(state.deleteSelection(now: now(), records())) }
     /// ⇧⌘M: Move to Anytime / Move to Inbox; `ids`: the context menu's rows.
     func move(_ ids: Set<UUID>? = nil) { apply(state.move(records(), ids: ids)) }

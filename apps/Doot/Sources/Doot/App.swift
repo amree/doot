@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if Self.textFieldTookDelete(event) { return nil }
             if Self.commandKSearched(event) { return nil }
+            if self.controlLEditsLink(event) { return nil }
             if event.modifierFlags.contains(.command) {
                 MenuState.refreshMainMenu()
                 // A menu chord cancels a waiting G (Linear's G sequences).
@@ -95,6 +96,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
               ListModel.main.menuState.searchEnabled
         else { return false }
         ListModel.main.beginSearch()
+        return true
+    }
+
+    /// ⌃L is a second key for Edit Link… (Linear's add-link key; DECISIONS
+    /// 2026-12-14), caught before the menus as ⌘K is. In the capture panel it
+    /// opens the draft's link pill; in the main window the link popover of
+    /// the open card (a ⌘N card's draft too) or the one selected row. In a
+    /// text field it replaces Cocoa's "center the selection".
+    func controlLEditsLink(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags
+        guard ListKeys.isLinkAlias(command: flags.contains(.command), shift: flags.contains(.shift),
+                                   option: flags.contains(.option), control: flags.contains(.control),
+                                   characters: event.charactersIgnoringModifiers, keyCode: event.keyCode)
+        else { return false }
+        if NSApp.keyWindow is CapturePanel {
+            capture.openPill(.link)
+            return true
+        }
+        guard NSApp.keyWindow?.identifier?.rawValue.hasPrefix("main") == true, ListModel.main.menuState.linkEnabled
+        else { return false }
+        ListModel.main.openLinkPopover()
         return true
     }
 

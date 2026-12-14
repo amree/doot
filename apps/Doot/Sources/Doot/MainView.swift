@@ -798,8 +798,29 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
                 made: { fields.note = $0 })
                 .padding(.leading, titleX)
         } chips: {
-            DraftChips(draft: draft, removeDate: { model.removeDraftDate() }, removeLink: { model.removeDraftLink() })
-                .frame(height: 22)
+            // The pills (the property standard on a new task): each opens
+            // the window's popover on this draft.
+            DraftPills(draft: draft, tips: [.status: "Status (⇧⌘S)", .date: "Date (⌘D, or type one)", .link: "Link (⌘L, ⌃L)"],
+                       open: { pill in
+                           switch pill {
+                           case .status: model.openStatusPopover(id)
+                           case .date: model.openDatePopover(id)
+                           case .link: model.openLinkPopover(id)
+                           }
+                       },
+                       shown: { pill in
+                           Binding(get: {
+                               switch pill {
+                               case .status: model.statusPopoverID == id
+                               case .date: model.datePopoverID == id
+                               case .link: model.linkPopoverID == id
+                               }
+                           }, set: { if !$0, model.popoverID == id { model.closePopovers() } })
+                       },
+                       removeDate: { model.removeDraftDate() }, removeLink: { model.removeDraftLink() },
+                       statusPopover: { StatusPopover(model: model) }, datePopover: { DatePopover(model: model) },
+                       linkPopover: { LinkPopover(model: model) })
+                .frame(height: 24)
                 .padding(.leading, titleX)
         } hints: {
             DraftHints(draft: draft, dismissAdded: { model.dismissAdded() })
@@ -809,8 +830,8 @@ struct NewTaskCard<Glyph: View, Anchor: View>: View {
         .background { CardBackground() }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
-        .overlay(alignment: .topTrailing) { popoverAnchor }
-        .onChange(of: model.datePopoverID) { if $1 == nil { fields.focusTitle() } }
+        // The pills anchor the popovers (the row's own anchor is not drawn here).
+        .onChange(of: model.popoverID) { if $1 == nil { fields.focusTitle() } }
         // ⇧Return opens the next new task in a new card: its title takes the keys.
         .onChange(of: model.editingID) { if $1 == id { fields.focusTitle() } }
     }

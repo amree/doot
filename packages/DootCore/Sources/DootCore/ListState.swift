@@ -293,8 +293,9 @@ public struct ListState: Equatable, Sendable {
             }
             draft.defaultDue = record.due
             let pending = draft.link?.fetch
-            guard case .save(let title, let due, let url, let note, _) = draft.save(keepOpen: true) else { return }
+            guard case .save(let title, let due, let url, let note, _, let status) = draft.save(keepOpen: true) else { return }
             (record.title, record.due, record.url, record.note) = (title, due, url, note)
+            record.setStatus(status, now: now)
             s.keepNew(record)
             w.write(.update(record))
             s.awaitTitle(pending, for: record)
@@ -608,8 +609,8 @@ public struct ListState: Equatable, Sendable {
     /// S, ⇧⌘S Status…, the status chip: open the status popover on `id`,
     /// else the open card, else the first selected row; it acts on the open
     /// card or the whole selection, as the status commands do.
-    /// Not on a ⌘N card (nothing would show; the draft has no status chip).
-    /// Another row while a card is open: the card closes first.
+    /// On a ⌘N card it hangs from the draft's status pill and sets the
+    /// draft's status. Another row while a card is open: the card closes first.
     public mutating func openStatusPopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { s, w in
             if let id, s.editingID != id {
@@ -617,19 +618,26 @@ public struct ListState: Equatable, Sendable {
                 s.selection = [id]
             }
             let target = id ?? s.editingID ?? s.rows(w.tasks).first { s.selection.contains($0) }
-            guard target != s.editingID || s.editor?.isNew != true else { return }
             (s.datePopoverID, s.linkPopoverID) = (nil, nil)
             s.statusPopoverID = w.tasks.first { $0.id == target }?.isDeleted == false ? target : nil
         }
     }
 
     /// The statuses the status popover acts on, for its starting highlight.
-    public func statusTargets(_ tasks: [TaskRecord]) -> [Status] { targets(nil, tasks).map(\.status) }
+    public func statusTargets(_ tasks: [TaskRecord]) -> [Status] {
+        if let d = editor?.draft { return [d.status] }
+        return targets(nil, tasks).map(\.status)
+    }
 
     /// 1, 2, 3, Return or a click in the status popover: set that status
     /// on the open card or the selection, one undo step, and close it.
     public mutating func pickStatus(_ new: Status, now: Date, _ tasks: [TaskRecord]) -> ListEffect {
         statusPopoverID = nil
+        // A ⌘N card: the draft's pill; the task is saved with it.
+        if editor?.isNew == true {
+            editDraft { $0.setStatus(new) }
+            return ListEffect()
+        }
         return setStatus(new, nil, now: now, tasks)
     }
 
@@ -665,10 +673,16 @@ public struct ListState: Equatable, Sendable {
                 s.selection = [id]
             }
             let target = id ?? s.editingID ?? (s.selection.count == 1 ? s.rows(w.tasks).first { s.selection.contains($0) } : nil)
-            guard target != s.editingID || s.editor?.isNew != true else { return }
             (s.datePopoverID, s.statusPopoverID) = (nil, nil)
             s.linkPopoverID = w.tasks.first { $0.id == target }?.isDeleted == false ? target : nil
         }
+    }
+
+    /// The link popover on a ⌘N card: the draft's link (its pill), with the
+    /// draft's paste rule for the title. A fetch for the owner to start.
+    public mutating func setDraftLink(_ url: URL?) -> CaptureDraft.FetchRequest? {
+        linkPopoverID = nil
+        return editDraft { $0.setLink(url) } ?? nil
     }
 
     /// The link popover's save (`LinkPopoverState.Submit`): its task's link,
@@ -696,7 +710,15 @@ public struct ListState: Equatable, Sendable {
 
     /// A preset, a picked day or Return in the popover: set the date of the
     /// open card, else the selection, and close the popover.
+    /// On a ⌘N card the popover sets the draft's date pill only, as a
+    /// typed date does: the card stays open, and the saved task is kept in
+    /// this view if its date belongs elsewhere (`keptNew`).
     public mutating func pickDate(_ day: CalendarDay?, _ tasks: [TaskRecord]) -> ListEffect {
+        defer { datePopoverID = nil }
+        if editor?.isNew == true, datePopoverID == editingID {
+            editDraft { $0.setDate(day) }
+            return ListEffect()
+        }
         datePopoverID = nil
         return setDue(day, nil, tasks)
     }
@@ -785,9 +807,11 @@ public struct ListState: Equatable, Sendable {
     /// (`TaskRecord.setDue`), so a dated task is sorted in effect. No undo step and no
     /// selection change: the capture happens in another app, and the main
     /// window stays as it was (RESEARCH Part 2, 3 and 7).
-    public static func capture(_ title: String, due: CalendarDay?, url: URL? = nil, note: String = "", id: UUID = UUID(),
-                               now: Date) -> StoreChange {
-        .insert(TaskRecord(id: id, title: title, due: due, url: url, createdAt: now, note: note))
+    public static func capture(_ title: String, due: CalendarDay?, url: URL? = nil, note: String = "", status: Status = .todo,
+                               id: UUID = UUID(), now: Date) -> StoreChange {
+        var record = TaskRecord(id: id, title: title, due: due, url: url, createdAt: now, note: note)
+        record.setStatus(status, now: now)
+        return .insert(record)
     }
 
     // MARK: Inside one command
@@ -852,8 +876,10 @@ public struct ListState: Equatable, Sendable {
             snapshot.cancelFetch()
             let pending = draft.link?.fetch
             switch draft.save(keepOpen: false) {
-            case .save(let title, let due, let url, let note, _):
+            case .save(let title, let due, let url, let note, _, let status):
                 (record.title, record.due, record.url, record.note) = (title, due, url, note)
+                // The status pill (a new task is created in this moment).
+                record.setStatus(status, now: record.createdAt)
                 keepNew(record)
                 w.write(.update(record))
                 awaitTitle(pending, for: record)
@@ -918,6 +944,10 @@ public struct ListState: Equatable, Sendable {
     }
 
     private mutating func setDue(_ day: CalendarDay?, _ ids: Set<UUID>?, _ w: inout Work) {
+        // A ⌘N card's draft follows, so its date pill shows the day.
+        if let id = editingID, editor?.isNew == true, targets(ids, w.tasks).contains(where: { $0.id == id }) {
+            editDraft { $0.setDate(day) }
+        }
         var items = targets(ids, w.tasks).filter { $0.due != day }
         guard !items.isEmpty else { return }
         for i in items.indices { items[i].setDue(day) }

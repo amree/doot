@@ -64,6 +64,16 @@ public struct ListKeys: Equatable, Sendable {
         "s": .statusPopover, "c": .newTask, "/": .search, "?": .shortcuts, "#": .recover,
     ]
 
+    /// ⌃L is a second key for Edit Link… (Linear's add-link key), caught
+    /// before the menus as ⌘K is; in a text field it replaces Cocoa's
+    /// "center the selection".
+    public static func isLinkAlias(command: Bool, shift: Bool, option: Bool, control: Bool, characters: String?,
+                                   keyCode: UInt16 = 37) -> Bool {
+        control && !command && !shift && !option && CaptureKeys.key(characters: characters, keyCode: keyCode).map {
+            $0 == "l" || $0 == "\u{0C}"
+        } == true
+    }
+
     /// A menu chord (any Command key) cancels a waiting G.
     public mutating func cancelPrefix() { pendingG = nil }
 

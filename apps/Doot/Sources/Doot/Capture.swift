@@ -163,8 +163,8 @@ final class CaptureController: NSObject, NSWindowDelegate {
         let pending = draft.link?.fetch
         edit { decision = $0.save(keepOpen: keepOpen) }
         switch decision {
-        case .save(let title, let due, let url, let note, let close):
-            model.capture(title, due: due, url: url, note: note, pending: pending)
+        case .save(let title, let due, let url, let note, let close, let status):
+            model.capture(title, due: due, url: url, note: note, status: status, pending: pending)
             if close { self.close() } else {
                 panel.undoManager?.removeAllActions()
                 // From the note (⇧⌘↩): the note area closed; the title takes the keys.
@@ -238,6 +238,46 @@ final class CaptureController: NSObject, NSWindowDelegate {
     }
 
 
+    /// The pill whose popover is open, if any (the panel's own; the window's
+    /// are `ListState`'s).
+    var pill: DraftPill?
+
+    /// A pill clicked, or ⌃L for the link.
+    func openPill(_ p: DraftPill) { pill = p }
+
+    func pillShown(_ p: DraftPill) -> Binding<Bool> {
+        Binding(get: { [weak self] in self?.pill == p }, set: { [weak self] in if !$0, self?.pill == p { self?.closePill(refocus: false) } })
+    }
+
+    /// The popover closed. By its own Return, pick or Esc the panel takes
+    /// the keys back; by a click elsewhere it hides, as losing key does.
+    func closePill(refocus: Bool) {
+        pill = nil
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isOpen else { return }
+            if refocus {
+                self.panel.makeKey()
+                if let field = self.field { self.panel.makeFirstResponder(field) }
+            } else if !self.panel.isKeyWindow {
+                self.hide()
+            }
+        }
+    }
+
+    /// A pick in the status or date popover: on the draft, then close it.
+    func pick(_ change: (inout CaptureDraft) -> Void) {
+        edit(change)
+        closePill(refocus: true)
+    }
+
+    /// The link popover's save: the draft's link (its title by the paste rule).
+    func setLink(_ url: URL?) {
+        var request: CaptureDraft.FetchRequest?
+        edit { request = $0.setLink(url) }
+        Links.start(request, then: fetched)
+        closePill(refocus: true)
+    }
+
     /// The date chip's x: the words stay in the title.
     func removeDate() { edit { $0.removeDate() } }
     /// The link chip's x: the title stays.
@@ -281,6 +321,8 @@ final class CaptureController: NSObject, NSWindowDelegate {
     var hints: [CaptureDraft.Hint] { draft.hints }
 
     func windowDidResignKey(_ notification: Notification) {
+        // A pill's popover took the keys: the panel stays.
+        guard pill == nil else { return }
         hide()
     }
 }
@@ -366,7 +408,24 @@ struct CaptureView: View {
             } chips: {
                 // At the title's text, as in both cards (review trash.md should-fix 3;
                 // the canvas Capture frames put them under the circle: DECISIONS).
-                DraftChips(draft: capture.draft, removeDate: capture.removeDate, removeLink: capture.removeLink)
+                DraftPills(draft: capture.draft,
+                           tips: [.status: "Status", .date: "Date (or type one, like “fri”)", .link: "Link (⌃L, or paste one)"],
+                           open: { capture.openPill($0) }, shown: { capture.pillShown($0) },
+                           removeDate: capture.removeDate, removeLink: capture.removeLink,
+                           statusPopover: {
+                               StatusPopover(current: [capture.draft.status], pick: { s in capture.pick { $0.setStatus(s) } },
+                                             close: { capture.closePill(refocus: true) })
+                           },
+                           datePopover: {
+                               DatePopover(due: capture.draft.pillDue?.start(in: capture.model.calendar), today: capture.model.today,
+                                           calendar: capture.model.calendar,
+                                           pick: { d in capture.pick { $0.setDate(d.map { CalendarDay($0, calendar: capture.model.calendar) }) } },
+                                           close: { capture.closePill(refocus: true) })
+                           },
+                           linkPopover: {
+                               LinkPopover(current: capture.draft.link?.url, title: capture.draft.text, offersTitle: false,
+                                           save: { url, _ in capture.setLink(url) }, close: { capture.closePill(refocus: true) })
+                           })
                     .frame(height: 24)
                     .padding(.leading, titleX)
             }
@@ -380,41 +439,6 @@ struct CaptureView: View {
         }
         .frame(width: 640)
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
-    }
-}
-
-/// The date chip (canvas "Capture (date chip)"): calendar, "Fri 11 Dec", x.
-/// Content, not glass (RESEARCH Part 3). VoiceOver reads "Deadline, Friday
-/// 11 December, remove, button".
-struct DateChip: View {
-    let text: String
-    let spoken: String
-    let remove: () -> Void
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "calendar")
-                .font(.system(size: 11))
-                .foregroundStyle(.primary.opacity(0.7))
-            Text(text)
-                .font(.system(size: 12, weight: .medium))
-            Button(action: remove) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.primary.opacity(0.7))
-                    .frame(width: 20, height: 20)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Remove date (⌫ at the start of the title)")
-        }
-        .padding(.leading, 9).padding(.trailing, 2)
-        .frame(height: 24)
-        .background(Capsule().fill(Color(red: 120 / 255, green: 120 / 255, blue: 140 / 255).opacity(0.14)))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Deadline, \(spoken), remove")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, remove)
     }
 }
 

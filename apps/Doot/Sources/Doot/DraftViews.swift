@@ -470,22 +470,40 @@ final class DraftNoteTextView: OwnUndoTextView {
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
 }
 
-/// The chips row: the date chip, the link chip with "Fetching title…"
-/// beside it, or on an empty field "Link on clipboard: press ⌘V" (canvas
-/// "Capture, link pasted" and "Capture, empty").
-struct DraftChips: View {
+/// A new task's properties (Linear's new-issue pills, user request
+/// 2026-12-14; PLAN 3.5): status, date and link, always shown under the
+/// title in the capture panel and the ⌘N card. An empty one is a dim
+/// placeholder ("Add date"); each opens its popover; a filled date or link
+/// keeps its x (and ⌫ at the start of the title). Then "Fetching title…",
+/// or on an empty field "Link on clipboard: press ⌘V".
+enum DraftPill: Hashable { case status, date, link }
+
+struct DraftPills<StatusPop: View, DatePop: View, LinkPop: View>: View {
     let draft: CaptureDraft
+    /// Each pill's tooltip, naming its key where it has one.
+    let tips: [DraftPill: String]
+    let open: (DraftPill) -> Void
+    let shown: (DraftPill) -> Binding<Bool>
     let removeDate: () -> Void
     let removeLink: () -> Void
+    @ViewBuilder let statusPopover: () -> StatusPop
+    @ViewBuilder let datePopover: () -> DatePop
+    @ViewBuilder let linkPopover: () -> LinkPop
 
     var body: some View {
+        let date = draft.pillDateText
+        let spoken = draft.pillDue.map { DateRules.format($0.start(in: draft.calendar), "EEEE d MMMM", draft.calendar) }
         HStack(spacing: 8) {
-            if let chip = draft.chipText {
-                DateChip(text: chip, spoken: draft.spokenDate ?? "", remove: removeDate)
-            }
-            if let link = draft.link {
-                LinkChip(label: link.label, fetching: draft.linkStatus != nil, remove: removeLink)
-            }
+            Pill(symbol: draft.status.symbol, text: draft.status.title, empty: false, spoken: "Status, \(draft.status.title)",
+                 tip: tips[.status] ?? "Status", action: { open(.status) })
+                .popover(isPresented: shown(.status), arrowEdge: .bottom) { statusPopover() }
+            Pill(symbol: "calendar", text: date ?? "Add date", empty: date == nil, spoken: "Date, \(spoken ?? "add date")",
+                 tip: tips[.date] ?? "Date", action: { open(.date) }, remove: date == nil ? nil : removeDate)
+                .popover(isPresented: shown(.date), arrowEdge: .bottom) { datePopover() }
+            Pill(symbol: "link", text: draft.link?.label ?? "Add link", empty: draft.link == nil,
+                 spoken: "Link, \(draft.link?.label ?? "add link")", tip: tips[.link] ?? "Link", action: { open(.link) },
+                 remove: draft.link == nil ? nil : removeLink, fetching: draft.linkStatus != nil)
+                .popover(isPresented: shown(.link), arrowEdge: .bottom) { linkPopover() }
             if let status = draft.linkStatus {
                 Text(status).font(.system(size: 12)).foregroundStyle(.primary.opacity(0.7))
             }
@@ -493,49 +511,64 @@ struct DraftChips: View {
                 Label(hint, systemImage: "link")
                     .font(.system(size: 12))
                     .foregroundStyle(.primary.opacity(0.7))
+                    .lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
     }
 }
 
-/// The link chip: a spinner while the title is fetched, else the link glyph,
-/// the label, x. VoiceOver reads "Link, linear.app/…/ENG-482, remove, button".
-struct LinkChip: View {
-    let label: String
-    let fetching: Bool
-    let remove: () -> Void
+/// One pill: a button with its glyph and text (dim when empty), and an x
+/// when it can be emptied. The look of the saved card's chips.
+struct Pill: View {
+    let symbol: String
+    let text: String
+    let empty: Bool
+    let spoken: String
+    let tip: String
+    let action: () -> Void
+    var remove: (() -> Void)?
+    var fetching = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            if fetching {
-                ProgressView().controlSize(.mini)
-            } else {
-                Image(systemName: "link").font(.system(size: 11)).foregroundStyle(.primary.opacity(0.7))
-            }
-            Text(label)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 280, alignment: .leading)
-                .fixedSize(horizontal: true, vertical: false)
-            Button(action: remove) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.primary.opacity(0.7))
-                    .frame(width: 20, height: 20)
-                    .contentShape(Rectangle())
+        HStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 6) {
+                    if fetching {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: symbol).font(.system(size: 11))
+                    }
+                    Text(text)
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: 220, alignment: .leading)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .padding(.leading, 9).padding(.trailing, remove == nil ? 9 : 2)
+                .frame(height: 24)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Remove link (⌫ at the start of the title)")
+            .foregroundStyle(empty ? AnyShapeStyle(.primary.opacity(0.5)) : AnyShapeStyle(.primary))
+            .help(tip)
+            .accessibilityLabel(spoken)
+            if let remove {
+                Button(action: remove) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.primary.opacity(0.7))
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 2)
+                .help("Remove (⌫ at the start of the title)")
+                .accessibilityLabel("Remove \(spoken)")
+            }
         }
-        .padding(.leading, 9).padding(.trailing, 2)
-        .frame(height: 24)
-        .background(Capsule().fill(Color(red: 120 / 255, green: 120 / 255, blue: 140 / 255).opacity(0.14)))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Link, \(label), remove")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, remove)
+        .background(Capsule().fill(Color(red: 120 / 255, green: 120 / 255, blue: 140 / 255).opacity(empty ? 0.07 : 0.14)))
     }
 }
 

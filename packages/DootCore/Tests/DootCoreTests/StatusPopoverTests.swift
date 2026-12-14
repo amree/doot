@@ -53,15 +53,14 @@ import Testing
         #expect(h.state.statusPopoverID == nil)
     }
 
-    /// Review must-fix 2: ⇧⌘S on a ⌘N card opens nothing, and a popover
-    /// whose row is discarded closes, so the window is never stuck.
-    @Test func notOnANewTaskAndNeverStuck() {
+    /// Review must-fix 2, then the pills: ⇧⌘S on a ⌘N card opens on its
+    /// status pill, and a popover whose row is discarded closes, so the
+    /// window is never stuck.
+    @Test func onANewTaskAndNeverStuck() {
         var h = Harness()
         h.newTask()
         h.statusPopover()
-        #expect(h.state.statusPopoverID == nil)
-        // Forced open on the new row, then Esc discards it: closed too.
-        h.state.statusPopoverID = h.state.editingID
+        #expect(h.state.statusPopoverID == h.state.editingID)
         h.esc()
         #expect(!h.state.popoverOpen)
         h.select("Send November invoice")

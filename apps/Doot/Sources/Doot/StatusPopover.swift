@@ -6,13 +6,20 @@ import SwiftUI
 /// picks, Esc closes without a change. It acts on the open card or the
 /// selection, one undo step (`ListState.pickStatus`).
 struct StatusPopover: View {
-    let model: ListModel
+    let pick: (Status) -> Void
+    let close: () -> Void
     @State private var state: StatusPopoverState
     @FocusState private var focused: Bool
 
+    /// The window's: the open card or the selection.
     init(model: ListModel) {
-        self.model = model
-        _state = State(initialValue: StatusPopoverState(current: model.statusTargets))
+        self.init(current: model.statusTargets, pick: { model.pickStatus($0) }, close: { model.statusPopoverID = nil })
+    }
+
+    /// Any owner: the capture panel's draft too.
+    init(current: [Status], pick: @escaping (Status) -> Void, close: @escaping () -> Void) {
+        (self.pick, self.close) = (pick, close)
+        _state = State(initialValue: StatusPopoverState(current: current))
     }
 
     var body: some View {
@@ -30,11 +37,11 @@ struct StatusPopover: View {
                 .frame(height: 28)
                 .background(RoundedRectangle(cornerRadius: 6).fill(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear)))
                 .contentShape(Rectangle())
-                .onTapGesture { model.pickStatus(status) }
+                .onTapGesture { pick(status) }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(status.title), \(i + 1)")
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-                .accessibilityAction { model.pickStatus(status) }
+                .accessibilityAction { pick(status) }
             }
         }
         .padding(4)
@@ -44,13 +51,13 @@ struct StatusPopover: View {
         .focused($focused)
         .onKeyPress(.downArrow) { state.down(); return .handled }
         .onKeyPress(.upArrow) { state.up(); return .handled }
-        .onKeyPress(.return) { model.pickStatus(state.picked); return .handled }
+        .onKeyPress(.return) { pick(state.picked); return .handled }
         .onKeyPress(characters: .decimalDigits) { press in
             guard let status = StatusPopoverState.status(forKey: press.characters) else { return .ignored }
-            model.pickStatus(status)
+            pick(status)
             return .handled
         }
-        .onExitCommand { model.statusPopoverID = nil }
+        .onExitCommand { close() }
         .task {
             await Task.yield()
             focused = true

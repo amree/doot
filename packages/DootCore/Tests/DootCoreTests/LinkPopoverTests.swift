@@ -165,13 +165,15 @@ import Testing
         #expect(h.state.linkPopoverID == h.id("Review launch checklist"))
     }
 
-    @Test func notOnANewTaskOrADeletedOne() {
+    /// Since the pills (2026-12-14) a ⌘N card's link pill has the popover too.
+    @Test func onANewTaskButNotADeletedOne() {
         var h = Harness()
         h.newTask()
-        #expect(!h.state.menuState(h.tasks).linkEnabled)
+        #expect(h.state.menuState(h.tasks).linkEnabled)
         h.linkPopover()
-        #expect(h.state.linkPopoverID == nil)
+        #expect(h.state.linkPopoverID == h.state.editingID)
         h.esc()
+        #expect(!h.state.popoverOpen)
         h.select("Send November invoice")
         h.delete()
         h.show(.deleted)

@@ -9,17 +9,35 @@ import SwiftUI
 /// for a link pasted into the field or on Get Page Title (the privacy
 /// promise), never on opening or while typing. The rules are `LinkPopoverState`'s.
 struct LinkPopover: View {
-    let model: ListModel
+    /// Store this link (nil removes it), renaming to the title if given.
+    let save: (URL?, String?) -> Void
+    let close: () -> Void
+    /// A saved task's popover offers its page title; a new task's draft
+    /// takes its title by the paste rule instead (`CaptureDraft.setLink`).
+    var offersTitle = true
     @State private var state: LinkPopoverState
     /// The URL field, focused with its text selected once on screen.
     @State private var field: NSTextField?
     /// The title fetch under way: cancelled when the popover closes.
     @State private var fetch: Task<Void, Never>?
 
+    /// The window's: a saved task, or a ⌘N card's draft (its link pill).
     init(model: ListModel) {
-        self.model = model
-        let item = model.allItems().first { $0.id == model.linkPopoverID }
-        _state = State(initialValue: LinkPopoverState(current: item?.url, title: item?.title ?? ""))
+        if let draft = model.state.editor?.draft, model.linkPopoverID == model.editingID {
+            self.init(current: draft.link?.url, title: draft.text, offersTitle: false,
+                      save: { url, _ in model.setDraftLink(url) }, close: { model.linkPopoverID = nil })
+        } else {
+            let item = model.allItems().first { $0.id == model.linkPopoverID }
+            self.init(current: item?.url, title: item?.title ?? "", save: { model.setLink($0, title: $1) },
+                      close: { model.linkPopoverID = nil })
+        }
+    }
+
+    /// Any owner: the capture panel's draft too.
+    init(current: URL?, title: String, offersTitle: Bool = true, save: @escaping (URL?, String?) -> Void,
+         close: @escaping () -> Void) {
+        (self.save, self.close, self.offersTitle) = (save, close, offersTitle)
+        _state = State(initialValue: LinkPopoverState(current: current, title: title))
     }
 
     var body: some View {
@@ -28,9 +46,9 @@ struct LinkPopover: View {
             // Paste, right-click, a drop), the only edit that fetches.
             DraftField(text: state.text, label: "Link", font: .systemFont(ofSize: 13), actions: DraftFieldActions(
                 text: { state.setText($0) },
-                paste: { _, after, _ in if state.paste(after) { fetchTitle() } },
+                paste: { _, after, _ in if state.paste(after), offersTitle { fetchTitle() } },
                 submit: { _ in finish(state.submit()) },
-                cancel: { model.linkPopoverID = nil },
+                cancel: { close() },
                 removeChip: {}), plain: true, placeholder: "https://…", made: { f in DispatchQueue.main.async { field = f } })
                 .padding(.horizontal, 6)
                 .frame(height: 24)
@@ -38,7 +56,9 @@ struct LinkPopover: View {
             if let message = state.message {
                 Text(message).font(.caption).foregroundStyle(Color.overdue)
             }
-            if let offer = state.offer {
+            if !offersTitle {
+                EmptyView()
+            } else if let offer = state.offer {
                 Button { finish(state.useTitle()) } label: {
                     Text("Use title: \(offer)").lineLimit(2).multilineTextAlignment(.leading)
                 }
@@ -62,7 +82,7 @@ struct LinkPopover: View {
         }
         .padding(10)
         .frame(width: 320)
-        .onExitCommand { model.linkPopoverID = nil }
+        .onExitCommand { close() }
         // Focus set as the popover appears is often dropped; set it once on
         // screen. The text is selected, so typing replaces it.
         .task {
@@ -91,8 +111,8 @@ struct LinkPopover: View {
 
     private func finish(_ submit: LinkPopoverState.Submit) {
         switch submit {
-        case .save(let url, let title): model.setLink(url, title: title)
-        case .close: model.linkPopoverID = nil
+        case .save(let url, let title): save(url, title)
+        case .close: close()
         case .invalid: NSSound.beep()
         }
     }
