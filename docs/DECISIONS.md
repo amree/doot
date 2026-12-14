@@ -4,6 +4,11 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-14 (user report: a click inside an open card closed it)
+
+- **Cause:** an open card (⌘N or saved) is drawn inside a List row. A click on the card's own space (padding, around or on the pills and chips) reached the List's table, which took the keys; the title's field editor let go, `controlTextDidEndEditing` asked `CardFields.closeIfLeft`, and 150 ms later no card field had the keys, so the card closed (an empty new task was discarded). Not new with the pills, but the pills made the card bigger and gave it more to click.
+- **Fix, one rule** (`CardFocus.closes`, tested): a card closes because focus left it only if no card field has the keys, none of its popovers is open, and **there was no press inside the card within the last second**. Every press on a card is marked (`CardClicks`, a simultaneous gesture over the whole card; the title and note are AppKit fields and take their own clicks), and when nothing took the keys after it, the title takes them back. A pill's click still opens its popover. The same press rule on the capture panel puts the keys back in the title (the panel itself never closed on an inner click: it closes only by Esc, a save, the hotkey or losing key).
+
 ## 2026-12-14 (pills on new tasks, and ⌃L)
 
 **User request** (with a screenshot of Linear's new-issue sheet): "Why don't we add pills like Linear for those metadata?" The screenshot also confirms Linear's ⇧D (due date) and ⌃L (add link). **Details decided by Claude, user may revisit:**
