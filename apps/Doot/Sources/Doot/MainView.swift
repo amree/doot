@@ -278,6 +278,10 @@ struct TaskList: View {
                 }
                 Divider()
                 Button("Set Date…") { model.openDatePopover(ids.count == 1 ? ids.first : nil) }
+                if ids.count == 1, let id = ids.first {
+                    let hasLink = model.allItems().first { $0.id == id }?.url != nil
+                    Button(hasLink ? "Edit Link…" : "Add Link…") { model.openLinkPopover(id) }
+                }
                 // Only when there is a link (RESEARCH Part 3: hide what does not apply).
                 let links = model.allItems().filter { ids.contains($0.id) }.compactMap(\.url)
                 if !links.isEmpty {
@@ -517,7 +521,9 @@ struct TaskRow: View {
                     .help("Has a note")
             }
             if let url = item.url, let host = LinkRules.hostLabel(url) {
-                Button { model.openLinks(item.id) } label: {
+                // The property standard: the value on a row does what its
+                // chip does, the link popover (⌘O still opens the link).
+                Button { model.openLinkPopover(item.id) } label: {
                     Label { highlighted(host, font: .subheadline) } icon: { Image(systemName: "link") }
                         .labelStyle(.titleAndIcon).imageScale(.small)
                 }
@@ -526,7 +532,8 @@ struct TaskRow: View {
                 .foregroundStyle(grey)
                 // Read only in Recently Deleted: drawn the same, does nothing.
                 .disabled(daysLeft != nil)
-                .help(daysLeft != nil ? "Recover to open the link (⌘⌫)" : "Open link (⌘O)")
+                .help(daysLeft != nil ? "Recover to edit the link (⌘⌫)" : "Edit link (⌘L); open it with ⌘O")
+                .accessibilityLabel("Link, \(host)")
             }
             if let left = daysLeft {
                 // Recently Deleted: how long it is kept, not a button (read only).
@@ -552,6 +559,7 @@ struct TaskRow: View {
         .frame(height: Layout.row)
         // The popover hangs from the right end of the row (canvas, Date popover).
         .overlay(alignment: .trailing) { popoverAnchor }
+        .overlay(alignment: .trailing) { linkAnchor }
         // Onto the Inbox or Anytime in the sidebar: the selection if the drag
         // starts in it, else this row (`ListState.dragged`). Not from Done or
         // Recently Deleted, where nothing could move.
@@ -603,19 +611,21 @@ struct TaskRow: View {
                 .help("Status (⌘K, ⇧⌘K, ⌥⌘K)")
                 .accessibilityLabel("Status, \(item.status.title)")
                 Button { model.openDatePopover(item.id) } label: {
-                    Chip(text: model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "No date",
+                    Chip(text: model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "Add date",
                          symbol: "calendar")
                 }
                 .buttonStyle(.plain)
                 .help("Set date (⇧⌘D)")
                 .accessibilityLabel("Date, \(model.due(item).map { DateRules.relative($0, now: model.today, calendar: model.calendar) } ?? "none")")
                 .popover(isPresented: popoverBinding, arrowEdge: .bottom) { DatePopover(model: model) }
-                if let url = item.url, let label = ListRules.linkChipLabel(url) {
-                    Button { model.openLinks(item.id) } label: { Chip(text: label, symbol: "link") }
-                        .buttonStyle(.plain)
-                        .help("Open link (⌘O)")
-                        .accessibilityLabel("Open link, \(label)")
-                }
+                // Always shown (the property standard): "Add link" when empty;
+                // it opens the link popover, ⌘O opens the link itself.
+                let link = ListRules.linkChipLabel(item.url)
+                Button { model.openLinkPopover(item.id) } label: { Chip(text: link ?? "Add link", symbol: "link") }
+                    .buttonStyle(.plain)
+                    .help(link == nil ? "Add a link (⌘L)" : "Edit link (⌘L); open it with ⌘O")
+                    .accessibilityLabel(link.map { "Link, \($0)" } ?? "Add link")
+                    .popover(isPresented: linkBinding, arrowEdge: .bottom) { LinkPopover(model: model) }
                 Spacer()
                 Text("⌘↩")
                     .font(.caption.weight(.medium))
@@ -632,6 +642,17 @@ struct TaskRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
         .onChange(of: model.datePopoverID) { if $1 == nil { fields.focusTitle() } }
+        .onChange(of: model.linkPopoverID) { if $1 == nil { fields.focusTitle() } }
+    }
+
+    private var linkBinding: Binding<Bool> {
+        Binding(get: { model.linkPopoverID == item.id }, set: { if !$0, model.linkPopoverID == item.id { model.linkPopoverID = nil } })
+    }
+
+    /// A closed row's link popover hangs from its right end, by the host label.
+    private var linkAnchor: some View {
+        Color.clear.frame(width: 40, height: Layout.row)
+            .popover(isPresented: linkBinding, arrowEdge: .bottom) { LinkPopover(model: model) }
     }
 
     private var popoverBinding: Binding<Bool> {
@@ -857,6 +878,8 @@ private struct RowAccessibility: ViewModifier {
                         Button(done ? "Mark as todo" : "Mark as done") { model.toggleDone([item.id]) }
                         Button("Mark in progress") { model.toggleInProgress([item.id]) }
                         Button("Set date") { model.openDatePopover(item.id) }
+                        Button(item.url == nil ? "Add link" : "Edit link") { model.openLinkPopover(item.id) }
+                        if item.url != nil { Button("Open link") { model.openLinks(item.id) } }
                         Button("Delete") {
                             model.selection = [item.id]
                             model.deleteSelection()

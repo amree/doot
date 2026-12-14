@@ -259,6 +259,10 @@ struct TaskCommands: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(none)
             Divider()
+            // The link's popover (the property standard): one saved task.
+            Button("Edit Link…") { model.openLinkPopover() }
+                .keyboardShortcut("l")
+                .disabled(!state.linkEnabled)
             // One item that toggles: Inbox to Anytime and back (Things' ⇧⌘M).
             Button(state.moveTitle) { model.move() }
                 .keyboardShortcut("m", modifiers: [.command, .shift])

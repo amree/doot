@@ -52,6 +52,7 @@ public enum ShortcutMap {
             ("⇧⌘M", "Move to Anytime, or back to the Inbox"),
             ("⇧⌘R", "Reschedule overdue to today"),
             ("O  ⌘O", "Open the link"),
+            ("⌘L", "Add or edit the link…"),
             ("⌫  ⌘⌫", "Delete (to Recently Deleted)"),
         ]),
         g("Recently Deleted", [

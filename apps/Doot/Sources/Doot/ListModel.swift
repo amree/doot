@@ -91,6 +91,11 @@ final class ListModel {
         get { state.datePopoverID }
         set { state.datePopoverID = newValue }
     }
+    /// The row (or open card) the link popover hangs from, if it is open.
+    var linkPopoverID: UUID? {
+        get { state.linkPopoverID }
+        set { state.linkPopoverID = newValue }
+    }
     /// The day the lists are drawn for (see `ListState.today`).
     var today: Date { state.today }
 
@@ -248,6 +253,10 @@ final class ListModel {
     func rescheduleOverdue() { apply(state.rescheduleOverdue(records())) }
     func openDatePopover(_ id: UUID? = nil) { state.openDatePopover(id, records()) }
     func pickDate(_ date: Date?) { apply(state.pickDate(day(date), records())) }
+    /// ⌘L, Edit Link…, the link chip, a row's host label.
+    func openLinkPopover(_ id: UUID? = nil) { state.openLinkPopover(id, records()) }
+    /// The link popover's save: link, and title for "Use title", one step.
+    func setLink(_ url: URL?, title: String? = nil) { apply(state.setLink(url, title: title, records())) }
     func deleteSelection() { apply(state.deleteSelection(now: now(), records())) }
     /// ⇧⌘M: Move to Anytime / Move to Inbox; `ids`: the context menu's rows.
     func move(_ ids: Set<UUID>? = nil) { apply(state.move(records(), ids: ids)) }

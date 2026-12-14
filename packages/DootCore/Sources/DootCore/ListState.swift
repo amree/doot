@@ -20,6 +20,8 @@ public struct ListState: Equatable, Sendable {
     public private(set) var editor: Editor?
     /// The row (or open card) the date popover hangs from, if it is open.
     public var datePopoverID: UUID?
+    /// The row (or open card) the link popover hangs from, if it is open.
+    public var linkPopoverID: UUID?
     /// The moment the lists are drawn for: which day is "today" for every
     /// view rule, the presets and ⌘T. Moved by `dayChanged`. Timestamps
     /// (created, completed) take `now` from the caller.
@@ -171,8 +173,9 @@ public struct ListState: Equatable, Sendable {
 
     public func menuState(_ tasks: [TaskRecord]) -> MenuState {
         MenuState(selected: selection.count, editing: editor != nil, hasOverdue: hasOverdue(tasks), view: view,
-                  popover: datePopoverID != nil, hasLink: !links(tasks).isEmpty, searching: isSearching,
-                  deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil, moveTo: moveDestination(tasks))
+                  popover: datePopoverID != nil || linkPopoverID != nil, hasLink: !links(tasks).isEmpty, searching: isSearching,
+                  deletedCount: tasks.count(where: \.isDeleted), confirming: pending != nil, moveTo: moveDestination(tasks),
+                  editingNew: editor?.isNew == true)
     }
 
     // MARK: Navigation and clock
@@ -191,7 +194,7 @@ public struct ListState: Equatable, Sendable {
     public mutating func beginSearch(_ tasks: [TaskRecord]) -> ListEffect {
         run(tasks) { s, w in
             s.closeEditor(&w)
-            s.datePopoverID = nil
+            (s.datePopoverID, s.linkPopoverID) = (nil, nil)
         }
     }
 
@@ -203,7 +206,7 @@ public struct ListState: Equatable, Sendable {
             let was = s.isSearching
             if !was {
                 s.closeEditor(&w)
-                s.datePopoverID = nil
+                (s.datePopoverID, s.linkPopoverID) = (nil, nil)
                 s.lastSelection[s.view] = s.selection
             }
             s.query = text
@@ -301,7 +304,7 @@ public struct ListState: Equatable, Sendable {
 
     /// Adds a row dated to stay in this view (PLAN 3.4) and opens `draft` on it.
     private mutating func openNew(id: UUID, now: Date, draft: CaptureDraft, _ w: inout Work) {
-        datePopoverID = nil
+        (datePopoverID, linkPopoverID) = (nil, nil)
         leaveSearch(&w)
         if view == .done || view == .deleted { show(.inbox, &w) }
         let due = ViewRules.newTaskDue(view, now: today, calendar: calendar).map { CalendarDay($0, calendar: calendar) }
@@ -589,7 +592,48 @@ public struct ListState: Equatable, Sendable {
     public mutating func openDatePopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) {
         if let id, editingID != id { selection = [id] }
         let target = id ?? editingID ?? rows(tasks).first { selection.contains($0) }
+        linkPopoverID = nil
         datePopoverID = tasks.first { $0.id == target }?.isDeleted == false ? target : nil
+    }
+
+    /// ⌘L, Edit Link…, the link chip, a row's host label, the context menu:
+    /// open the link popover on `id`, else the open card, else the one
+    /// selected row. Exactly one saved task: not a multi-selection, not a
+    /// new task's card (its draft has its own link chip), never a deleted task.
+    public mutating func openLinkPopover(_ id: UUID? = nil, _ tasks: [TaskRecord]) {
+        guard pending == nil else { return }
+        // Another row while a card is open: the card keeps the keys.
+        if let id, editingID != id {
+            guard editor == nil else { return }
+            selection = [id]
+        }
+        let target = id ?? editingID ?? (selection.count == 1 ? rows(tasks).first { selection.contains($0) } : nil)
+        guard target != editingID || editor?.isNew != true else { return }
+        datePopoverID = nil
+        linkPopoverID = tasks.first { $0.id == target }?.isDeleted == false ? target : nil
+    }
+
+    /// The link popover's save (`LinkPopoverState.Submit`): its task's link,
+    /// and its title when "Use title" was pressed, as one undo step. The
+    /// popover closes. A card open on the task keeps what was typed in it;
+    /// an untouched title field follows the new title.
+    public mutating func setLink(_ url: URL?, title: String? = nil, _ tasks: [TaskRecord]) -> ListEffect {
+        let id = linkPopoverID
+        linkPopoverID = nil
+        return run(tasks) { s, w in
+            guard let id, var record = w.record(id), !record.isDeleted else { return }
+            let old = record
+            record.url = url
+            if let title { record.title = title }
+            guard record != old else { return }
+            let name = url == old.url ? "Use Page Title" : url == nil ? "Remove Link" : old.url == nil ? "Add Link" : "Change Link"
+            if let title, case .title(var d) = s.editor, d.id == id,
+               d.text.trimmingCharacters(in: .whitespacesAndNewlines) == old.title {
+                d.text = title
+                s.editor = .title(d)
+            }
+            s.change([record], name: name, &w)
+        }
     }
 
     /// A preset, a picked day or Return in the popover: set the date of the
@@ -727,7 +771,7 @@ public struct ListState: Equatable, Sendable {
         leaveSearch(&w)
         guard kind != view else { return }
         closeEditor(&w)
-        datePopoverID = nil
+        (datePopoverID, linkPopoverID) = (nil, nil)
         lastSelection[view] = selection
         view = kind
         keptInPlace = []

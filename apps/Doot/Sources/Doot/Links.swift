@@ -35,7 +35,15 @@ enum Links {
         }
     }
 
-    /// ⌘O, Open Link, a click on the host label. Only the link schemes Doot
+    /// The link popover's title fetch (`LinkPopoverState.fetchRequest`).
+    static func fetch(_ url: URL) async -> LinkFetch? {
+        #if DEBUG
+        fetches += 1
+        #endif
+        return await fetcher.fetch(url)
+    }
+
+    /// ⌘O, Open Link, O on the list, the popover's Open. Only the link schemes Doot
     /// stores are opened.
     static func open(_ urls: [URL]) {
         for url in urls where LinkRules.canOpen(url) {

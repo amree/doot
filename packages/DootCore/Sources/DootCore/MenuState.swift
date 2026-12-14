@@ -20,10 +20,13 @@ public struct MenuState: Equatable, Sendable {
     public var confirming: Bool
     /// Where Move (⇧⌘M) would send the targets (`ListState.moveDestination`); nil: nowhere.
     public var moveTo: ViewKind?
+    /// The open card is a new task's (⌘N): its draft has its own link chip.
+    public var editingNew: Bool
 
     public init(selected: Int = 0, editing: Bool = false, hasOverdue: Bool = false, view: ViewKind = .today,
                 popover: Bool = false, hasLink: Bool = false, searching: Bool = false, deletedCount: Int = 0,
-                confirming: Bool = false, moveTo: ViewKind? = nil) {
+                confirming: Bool = false, moveTo: ViewKind? = nil, editingNew: Bool = false) {
+        self.editingNew = editingNew
         (self.selected, self.editing, self.hasOverdue, self.view, self.popover, self.hasLink, self.searching, self.deletedCount,
          self.confirming, self.moveTo) = (selected, editing, hasOverdue, view, popover, hasLink, searching, deletedCount,
                                           confirming, moveTo)
@@ -33,6 +36,13 @@ public struct MenuState: Equatable, Sendable {
     /// named for where it sends the targets; off where it means nothing.
     public var moveTitle: String { "Move to \((moveTo ?? (view == .anytime ? .inbox : .anytime)).title)" }
     public var moveEnabled: Bool { moveTo != nil && !popover && !confirming }
+
+    /// Task > Edit Link… (⌘L): one saved task, the open card or one selected
+    /// row, as the date's items otherwise (off under a popover, in Recently
+    /// Deleted, under a sheet; on during a search).
+    public var linkEnabled: Bool {
+        (editing ? !editingNew : selected == 1) && !popover && !inRecentlyDeleted && !confirming
+    }
 
     /// File > New Task, the View menu's views and Next/Previous View.
     public var newTaskEnabled: Bool { !confirming }
