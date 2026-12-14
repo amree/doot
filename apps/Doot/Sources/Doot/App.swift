@@ -25,7 +25,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if Self.textFieldTookDelete(event) { return nil }
             if Self.commandKSearched(event) { return nil }
-            if event.modifierFlags.contains(.command) { MenuState.refreshMainMenu() }
+            if event.modifierFlags.contains(.command) {
+                MenuState.refreshMainMenu()
+                // A menu chord cancels a waiting G (Linear's G sequences).
+                ListModel.main.keys.cancelPrefix()
+            }
             return event
         }
         capture = CaptureController(model: .main)
@@ -86,7 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let flags = event.modifierFlags
         guard ListKeys.isSearchAlias(command: flags.contains(.command), shift: flags.contains(.shift),
                                      option: flags.contains(.option), control: flags.contains(.control),
-                                     characters: event.charactersIgnoringModifiers),
+                                     characters: event.charactersIgnoringModifiers, keyCode: event.keyCode),
               NSApp.keyWindow?.identifier?.rawValue.hasPrefix("main") == true,
               ListModel.main.menuState.searchEnabled
         else { return false }
@@ -192,7 +196,7 @@ struct TaskCommands: Commands {
             // A text field with the keys copies its text; the list copies the
             // selected rows' titles, each with its link below (RESEARCH Part 2).
             Button("Copy") {
-                if NSApp.keyWindow?.firstResponder is NSText { send(#selector(NSText.copy(_:))) } else { model.copyRows() }
+                if model.copyRowsHere { model.copyRows() } else { send(#selector(NSText.copy(_:))) }
             }
             .keyboardShortcut("c")
             Button("Copy Link") { model.copyLinks() }

@@ -58,9 +58,10 @@ import Testing
 @Suite struct ListKeysTests {
     let t0 = Date(timeIntervalSince1970: 1_000)
 
-    func press(_ c: String, shift: Bool = false, other: Bool = false, editing: Bool = false, popover: Bool = false) -> ListKeys.Command? {
+    func press(_ c: String, keyCode: UInt16? = nil, other: Bool = false, isRepeat: Bool = false, editing: Bool = false,
+               popover: Bool = false) -> ListKeys.Command? {
         var k = ListKeys()
-        return k.press(c, shift: shift, other: other, editing: editing, popover: popover, now: t0)
+        return k.press(c, keyCode: keyCode, other: other, isRepeat: isRepeat, editing: editing, popover: popover, now: t0)
     }
 
     /// Linear's keys (DECISIONS 2026-12-14): P is retired, S is status, C new,
@@ -80,15 +81,45 @@ import Testing
         for c in ["a", "i", "l", "h", "u", "f", "m", "v", "x", "e", "r"] { #expect(press(c) == nil, "\(c)") }
     }
 
-    /// Shift is taken from the character: ⇧D is the date popover, ? and #
-    /// arrive with Shift on a US keyboard, other shifted letters do nothing.
+    /// Shift is in the character typed: ⇧D is "D", the date popover; ? and
+    /// # as typed; other shifted letters do nothing.
     @Test func shiftedKeys() {
-        #expect(press("D", shift: true) == .datePopover)
-        #expect(press("?", shift: true) == .shortcuts)
-        #expect(press("#", shift: true) == .recover)
-        #expect(press("S", shift: true) == nil)
-        #expect(press("T", shift: true) == nil)
-        #expect(press("J", shift: true) == nil)
+        #expect(press("D") == .datePopover)
+        #expect(press("?") == .shortcuts)
+        #expect(press("#") == .recover)
+        #expect(press("S") == nil)
+        #expect(press("T") == nil)
+        #expect(press("J") == nil)
+    }
+
+    /// Review: holding J or K keeps moving; a held Space, S or C does not
+    /// repeat its command (swallowed), and arrows stay the list's.
+    @Test func heldKeysRepeatOnlyMovement() {
+        #expect(press("j", isRepeat: true) == .down)
+        #expect(press("k", isRepeat: true) == .up)
+        for c in [" ", "s", "c", "d", "t", "o", "g", "/"] { #expect(press(c, isRepeat: true) == .ignore, "\(c)") }
+        #expect(press("a", isRepeat: true) == nil)
+        #expect(press("j", isRepeat: true, editing: true) == nil)
+        // A held G neither restarts nor ends the wait.
+        var k = ListKeys()
+        _ = k.press("g", editing: false, popover: false, now: t0)
+        #expect(k.press("g", isRepeat: true, editing: false, popover: false, now: t0 + 0.3) == .ignore)
+        #expect(k.press("i", editing: false, popover: false, now: t0 + 0.6) == .show(.inbox))
+    }
+
+    /// A non-Latin input source: the letter from its key's place.
+    @Test func nonLatinLayoutsUseTheKeysPlace() {
+        #expect(press("ы", keyCode: 1) == .statusPopover)      // S on Russian
+        #expect(press("о", keyCode: 38) == .down)               // J
+        #expect(press("ы") == nil)
+        #expect(ListKeys.isSearchAlias(command: true, shift: false, option: false, control: false, characters: "л", keyCode: 40))
+    }
+
+    @Test func aMenuChordCancelsAWaitingG() {
+        var k = ListKeys()
+        _ = k.press("g", editing: false, popover: false, now: t0)
+        k.cancelPrefix()
+        #expect(k.press("i", editing: false, popover: false, now: t0 + 0.2) == nil)
     }
 
     @Test func ignoredWhileCardOrPopoverOpenOrWithModifiers() {
@@ -130,6 +161,7 @@ import Testing
         #expect(!ListKeys.isSearchAlias(command: true, shift: true, option: false, control: false, characters: "K"))
         #expect(!ListKeys.isSearchAlias(command: true, shift: false, option: true, control: false, characters: "k"))
         #expect(!ListKeys.isSearchAlias(command: false, shift: false, option: false, control: false, characters: "k"))
+        #expect(!ListKeys.isSearchAlias(command: true, shift: false, option: false, control: true, characters: "k"))
     }
 
     @Test func leftArrowToSidebarOnlyWhenIdle() {
@@ -144,6 +176,7 @@ import Testing
         #expect(StatusPopoverState(current: [.inProgress]).picked == .inProgress)
         #expect(StatusPopoverState(current: [.done, .done]).picked == .done)
         #expect(StatusPopoverState(current: [.todo, .done]).picked == .todo)
+        #expect(StatusPopoverState(current: [.done, .todo]).picked == .todo)
         #expect(StatusPopoverState(current: []).picked == .todo)
     }
 

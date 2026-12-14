@@ -81,26 +81,19 @@ import Testing
 
     /// Review fix 3 (privacy): a fetch only after a paste or Get Page Title,
     /// never on opening or while typing.
+    /// Review fixes (privacy): only the paste action asks for a fetch, not
+    /// opening, typing, undo, dictation or an input method (all `setText`).
     @Test func onlyAPasteAsksForAFetch() {
         var s = LinkPopoverState(current: page, title: "x")
-        // Opening on a link asks for nothing; typing a host letter by letter neither.
-        #expect(s.canFetch(enabled: true))
-        var typed = LinkPopoverState(current: nil, title: "x")
-        var pasted = false
-        for c in "https://github.co" { pasted = typed.setText(typed.text + String(c)) || pasted }
-        #expect(!pasted)
-        let retyped = typed.setText("https://github.com")
-        #expect(!retyped)
-        // A whole link put in at once is a paste, also over a selected link.
-        let overSelection = s.setText("https://example.com/other")
-        #expect(overSelection)
+        #expect(s.fetching == nil)
+        // A sibling link pasted over the selected one fetches.
+        let sibling = s.paste("https://example.com/other")
+        #expect(sibling)
         var empty = LinkPopoverState(current: nil, title: "x")
-        let intoEmpty = empty.setText("https://example.com/post")
-        #expect(intoEmpty)
-        let oneDeleted = empty.setText("https://example.com/pos")
-        #expect(!oneDeleted)
-        let words = empty.setText("not a link at all")
+        let words = empty.paste("not a link at all")
         #expect(!words)
+        empty.setText("https://example.com/post")
+        #expect(empty.fetching == nil)
     }
 
     @Test func aFailedFetchCanBeTriedAgain() {
@@ -294,6 +287,18 @@ import Testing
         h.returnKey()
         #expect(h.record("Send November invoice")?.url == nil)
         #expect(h.record("Invoice page") == nil)
+    }
+
+    @Test func aTypedTitleSurvivesUndoOfALinkStep() {
+        var h = Harness()
+        h.open("Send November invoice")
+        h.linkPopover()
+        h.run { $0.setLink(URL(string: "https://example.com/other")!, title: "Invoice page", $1) }
+        h.setDraft("Typed")
+        h.undo()
+        #expect(h.editing == "Typed")
+        h.returnKey()
+        #expect(h.record("Typed")?.url == nil)
     }
 
     @Test func searchAndNewTaskCloseIt() {

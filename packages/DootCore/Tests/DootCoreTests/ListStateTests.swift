@@ -585,7 +585,11 @@ import Testing
         #expect(h.state.menuState(h.tasks).editing)
     }
 
-    @Test func undoWhileCardIsOpenThenReturnKeepsTheTypedTitle() {
+    /// Changed 2026-12-14 (review of the link fixes): the card reopened
+    /// after the edit is untouched, so its field follows what undo puts
+    /// back, and Return keeps the undone title (it used to commit the edit
+    /// again). A field typed in keeps its typing: the next test.
+    @Test func undoWhileCardIsOpenUntouchedFieldFollows() {
         var h = Harness()
         h.show(.inbox)
         h.open()
@@ -594,9 +598,25 @@ import Testing
         h.open()
         h.undo()
         #expect(h.record("acme/api#42 Crash on launch") != nil)
-        #expect(h.editing == "acme/api#42 Crash on launch a")
+        #expect(h.editing == "acme/api#42 Crash on launch")
         h.returnKey()
-        #expect(h.record("acme/api#42 Crash on launch a") != nil)
+        #expect(h.record("acme/api#42 Crash on launch") != nil)
+        #expect(h.redoName == "Redo Edit Title")
+    }
+
+    @Test func undoWhileCardIsOpenThenReturnKeepsTheTypedTitle() {
+        var h = Harness()
+        h.show(.inbox)
+        h.open()
+        h.type(" a")
+        h.returnKey()
+        h.open()
+        h.type("b")
+        h.undo()
+        #expect(h.record("acme/api#42 Crash on launch") != nil)
+        #expect(h.editing == "acme/api#42 Crash on launch ab")
+        h.returnKey()
+        #expect(h.record("acme/api#42 Crash on launch ab") != nil)
         #expect(h.undoName == "Undo Edit Title")
     }
 

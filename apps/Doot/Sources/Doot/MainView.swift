@@ -118,6 +118,8 @@ struct MainView: View {
         // change made in the sidebar (arrows, a click) leaves focus there, so
         // ↑ ↓ keep moving through the views; → or Return enters the list.
         .onChange(of: model.view) { if focus != .sidebar { focus = .list } }
+        // ⌘C copies rows only while the list has the keys (`ListModel.copyRowsHere`).
+        .onChange(of: focus, initial: true) { model.listHasFocus = $1 == .list }
         .onChange(of: model.listFocusRequest) { focus = .list }
         // `.search` matches no view: it takes SwiftUI's focus off the list
         // while the field has the keys, as before the narrow-window change.
@@ -314,11 +316,13 @@ struct TaskList: View {
             // Every key press reaches `ListKeys`, which matches the typed
             // character (⇧D, ?, #) and keeps the G prefix; arrows and the
             // rest go on to the list.
-            .onKeyPress(phases: .down) { press in
+            // Held keys repeat: J and K keep moving, the others do not fire again.
+            .onKeyPress(phases: [.down, .repeat]) { press in
                 let other = !press.modifiers.isDisjoint(with: [.command, .option, .control])
-                guard let command = model.keys.press(press.characters, shift: press.modifiers.contains(.shift), other: other,
-                                                     editing: model.editingID != nil, popover: model.state.popoverOpen,
-                                                     now: model.now())
+                let code = NSApp.currentEvent.flatMap { $0.type == .keyDown ? $0.keyCode : nil }
+                guard let command = model.keys.press(press.characters, keyCode: code, other: other,
+                                                     isRepeat: press.phase == .repeat, editing: model.editingID != nil,
+                                                     popover: model.state.popoverOpen, now: model.now())
                 else { return .ignored }
                 switch command {
                 case .toggleDone: model.toggleDone()
@@ -333,7 +337,7 @@ struct TaskList: View {
                 case .shortcuts: openWindow(id: "shortcuts")
                 case .recover: model.recover()
                 case .show(let kind): model.showFromMenu(kind)
-                case .prefix: break
+                case .prefix, .ignore: break
                 }
                 return .handled
             }

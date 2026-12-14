@@ -8,7 +8,7 @@ import Testing
     @Test func opensOnTheSelectionAndPicksForAllOfIt() {
         var h = Harness()
         h.select("Send November invoice", "Review launch checklist")
-        h.state.openStatusPopover(nil, h.tasks)
+        h.statusPopover()
         #expect(h.state.statusPopoverID == h.id("Send November invoice"))
         #expect(h.state.popoverOpen)
         #expect(!h.state.menuState(h.tasks).taskItemsEnabled)
@@ -25,12 +25,12 @@ import Testing
 
     @Test func aRowOrTheCardNamesItsTask() {
         var h = Harness()
-        h.state.openStatusPopover(h.id("Review launch checklist"), h.tasks)
+        h.statusPopover("Review launch checklist")
         #expect(h.selected == ["Review launch checklist"])
         h.run { [clock = h.clock] in $0.pickStatus(.done, now: clock, $1) }
         #expect(h.statusOf("Review launch checklist") == .done)
         h.open("Send November invoice")
-        h.state.openStatusPopover(nil, h.tasks)
+        h.statusPopover()
         #expect(h.state.statusPopoverID == h.id("Send November invoice"))
         h.run { [clock = h.clock] in $0.pickStatus(.done, now: clock, $1) }
         #expect(h.statusOf("Send November invoice") == .done)
@@ -41,7 +41,7 @@ import Testing
         var h = Harness()
         h.select("Send November invoice")
         h.popover()
-        h.state.openStatusPopover(nil, h.tasks)
+        h.statusPopover()
         #expect(h.state.datePopoverID == nil)
         h.linkPopover()
         #expect(h.state.statusPopoverID == nil)
@@ -49,13 +49,58 @@ import Testing
         h.delete()
         h.show(.deleted)
         h.select("Send November invoice")
-        h.state.openStatusPopover(nil, h.tasks)
+        h.statusPopover()
         #expect(h.state.statusPopoverID == nil)
+    }
+
+    /// Review must-fix 2: ⇧⌘S on a ⌘N card opens nothing, and a popover
+    /// whose row is discarded closes, so the window is never stuck.
+    @Test func notOnANewTaskAndNeverStuck() {
+        var h = Harness()
+        h.newTask()
+        h.statusPopover()
+        #expect(h.state.statusPopoverID == nil)
+        // Forced open on the new row, then Esc discards it: closed too.
+        h.state.statusPopoverID = h.state.editingID
+        h.esc()
+        #expect(!h.state.popoverOpen)
+        h.select("Send November invoice")
+        h.statusPopover()
+        h.delete()
+        #expect(!h.state.popoverOpen)
+    }
+
+    @Test func anotherRowClosesTheCardFirst() {
+        var h = Harness()
+        h.open("Send November invoice")
+        h.setDraft("Send invoice now")
+        h.statusPopover("Review launch checklist")
+        #expect(h.state.editingID == nil)
+        #expect(h.record("Send invoice now") != nil)
+        #expect(h.state.statusPopoverID == h.id("Review launch checklist"))
+    }
+
+    @Test func blockedUnderAConfirmation() {
+        var h = Harness()
+        h.select("Send November invoice")
+        h.delete()
+        _ = h.state.askEmpty(h.tasks)
+        h.select("Review launch checklist")
+        h.statusPopover()
+        #expect(h.state.statusPopoverID == nil)
+    }
+
+    @Test func theDatePopoverClosesIt() {
+        var h = Harness()
+        h.statusPopover()
+        h.popover()
+        #expect(h.state.statusPopoverID == nil)
+        #expect(h.state.datePopoverID != nil)
     }
 
     @Test func viewChangeClosesIt() {
         var h = Harness()
-        h.state.openStatusPopover(nil, h.tasks)
+        h.statusPopover()
         #expect(h.state.statusPopoverID != nil)
         h.show(.inbox)
         #expect(h.state.statusPopoverID == nil)
@@ -76,5 +121,17 @@ import Testing
         #expect(!h.state.menuState(h.tasks).copyLinkEnabled)
         h.state.selection = []
         #expect(h.state.copyText(h.tasks) == nil)
+        #expect(!MenuState(popover: true, hasLink: true).copyLinkEnabled)
+        #expect(!MenuState(hasLink: true, confirming: true).copyLinkEnabled)
+    }
+
+    /// Copying changes nothing, so Recently Deleted's read-only rows copy too.
+    @Test func recentlyDeletedRowsCopy() {
+        var h = Harness()
+        h.select("Send November invoice")
+        h.delete()
+        h.show(.deleted)
+        h.select("Send November invoice")
+        #expect(h.state.copyText(h.tasks) == "Send November invoice")
     }
 }

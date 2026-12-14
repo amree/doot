@@ -261,11 +261,22 @@ final class ListModel {
     func openDatePopover(_ id: UUID? = nil) { state.openDatePopover(id, records()) }
     func pickDate(_ date: Date?) { apply(state.pickDate(day(date), records())) }
     /// S, ⇧⌘S Status…, the card's status chip.
-    func openStatusPopover(_ id: UUID? = nil) { state.openStatusPopover(id, records()) }
+    func openStatusPopover(_ id: UUID? = nil) { apply(state.openStatusPopover(id, records())) }
     /// 1, 2, 3, Return or a click in the status popover.
     func pickStatus(_ status: Status) { apply(state.pickStatus(status, now: now(), records())) }
     /// The statuses the status popover acts on (its starting row).
     var statusTargets: [Status] { state.statusTargets(records()) }
+
+    /// The task list has the keys (set by the window's focus).
+    @ObservationIgnored var listHasFocus = false
+
+    /// Edit > Copy copies rows only in the main window, with its list
+    /// focused, no popover and no sheet; anywhere else (a field, Settings,
+    /// the ⌘/ window, a popover) it is the system's copy.
+    var copyRowsHere: Bool {
+        NSApp.keyWindow?.identifier?.rawValue.hasPrefix("main") == true && listHasFocus
+            && !(NSApp.keyWindow?.firstResponder is NSText) && !state.popoverOpen && state.pending == nil
+    }
 
     /// ⌘C on the list, ⌥⌘C Copy Link: plain text on the general pasteboard.
     func copyRows() { Self.copy(state.copyText(records())) }

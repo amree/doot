@@ -40,6 +40,10 @@ struct DraftField: NSViewRepresentable {
     var label = "New task"
     let font: NSFont
     let actions: DraftFieldActions
+    /// A field for a link, not words: no autocorrection, substitutions or
+    /// text replacement (the link popover).
+    var plain = false
+    var placeholder = "New task"
     /// Called once with the field, so the owner can focus it.
     var made: (NSTextField) -> Void = { _ in }
 
@@ -49,21 +53,24 @@ struct DraftField: NSViewRepresentable {
     }
 
     init(text: String, match: NSRange? = nil, hasChip: Bool = false, label: String = "New task", font: NSFont,
-         actions: DraftFieldActions, made: @escaping (NSTextField) -> Void = { _ in }) {
+         actions: DraftFieldActions, plain: Bool = false, placeholder: String = "New task",
+         made: @escaping (NSTextField) -> Void = { _ in }) {
         (self.text, self.match, self.hasChip, self.label, self.font, self.actions, self.made) =
             (text, match, hasChip, label, font, actions, made)
+        (self.plain, self.placeholder) = (plain, placeholder)
     }
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
         let cell = DraftFieldCell(textCell: "")
         (cell.isEditable, cell.isSelectable, cell.isScrollable, cell.wraps) = (true, true, true, false)
+        cell.plain = plain
         field.cell = cell
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = font
-        field.placeholderString = "New task"
+        field.placeholderString = placeholder
         field.lineBreakMode = .byTruncatingHead
         field.cell?.usesSingleLineMode = true
         field.delegate = context.coordinator
@@ -227,13 +234,23 @@ final class DraftFieldEditor: OwnUndoTextView {
 /// Gives the draft field a `DraftFieldEditor` (`NSCell.fieldEditor(for:)`).
 final class DraftFieldCell: NSTextFieldCell {
     private static let editors = NSMapTable<NSWindow, DraftFieldEditor>.weakToStrongObjects()
+    /// `DraftField.plain`: the editor makes no substitutions while it edits this field.
+    var plain = false
 
     override func fieldEditor(for controlView: NSView) -> NSTextView? {
         guard let window = controlView.window else { return nil }
-        if let editor = Self.editors.object(forKey: window) { return editor }
-        let editor = DraftFieldEditor()
-        editor.isFieldEditor = true
-        Self.editors.setObject(editor, forKey: window)
+        let editor = Self.editors.object(forKey: window) ?? {
+            let editor = DraftFieldEditor()
+            editor.isFieldEditor = true
+            Self.editors.setObject(editor, forKey: window)
+            return editor
+        }()
+        if plain {
+            (editor.isAutomaticSpellingCorrectionEnabled, editor.isAutomaticTextReplacementEnabled,
+             editor.isAutomaticQuoteSubstitutionEnabled, editor.isAutomaticDashSubstitutionEnabled,
+             editor.isAutomaticLinkDetectionEnabled, editor.isContinuousSpellCheckingEnabled,
+             editor.isAutomaticTextCompletionEnabled) = (false, false, false, false, false, false, false)
+        }
         return editor
     }
 }

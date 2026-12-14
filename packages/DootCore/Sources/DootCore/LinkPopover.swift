@@ -23,8 +23,8 @@ public extension LinkRules {
 /// The link popover (PLAN, Properties; DECISIONS 2026-12-14): one field with
 /// the task's link, Return saves it, an emptied field removes it, Esc
 /// cancels (the view's part). With Fetch Link Titles on, the page is fetched
-/// only when a whole link is pasted into the field or Get Page Title is
-/// pressed, never on opening or while typing (the privacy promise: a request
+/// only when a link is pasted into the field (the paste action itself) or
+/// Get Page Title is pressed, never on opening or while typing (the privacy promise: a request
 /// only for a link you add); its title is offered as "Use title: …", which
 /// saves the link and renames the task in one step. Setting a link never
 /// renames a task by itself.
@@ -56,20 +56,21 @@ public struct LinkPopoverState: Equatable, Sendable {
     /// The link the field holds now, if it is one.
     public var url: URL? { LinkRules.typed(text) }
 
-    /// Every edit of the field. The offer stays only while the field still
-    /// means its link. True when the edit looks like a paste of a link: two
-    /// or more characters put in at once (typing puts in one) that leave the
-    /// field holding a link. The view then asks for a fetch.
-    @discardableResult
-    public mutating func setText(_ new: String) -> Bool {
-        let old = text
+    /// Every typed edit of the field (also undo, dictation, an input
+    /// method): never a fetch. The offer stays only while the field still
+    /// means its link.
+    public mutating func setText(_ new: String) {
         text = new
         message = nil
         if url != offerURL { offer = nil }
-        let prefix = zip(old, new).prefix { $0 == $1 }.count
-        let suffix = zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count
-        let inserted = new.count - min(prefix + suffix, old.count, new.count)
-        return inserted >= 2 && url != nil
+    }
+
+    /// A paste action into the field (⌘V, Edit > Paste, right-click, a
+    /// drop; the field editor knows it, as in the capture panel): true when
+    /// the field then holds a link, and the view asks for a fetch.
+    public mutating func paste(_ new: String) -> Bool {
+        setText(new)
+        return url != nil
     }
 
     /// Get Page Title is shown: titles are fetched, the field is a public

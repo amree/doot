@@ -4,8 +4,11 @@ import Foundation
 /// handled on the list only, never while a card or a popover is open, never
 /// with Command, Option or Control. They are not menu key equivalents, so a
 /// text field always gets its letters, and the capture panel never sees them.
-/// Matched on the character typed, so ⇧D is "D" and `?` and `#` work on any
-/// layout that types them. G then I, E or X within a second goes to a view.
+/// Matched on the character typed, so ⇧D is "D" and `?` and `#` work where
+/// the layout types them without Option (# is ⌥3 on a British layout, which
+/// the Option rule blocks: known). On a non-Latin input source a letter is
+/// read from its key's place (`CaptureKeys.latin`). G then I, E or X within
+/// a second goes to a view.
 public struct ListKeys: Equatable, Sendable {
     public enum Command: Equatable, Sendable {
         case toggleDone, down, up, dueToday, datePopover, openLink, statusPopover, newTask, search, shortcuts, recover
@@ -13,6 +16,9 @@ public struct ListKeys: Equatable, Sendable {
         case show(ViewKind)
         /// G alone: waiting for the second key.
         case prefix
+        /// A held-down repeat of a key that is not movement: swallowed, so
+        /// holding Space or S does not toggle or reopen again and again.
+        case ignore
     }
 
     /// How long G waits for its second key.
@@ -22,11 +28,22 @@ public struct ListKeys: Equatable, Sendable {
 
     public init() {}
 
-    /// One key press on the list. `characters` as typed (with Shift's
-    /// effect); `shift` and `other` (Command, Option, Control) from the
-    /// event. nil = leave it to the list (arrows, type-to-select).
-    public mutating func press(_ characters: String, shift: Bool = false, other: Bool = false, editing: Bool,
-                               popover: Bool, now: Date) -> Command? {
+    /// One key press on the list. `characters` as typed (Shift is in them:
+    /// "D", "?"); `other` is Command, Option or Control; `keyCode` reads a
+    /// letter on a non-Latin layout; `isRepeat` a key held down, which only
+    /// J and K act on (the arrows are the list's own). nil = leave it to the
+    /// list (arrows, type-to-select).
+    public mutating func press(_ characters: String, keyCode: UInt16? = nil, other: Bool = false, isRepeat: Bool = false,
+                               editing: Bool, popover: Bool, now: Date) -> Command? {
+        var characters = characters
+        if !characters.unicodeScalars.allSatisfy(\.isASCII), let code = keyCode, let letter = CaptureKeys.latin[code] {
+            characters = letter
+        }
+        if isRepeat {
+            guard !editing, !popover, !other else { return nil }
+            if let c = Self.single[characters], c == .down || c == .up { return c }
+            return Self.single[characters] != nil || characters == "g" ? .ignore : nil
+        }
         let waiting = pendingG.map { now.timeIntervalSince($0) <= Self.prefixTimeout } ?? false
         pendingG = nil
         guard !editing, !popover, !other, characters.count == 1 else { return nil }
@@ -47,6 +64,9 @@ public struct ListKeys: Equatable, Sendable {
         "s": .statusPopover, "c": .newTask, "/": .search, "?": .shortcuts, "#": .recover,
     ]
 
+    /// A menu chord (any Command key) cancels a waiting G.
+    public mutating func cancelPrefix() { pendingG = nil }
+
     /// ← goes from the list to the sidebar (RESEARCH Part 2, 2), unless a
     /// card or the popover is open (its field takes the arrow).
     public static func leftGoesToSidebar(editing: Bool, popover: Bool) -> Bool {
@@ -56,8 +76,9 @@ public struct ListKeys: Equatable, Sendable {
     /// ⌘K is a second key for Search (Linear's command menu; DECISIONS
     /// 2026-12-14), handled before the menus in the main window only: the
     /// capture panel swallows it as before.
-    public static func isSearchAlias(command: Bool, shift: Bool, option: Bool, control: Bool, characters: String?) -> Bool {
-        command && !shift && !option && !control && characters?.lowercased() == "k"
+    public static func isSearchAlias(command: Bool, shift: Bool, option: Bool, control: Bool, characters: String?,
+                                     keyCode: UInt16 = 40) -> Bool {
+        command && !shift && !option && !control && CaptureKeys.key(characters: characters, keyCode: keyCode) == "k"
     }
 }
 
@@ -109,8 +130,16 @@ public enum CaptureKeys {
     public static func key(characters: String?, keyCode: UInt16) -> String? {
         let chars = characters?.lowercased()
         if let chars, chars.unicodeScalars.allSatisfy(\.isASCII) { return chars }
-        return [7: "x", 8: "c", 9: "v", 0: "a", 6: "z", 49: " "][Int(keyCode)]
+        return latin[keyCode]
     }
+
+    /// The letters by their place on a US keyboard (ANSI key codes), for
+    /// non-Latin input sources; also the list's bare keys and ⌘K.
+    static let latin: [UInt16: String] = [
+        0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v", 11: "b", 12: "q", 13: "w",
+        14: "e", 15: "r", 16: "y", 17: "t", 31: "o", 32: "u", 34: "i", 35: "p", 37: "l", 38: "j", 40: "k", 45: "n",
+        46: "m", 49: " ",
+    ]
 
     /// nil = not a Command key: the panel hands it on as usual.
     /// `characters` is the event's characters ignoring modifiers.

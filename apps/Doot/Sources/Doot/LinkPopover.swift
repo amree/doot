@@ -11,7 +11,10 @@ import SwiftUI
 struct LinkPopover: View {
     let model: ListModel
     @State private var state: LinkPopoverState
-    @FocusState private var focused: Bool
+    /// The URL field, focused with its text selected once on screen.
+    @State private var field: NSTextField?
+    /// The title fetch under way: cancelled when the popover closes.
+    @State private var fetch: Task<Void, Never>?
 
     init(model: ListModel) {
         self.model = model
@@ -21,11 +24,17 @@ struct LinkPopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("https://…", text: Binding(get: { state.text }, set: { if state.setText($0) { fetchTitle() } }))
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
-                .accessibilityLabel("Link")
-                .onSubmit { finish(state.submit()) }
+            // The draft field: its editor knows a paste action (⌘V, Edit >
+            // Paste, right-click, a drop), the only edit that fetches.
+            DraftField(text: state.text, label: "Link", font: .systemFont(ofSize: 13), actions: DraftFieldActions(
+                text: { state.setText($0) },
+                paste: { _, after, _ in if state.paste(after) { fetchTitle() } },
+                submit: { _ in finish(state.submit()) },
+                cancel: { model.linkPopoverID = nil },
+                removeChip: {}), plain: true, placeholder: "https://…", made: { f in DispatchQueue.main.async { field = f } })
+                .padding(.horizontal, 6)
+                .frame(height: 24)
+                .background(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
             if let message = state.message {
                 Text(message).font(.caption).foregroundStyle(Color.overdue)
             }
@@ -57,16 +66,27 @@ struct LinkPopover: View {
         // Focus set as the popover appears is often dropped; set it once on
         // screen. The text is selected, so typing replaces it.
         .task {
-            await Task.yield()
-            focused = true
-            DispatchQueue.main.async { NSApp.keyWindow?.firstResponder.flatMap { $0 as? NSTextView }?.selectAll(nil) }
+            // The field and its window arrive a moment after the popover.
+            for _ in 0..<20 {
+                if let field, let window = field.window {
+                    window.makeFirstResponder(field)
+                    field.currentEditor()?.selectAll(nil)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
         }
+        .onDisappear { fetch?.cancel() }
     }
 
     /// After a paste or Get Page Title, with Fetch Link Titles on.
     private func fetchTitle() {
         guard let request = state.fetchRequest(enabled: Links.fetchEnabled) else { return }
-        Task { @MainActor in state.fetched(request, await Links.fetch(request.url)) }
+        fetch?.cancel()
+        fetch = Task { @MainActor in
+            let result = await Links.fetch(request.url)
+            state.fetched(request, Task.isCancelled ? nil : result)
+        }
     }
 
     private func finish(_ submit: LinkPopoverState.Submit) {
