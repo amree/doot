@@ -34,6 +34,7 @@ On first launch the window opens on Today. `⌥Space` opens the capture panel fr
 - **Settings:** `⌘,`
   - Capture shortcut: record any shortcut in place of `⌥Space`.
   - Launch at Login.
+  - Show Count on Dock Icon: the Dock icon shows how many tasks are due today or overdue (on by default).
   - Fetch Link Titles: off means no network request is ever made for a link.
   - Appearance: Light, Dark or System.
 - **Keyboard Shortcuts:** `⌘/` opens a window listing every shortcut. Every command is also in the menu bar, and undo and redo cover every change in the main window except a permanent delete.

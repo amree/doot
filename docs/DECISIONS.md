@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (Dock badge; confirmed by the user)
+
+- **The Dock icon shows a count of open tasks due today or overdue** (`DockBadge`): not Done, not deleted, with a due day on or before today. By date only, so an In progress task with no date or a later one is not counted although it shows in Today; the badge says what is due, the Today count says what is in the view. Hidden at 0.
+- **`NSApp.dockTile.badgeLabel`, no notification permission.** The Dock tile's badge is plain AppKit; only a badge set through `UNUserNotificationCenter` needs the user's notification authorization, which Doot never asks for. Not yet seen in a running build (RELEASE, 1.1 hand list).
+- **When it is redrawn** (`DockIcon`): at launch, after every save (`ListModel.save`, which every task change goes through, the capture panel's and undo's too), on the same day-change notifications `ListModel` observes (day change, clock, time zone, coming back to the app), and when the switch flips. It reads the clock through `ListModel.now`, so it never waits for the list's own day change.
+- **A switch, "Show count on Dock icon", default on**, in Settings and as Doot > Show Count on Dock Icon (the switches' keyboard path, RESEARCH Part 2, 4). Launch at Login was in the same request and was dropped by the user.
+
 ## 2026-12-14 (review of manual order; coordinator decisions)
 
 - **A task's hand-made place goes when it leaves its group** (coordinator decision): a new due day (any date change, Reschedule Overdue), the Inbox to Anytime and back (⇧⌘M, a drop on the sidebar) and Recover clear `sortIndex`, so it lands last in its new group by creation time, as before 1.1; undo puts the old key back with the record. A status change keeps it. A never-moved task given a hand-ordered day's date lands by its creation time among that day's tasks (not necessarily last).

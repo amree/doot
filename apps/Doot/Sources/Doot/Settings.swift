@@ -15,6 +15,8 @@ enum Prefs {
     static let fetchLinkTitles = "fetchLinkTitles"
     /// Settings > Appearance: "system", "light" or "dark" (`Appearance`).
     static let appearance = "appearance"
+    /// Settings > Show count on Dock icon (`DockIcon`). Default on.
+    static let showDockBadge = "showDockBadge"
 }
 
 extension Appearance {
@@ -96,11 +98,12 @@ final class LoginItem {
 }
 
 /// One pane (PLAN 8.4, canvas "Settings"): Appearance on one line, as
-/// WorkedEnough has it, then the three rows. The window is titled "Doot
+/// WorkedEnough has it, then the four rows. The window is titled "Doot
 /// Settings" by the system's `Settings` scene.
 struct SettingsView: View {
     @AppStorage(Prefs.fetchLinkTitles) private var fetchLinkTitles = true
     @AppStorage(Prefs.appearance) private var appearance = Appearance.system.rawValue
+    @AppStorage(Prefs.showDockBadge) private var showDockBadge = true
     private let login = LoginItem.shared
 
     var body: some View {
@@ -121,6 +124,10 @@ struct SettingsView: View {
             if login.needsApproval {
                 Button("Open Login Items Settings…") { SMAppService.openSystemSettingsLoginItems() }
             }
+            Toggle(isOn: DockIcon.binding($showDockBadge)) {
+                Text("Show count on Dock icon")
+                Text("Tasks due today and overdue.")
+            }
             Toggle(isOn: $fetchLinkTitles) {
                 Text("Fetch link titles")
                 Text("Titles are fetched directly from the link’s site. Turn off to keep Doot fully offline.")
@@ -133,10 +140,11 @@ struct SettingsView: View {
     }
 }
 
-/// Doot > Launch at Login and Fetch Link Titles: the keyboard path to the two
+/// Doot > Launch at Login, Fetch Link Titles and Show Count on Dock Icon: the keyboard path to the
 /// switches, which are not in the default Tab loop (RESEARCH Part 2, 4).
 struct SettingsCommands: Commands {
     @AppStorage(Prefs.fetchLinkTitles) private var fetchLinkTitles = true
+    @AppStorage(Prefs.showDockBadge) private var showDockBadge = true
     @AppStorage(Prefs.appearance) private var appearance = Appearance.system.rawValue
 
     var body: some Commands {
@@ -145,6 +153,7 @@ struct SettingsCommands: Commands {
         CommandGroup(before: .systemServices) {
             Toggle("Launch at Login", isOn: Binding(get: { LoginItem.shared.isOn }, set: { LoginItem.shared.set($0) }))
             Toggle("Fetch Link Titles", isOn: $fetchLinkTitles)
+            Toggle("Show Count on Dock Icon", isOn: DockIcon.binding($showDockBadge))
         }
         // View > Appearance: the keyboard path to the setting (M6-EXTRAS).
         CommandGroup(after: .sidebar) {

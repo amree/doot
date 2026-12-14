@@ -342,7 +342,7 @@ Empty, with a link on the clipboard:
 
 ### 8.4 Settings
 
-One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, fetch link titles.
+One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, show count on Dock icon (on by default: open tasks due today or overdue on the Dock icon, none at 0; DECISIONS 2026-12-15), fetch link titles.
 
 ### 8.3.1 Notes (M6)
 
@@ -365,7 +365,7 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 
 | Menu | Items |
 |---|---|
-| Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles · Services · Hide Doot, Hide Others, Show All · Quit Doot |
+| Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles, Show Count on Dock Icon · Services · Hide Doot, Hide Others, Show All · Quit Doot |
 | File | New Task `⌘N` · Open Task (Return, handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete `⌘⌫` (Recover in Recently Deleted), Delete Immediately… `⌥⌘⌫`, Empty Recently Deleted… `⇧⌘⌫`, Select All · Find > Search `⌘F` |
 | View | Inbox, Today, Upcoming, Anytime, Done, All, Recently Deleted `⌘1`–`⌘7` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Appearance > System, Light, Dark · Enter Full Screen `⌃⌘F` |
