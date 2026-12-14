@@ -497,7 +497,10 @@ public struct ListState: Equatable, Sendable {
         run(tasks) { s, w in
             var items = s.selectedDeleted(w.tasks)
             guard !items.isEmpty else { return }
-            for i in items.indices { items[i].deletedAt = nil }
+            for i in items.indices {
+                items[i].deletedAt = nil
+                items[i].leaveGroup()
+            }
             s.change(items, name: items.count == 1 ? "Recover Task" : "Recover \(items.count) Tasks", &w)
         }
     }
@@ -592,7 +595,7 @@ public struct ListState: Equatable, Sendable {
             let day = CalendarDay(s.today, calendar: s.calendar)
             var items = w.tasks.filter { ViewRules.isOverdue(s.info($0), now: s.today, calendar: s.calendar) }
             guard !items.isEmpty else { return }
-            for i in items.indices { items[i].due = day }
+            for i in items.indices { items[i].setDue(day) }
             s.change(items, name: "Reschedule Overdue", &w)
         }
     }
@@ -727,7 +730,7 @@ public struct ListState: Equatable, Sendable {
     /// Deleted (by completion and deletion time), not in search results,
     /// not while a card is open or a sheet is up.
     public var canReorder: Bool {
-        view != .done && view != .deleted && !isSearching && editor == nil && pending == nil
+        view != .done && view != .deleted && !isSearching && editor == nil && pending == nil && !popoverOpen
     }
 
     /// A drag within a section (List's move): the rows at `from` go before
@@ -800,6 +803,7 @@ public struct ListState: Equatable, Sendable {
         }
         change(updated, name: "Move", &w)
         selection = movingSet
+        w.select = movingSet
     }
 
     // MARK: Inbox and Anytime
@@ -855,6 +859,7 @@ public struct ListState: Equatable, Sendable {
             guard !items.isEmpty else { return }
             for i in items.indices {
                 (items[i].due, items[i].leftInbox) = (nil, sorted)
+                items[i].leaveGroup()
                 s.keptNew[items[i].id] = nil
             }
             s.change(items, name: "Move to \(dest.title)", &w)
@@ -877,6 +882,12 @@ public struct ListState: Equatable, Sendable {
                 case .discardNew(let record, let draft): s.discardNew(record, draft: draft, name: step.name, &w)
                 case .draft(let id, let draft): s.restoreDraft(id, draft, name: step.name, &w)
                 }
+            }
+            // A "Move": the moved rows only, not the day's group it renumbered.
+            if let only = step.select {
+                w.select = only
+                let shown = only.intersection(s.rows(w.tasks))
+                if !shown.isEmpty { s.selection = shown }
             }
         }
     }
@@ -904,6 +915,8 @@ public struct ListState: Equatable, Sendable {
         var parts: [UndoStep.Part] = []
         var name = ""
         var reopen: Editor?
+        /// What undo and redo of this step select (`UndoStep.select`).
+        var select: Set<UUID>?
 
         func record(_ id: UUID) -> TaskRecord? { tasks.first { $0.id == id } }
 
@@ -927,7 +940,8 @@ public struct ListState: Equatable, Sendable {
         // A popover whose row went away (a discarded new task, a delete)
         // closes, so the window is never left waiting on one that is not shown.
         if let id = popoverID, w.record(id)?.isDeleted != false { closePopovers() }
-        return ListEffect(changes: w.changes, undo: w.parts.isEmpty ? nil : UndoStep(name: w.name, parts: w.parts),
+        return ListEffect(changes: w.changes,
+                          undo: w.parts.isEmpty ? nil : UndoStep(name: w.name, parts: w.parts, select: w.select),
                           reopen: w.reopen)
     }
 

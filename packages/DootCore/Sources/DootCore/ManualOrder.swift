@@ -8,16 +8,20 @@ import Foundation
 public enum ManualOrder {
     /// The smallest step between two keys before the group is renumbered.
     /// Keys are about 8e8 (seconds), where a Double still resolves ~1e-7.
-    public static let minimumStep = 1e-3
+    public static let minimumStep = 1e-5
+    /// The step for keys put at an end of a group, or renumbered: small, so
+    /// a moved row's key stays below a task created a moment later (which
+    /// must land after it, last), but far above `minimumStep`.
+    public static let endStep = 1e-3
 
     /// Keys for `count` tasks put after `lower` and before `upper` (nil: an
     /// end of the group), in order; nil when they no longer fit.
     public static func keys(count: Int, after lower: Double?, before upper: Double?) -> [Double]? {
         guard count > 0 else { return [] }
         switch (lower, upper) {
-        case (nil, nil): return (0..<count).map(Double.init)
-        case (let l?, nil): return (1...count).map { l + Double($0) }
-        case (nil, let u?): return (1...count).map { u - Double(count + 1 - $0) }
+        case (nil, nil): return (0..<count).map { Double($0) * endStep }
+        case (let l?, nil): return (1...count).map { l + Double($0) * endStep }
+        case (nil, let u?): return (1...count).map { u - Double(count + 1 - $0) * endStep }
         case (let l?, let u?):
             let step = (u - l) / Double(count + 1)
             guard step >= minimumStep else { return nil }
@@ -25,8 +29,8 @@ public enum ManualOrder {
         }
     }
 
-    /// A whole group renumbered in its new order, one apart, from `base`.
+    /// A whole group renumbered in its new order, `endStep` apart, from `base`.
     public static func renumbered(_ count: Int, from base: Double) -> [Double] {
-        (0..<count).map { base + Double($0) }
+        (0..<count).map { base + Double($0) * endStep }
     }
 }

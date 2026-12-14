@@ -39,11 +39,19 @@ public struct TaskRecord: Identifiable, Equatable, Sendable {
     public var isDeleted: Bool { deletedAt != nil }
 
     /// A date given or taken away: the task has been sorted, so without a
-    /// date it is in Anytime, never back in the Inbox.
+    /// date it is in Anytime, never back in the Inbox. Another day is
+    /// another group: its hand-made place goes (`leaveGroup`).
     public mutating func setDue(_ day: CalendarDay?) {
         if day != nil || due != nil { leftInbox = true }
+        if day != due { leaveGroup() }
         due = day
     }
+
+    /// The task leaves the group its manual order was made in (a new due
+    /// day, Inbox to Anytime and back, Recover): it lands last there, by
+    /// creation time, as before manual order (coordinator decision,
+    /// 2026-12-14). Undo puts the old key back with the record.
+    public mutating func leaveGroup() { sortIndex = nil }
 
     public mutating func setStatus(_ new: Status, now: Date) {
         guard new != status else { return }
@@ -85,8 +93,13 @@ public struct UndoStep: Equatable, Sendable {
         case draft(UUID, CaptureDraft)
     }
 
-    public init(name: String, parts: [Part]) {
-        (self.name, self.parts) = (name, parts)
+    /// The rows undo and redo select (a "Move" step: only the moved rows,
+    /// though a renumbering wrote the whole day's group); nil: every row the
+    /// step touched.
+    public var select: Set<UUID>?
+
+    public init(name: String, parts: [Part], select: Set<UUID>? = nil) {
+        (self.name, self.parts, self.select) = (name, parts, select)
     }
 
     /// Every task this step names: the purge leaves these alone, so no undo

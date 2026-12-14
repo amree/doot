@@ -8,16 +8,19 @@ import Testing
     @Test func keysBetweenAndAtTheEnds() {
         #expect(ManualOrder.keys(count: 1, after: 10, before: 20) == [15])
         #expect(ManualOrder.keys(count: 3, after: 0, before: 4) == [1, 2, 3])
-        #expect(ManualOrder.keys(count: 2, after: 10, before: nil) == [11, 12])
-        #expect(ManualOrder.keys(count: 2, after: nil, before: 10) == [8, 9])
-        #expect(ManualOrder.keys(count: 2, after: nil, before: nil) == [0, 1])
+        // At an end: `endStep` apart, so a task created a moment later still lands last.
+        let e = ManualOrder.endStep
+        #expect(ManualOrder.keys(count: 2, after: 10, before: nil) == [10 + e, 10 + 2 * e])
+        #expect(ManualOrder.keys(count: 2, after: nil, before: 10) == [10 - 2 * e, 10 - e])
+        // Unreachable from a move (a move always has a neighbour in its group); pinned.
+        #expect(ManualOrder.keys(count: 2, after: nil, before: nil) == [0, e])
         #expect(ManualOrder.keys(count: 0, after: 1, before: 2) == [])
     }
 
     @Test func tooSmallAGapAsksForRenumbering() {
-        #expect(ManualOrder.keys(count: 1, after: 10, before: 10.001) == nil)
+        #expect(ManualOrder.keys(count: 1, after: 10, before: 10.00001) == nil)
         #expect(ManualOrder.keys(count: 1, after: 10, before: 10.004).map { abs($0[0] - 10.002) < 1e-9 } == true)
-        #expect(ManualOrder.renumbered(3, from: 5) == [5, 6, 7])
+        #expect(ManualOrder.renumbered(3, from: 5) == [5, 5 + ManualOrder.endStep, 5 + 2 * ManualOrder.endStep])
     }
 
     @Test func orderKeyFallsBackToCreationTime() {
@@ -168,7 +171,7 @@ import Testing
     @Test func renumberingWhenTheGapIsGone() {
         var h = Harness(seed: false)
         let t = h.clock
-        h.tasks = (0..<3).map { TaskRecord(title: "T\($0)", createdAt: t, sortIndex: Double($0) * 0.0005) }
+        h.tasks = (0..<3).map { TaskRecord(title: "T\($0)", createdAt: t, sortIndex: Double($0) * 0.00001) }
         h.show(.inbox)
         h.run { $0.reorder(.plain, from: [2], to: 1, $1) }
         #expect(h.rows == ["T0", "T2", "T1"])
@@ -182,5 +185,127 @@ import Testing
         h.show(.all)
         h.run { $0.reorder(.view(.inbox), from: [2], to: 0, $1) }
         #expect(h.rows(.inbox).first == "Call the bank")
+    }
+
+    /// Review 1: undo and redo of a renumbering move select only the moved row.
+    @Test func undoOfARenumberingMoveSelectsTheMovedRow() {
+        var h = Harness(seed: false)
+        let t = h.clock
+        h.tasks = (0..<3).map { TaskRecord(title: "T\($0)", createdAt: t, sortIndex: Double($0) * 0.00001) }
+        h.show(.inbox)
+        h.run { $0.reorder(.plain, from: [2], to: 1, $1) }
+        #expect(h.tasks.allSatisfy { $0.sortIndex != nil })
+        h.select("T0")
+        h.undo()
+        #expect(h.selected == ["T2"])
+        h.redo()
+        #expect(h.selected == ["T2"])
+    }
+
+    /// Review 2: a task's hand-made place goes when it leaves its group.
+    @Test func leavingTheGroupForgetsThePlace() {
+        var h = Harness()
+        h.show(.inbox)
+        h.run { $0.reorder(.plain, from: [2], to: 0, $1) }
+        #expect(h.record("Call the bank")?.sortIndex != nil)
+        // To Anytime: it lands last there (alone here), by creation time.
+        h.select("Call the bank")
+        h.move()
+        #expect(h.record("Call the bank")?.sortIndex == nil)
+        h.undo()
+        #expect(h.record("Call the bank")?.sortIndex != nil)
+        // A date.
+        h.select("Call the bank")
+        h.dueToday()
+        #expect(h.record("Call the bank")?.sortIndex == nil)
+        h.undo()
+        #expect(h.record("Call the bank")?.sortIndex != nil)
+        // Recover.
+        h.select("Call the bank")
+        h.delete()
+        h.show(.deleted)
+        h.select("Call the bank")
+        h.recover()
+        #expect(h.record("Call the bank")?.sortIndex == nil)
+    }
+
+    @Test func rescheduleForgetsThePlaceToo() {
+        var h = Harness(seed: false)
+        let t = h.clock
+        h.tasks = [TaskRecord(title: "Late", due: h.day(2026, 12, 8), createdAt: t, sortIndex: 3)]
+        h.reschedule()
+        #expect(h.record("Late")?.sortIndex == nil)
+    }
+
+    /// Review 3: a block moved to the end stays above a task created a second later.
+    @Test func aBlockMovedToTheEndStaysBeforeANewTask() {
+        var h = Harness(seed: false)
+        let t = h.clock
+        h.tasks = (0..<3).map { TaskRecord(title: "T\($0)", createdAt: t + Double($0)) }
+        h.show(.inbox)
+        h.run { $0.reorder(.plain, from: [0, 1], to: 3, $1) }
+        #expect(h.rows == ["T2", "T0", "T1"])
+        h.tasks.append(TaskRecord(title: "New", createdAt: t + 3))
+        #expect(h.rows == ["T2", "T0", "T1", "New"])
+    }
+
+    /// Review 5: each guard on its own.
+    @Test func twoDaysInOneMoveAreRefused() {
+        var h = Harness(seed: false)
+        let t = h.clock
+        let d14 = h.day(2026, 12, 14), d16 = h.day(2026, 12, 16)
+        h.tasks = [TaskRecord(title: "A", due: d14, createdAt: t), TaskRecord(title: "B", due: d14, createdAt: t + 1),
+                   TaskRecord(title: "C", due: d16, createdAt: t + 2)]
+        h.show(.upcoming)
+        // B (14) and C (16) to the top, beside A (14): refused for the two days.
+        h.run { $0.reorder(.upcoming(.nextWeek), from: [1, 2], to: 0, $1) }
+        #expect(h.undos.isEmpty)
+        #expect(h.rows == ["A", "B", "C"])
+    }
+
+    @Test func aScatteredSelectionDoesNotMove() {
+        var h = Harness(numbered: 4)
+        h.show(.inbox)
+        h.select("Task 2", "Task 4")
+        h.run { $0.shift(by: -1, $1) }
+        #expect(h.undos.isEmpty)
+    }
+
+    @Test func aSelectionInTwoSectionsDoesNotMove() {
+        var h = Harness()
+        h.select("Send November invoice", "Reply to landlord about renewal")
+        h.run { $0.shift(by: 1, $1) }
+        #expect(h.undos.isEmpty)
+    }
+
+    @Test func eachPlaceWithNoOrderOnItsOwn() {
+        var h = Harness()
+        #expect(h.state.canReorder)
+        h.show(.done)
+        #expect(!h.state.canReorder)
+        h.show(.deleted)
+        #expect(!h.state.canReorder)
+        h.show(.inbox)
+        #expect(h.state.canReorder)
+        h.run { $0.setQuery("bank", $1) }
+        #expect(!h.state.canReorder)
+        h.run { $0.endSearch($1) }
+        h.popover()
+        #expect(!h.state.canReorder)
+        h.state.datePopoverID = nil
+        h.open()
+        #expect(!h.state.canReorder)
+        #expect(!MenuState(popover: true, canMoveUp: true).moveUpEnabled)
+        #expect(!MenuState(confirming: true, canMoveDown: true).moveDownEnabled)
+        #expect(MenuState(canMoveUp: true).moveUpEnabled)
+    }
+
+    @Test func searchFollowsTheHandMadeOrder() {
+        var h = Harness()
+        h.show(.inbox)
+        h.run { $0.reorder(.plain, from: [2], to: 0, $1) }
+        h.run { $0.setQuery("a", $1) }
+        let undated = h.rows.filter { ["Call the bank", "acme/api#42 Crash on launch", "Slack message (acme)"].contains($0) }
+        #expect(undated.first == "Call the bank")
     }
 }

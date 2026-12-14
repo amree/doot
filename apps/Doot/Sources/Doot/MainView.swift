@@ -330,6 +330,12 @@ struct TaskList: View {
             // Every key press reaches `ListKeys`, which matches the typed
             // character (⇧D, ?, #) and keeps the G prefix; arrows and the
             // rest go on to the list.
+            // ⌥⌘↑ ⌥⌘↓ are Move Up / Move Down (menu items). Off at a group's
+            // edge, the key would reach the list and move the selection: it
+            // stops here instead, so the selection never moves.
+            .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
+                press.modifiers.isSuperset(of: [.command, .option]) ? .handled : .ignored
+            }
             // Held keys repeat: J and K keep moving, the others do not fire again.
             .onKeyPress(phases: [.down, .repeat]) { press in
                 let other = !press.modifiers.isDisjoint(with: [.command, .option, .control])
