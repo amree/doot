@@ -332,7 +332,7 @@ Hard spots in one list: the title field of an open card inside a `List`, the pop
 **VoiceOver**
 
 - A row is one element: "Send November invoice, to do, due today". Add "has link" when it has one. Overdue reads "2 days late".
-- The status circle is not a separate stop. Its actions are custom actions on the row (`accessibilityAction(named:)`): Mark as done, Mark in progress, Set deadline, Open link, Delete.
+- The status circle is not a separate stop. Its actions are custom actions on the row (`accessibilityAction(named:)`): Mark as done, Mark in progress, Set deadline, Add link or Edit link (the link popover, 1.1), Open link (with a link), Delete.
 - Section headers get the header trait so the rotor can jump between days.
 - Sidebar rows read label and count: "Today, 4 tasks".
 - Chips read "Deadline, Friday 11 December, remove button".

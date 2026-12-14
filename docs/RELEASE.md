@@ -21,7 +21,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ### Verified
 
-- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, Todo only, off on a new card, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 509 core tests and 2 app tests (the mapping test covers `leftInbox`).
+- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, Todo only, off on a new card, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 517 core tests and 2 app tests (the mapping test covers `leftInbox`).
 - [x] `make build`, `make xcbuild`, and `make preflight` on `make app APP=<scratch>` pass, with an "Unreleased" section in CHANGELOG (preflight reads the newest numbered heading). MARKETING_VERSION is still 1.0.0.
 - [x] Drive scripts updated in text for the new keys (`views.drive` walks ⌘1–⌘7, Done ⌘5, Recently Deleted ⌘7); **not run**.
 
@@ -34,7 +34,8 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] Going back to a 1.0 build on a store 1.1 has opened: SwiftData may drop `leftInbox`, and Anytime tasks would be back in the Inbox. Test on a copy of the store.
 - [ ] The sidebar's three groups and symbols (`square.stack`, `list.bullet`) in light and dark; ⌘1–⌘7, ⌘} ⌘{ and the View menu agree.
 - [ ] **Linear's keys** (none run): ⌘K opens Search from the list and from an open card, and does nothing in the capture panel or Settings; ⌥⌘1/2/3; S and ⇧⌘S open the status popover (1 2 3, ↓ ↑ Return, Esc) on a row, two rows and the card's chip; the circle still toggles Done; ⌘D, D and ⇧D open the date popover, ⇧⌘D clears; G I, G E, G X (and G then T still sets today); C, /, ?, #; ⌘C on rows then paste into TextEdit (title, link below), ⌘C in a card's title copies the text, ⌥⌘C; type-to-select and the arrows in the list still work; none of the bare letters type into the capture panel's field wrongly. On a non-US layout: ? and #.
-- [ ] **Link popover**: ⌘L on a row and on an open card; click the card's link chip ("Add link" when empty) and a row's host label; the field is focused with its text selected; Return saves, Esc cancels, an emptied field removes, Remove Link, Open; "example.com" shows the inline message; with Fetch Link Titles on, "Use title: …" appears for a public page and renames in one ⌘Z step (also with the card open: closing keeps the new title); off, nothing is fetched (`nettop`). ⌘L is off for two selected rows, a ⌘N card, Recently Deleted. VoiceOver: the chips ("Link, …", "Add link") and the row's "Add link" / "Edit link" / "Open link" actions.
+- [ ] **Link popover**: ⌘L on a row and on an open card; click the card's link chip ("Add link" when empty) and a row's host label; with a card open, another row's host closes the card first; the field is focused with its text selected; Return saves, Esc cancels, an emptied field removes, Remove Link, Open; "example.com" shows the inline message; ⌘↩ in the field does not close the card; **with Fetch Link Titles on, `nettop` shows no request on opening the popover or while typing a link, one after pasting a link or pressing Get Page Title**; "Use title: …" renames in one ⌘Z step (also with the card open: closing keeps the new title, and ⌘Z then ⌘↩ keeps the old one); off, nothing is fetched and Get Page Title is not shown.
+- [ ] **Privacy text for 1.1 (a person, for the site and the review)**: `web/privacy.html` line 76 and `docs/appstore/REVIEW_NOTES.md` (the reviewer note's "pasted, or typed and followed by a space") gain the link popover's case: a page is also fetched when a link is pasted into a task's link popover or its Get Page Title button is pressed; never on opening it or while typing. Not changed now (1.0 is live). ⌘L is off for two selected rows, a ⌘N card, Recently Deleted. VoiceOver: the chips ("Link, …", "Add link") and the row's "Add link" / "Edit link" / "Open link" actions.
 - [ ] The 1.1 listing lines in docs/appstore/LISTING.md ("Draft for 1.1") and new screenshots before submitting 1.1.
 - [ ] **Do not run `make site` until 1.1 is approved**: `web/shortcuts.html` is already regenerated for 1.1 and would publish Done `⌘5`, Recently Deleted `⌘7` and `⇧⌘M` to 1.0 users. Before that deploy, change by hand `web/index.html` lines 161–165 (the view list: "Everything without a date", Done `⌘4`, Recently Deleted `⌘5`, no Anytime or All) and `web/support.html` line 74 (Recently Deleted `⌘5`).
 
@@ -169,7 +170,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] **A real fetch** in the sandboxed build (`make app`): paste a public GitHub issue link; the title changes within a second or two. Watch connections with the setting on and off (`nettop -p <pid>` or a proxy) to confirm one host chain per paste and none when off, before the listing's wording is final (review appstore must-fix 2).
 - [ ] **A new task kept in place** (user decision): "call bank fri" in the Inbox stays grey with "Fri" until you switch views.
 - [ ] **Losing focus keeps the capture**: type in the panel, click another app, press ⌥Space again: the text is back. Esc empties it.
-- [ ] **Clicking** the host on a row or the link chip on a card opens the link in the browser; Open Link in the context menu only on rows with a link.
+- [ ] **Clicking** the host on a row or the link chip on a card opens the link popover since 1.1 (⌘O and its Open button open the link in the browser); Open Link in the context menu only on rows with a link.
 - [ ] **VoiceOver** reads the link chip ("Link, …, remove") and announces "Added: …" after ⇧Return.
 
 ## M4.5 fix round (review fixes and user feedback, 2026-12-10)
@@ -319,7 +320,7 @@ No feature changed. The main window's commands and undo (`ListState`), the captu
 - [x] **Redo with `⇧⌘Z`.** Checked by drive in M2 (`status.drive`) once shifted shortcuts were sent through `CGEvent`; a real key press is still on the M2 list.
 - [ ] **Menus opened with the mouse** show the right enabled state and "Undo Delete Task"-style names.
 - [ ] **Tasks survive a relaunch of the sandboxed build** (`make open`, add a task, quit, reopen). Only the unsandboxed debug build was checked, on a scratch store.
-- [ ] **Clicking**: the status circle toggles Done, double-click opens a row, the host opens the link, clicking away from an open title keeps it.
+- [ ] **Clicking**: the status circle toggles Done, double-click opens a row, the host opens the link popover (1.1; ⌘O opens the link), clicking away from an open title keeps it.
 - [ ] **VoiceOver** reads a row as one element ("Call the bank, to do, has link") with Mark as done and Delete actions.
 - [ ] **Delete from the right-click menu or VoiceOver while a new task is open** deletes the row asked for and keeps the new one (review should-fix 7; fixed by reading the code, drive cannot open a context menu).
 - [ ] **Increase Contrast**: the grey metadata colour switches to the label colour.

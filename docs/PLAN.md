@@ -124,13 +124,13 @@ Sidebar, in order and in three groups: **Inbox** | **Today, Upcoming, Anytime** 
 
 Every property of a task (status, date, link; the note is the card's body, not a property) is handled the same way. Other sections point here; DECISIONS 2026-12-14 has the reasons and the gaps.
 
-1. **Chip.** The open card always shows it; with no value it is an "Add …" placeholder chip ("Add date", "Add link"). Clicking the chip opens the property's popover.
+1. **Chip.** The open card of a saved task always shows it; with no value it is an "Add …" placeholder chip ("Add date", "Add link"). Clicking the chip opens the property's popover. A ⌘N card shows only the chips its draft has (a typed date, a pasted link), as the capture panel does: a listed gap.
 2. **Popover.** A small editor: Return saves, Esc cancels, the value can be cleared from it, each change is one undo step.
 3. **One key.** A menu command (Task menu, with a ⌘ chord) opens the same popover from a selected row or the open card, and the row's context menu has it too. Bare letter keys come with the Linear shortcut round.
 4. **Text shortcuts only while creating.** Typed dates and pasted links fill properties in the capture panel and a ⌘N card only; editing a saved task's title never changes its properties.
-5. **On a closed row** the value shows, and clicking it does what the chip does.
+5. **On a closed row** the value shows (unless the section header already says it, as a date under Today or a Done day), and clicking it does what the chip does. The status circle is the one exception: it toggles Done (the Mac checkbox).
 
-The link is the first property built to it: chip, the link popover (URL field, Remove Link, Open, "Use title: …" from the page when Fetch Link Titles is on), Task > Edit Link… `⌘L` for exactly one saved task, "Add Link…" / "Edit Link…" in the context menu, the host label on a row opens the popover; ⌘O (and O) still open the link itself. The ⌘N card keeps its draft link chip. The date follows it (its empty chip reads "Add date" since this round). Status follows it since the Linear round (the chip and S / ⇧⌘S open the status popover; the row's circle stays a Done toggle on purpose). Move is not aligned yet (DECISIONS 2026-12-14).
+The link is the first property built to it: chip, the link popover (URL field, Remove Link, Open, Get Page Title and then "Use title: …" when Fetch Link Titles is on; a page is fetched only for a pasted link or that button), Task > Edit Link… `⌘L` for exactly one saved task, "Add Link…" / "Edit Link…" in the context menu, the host label on a row opens the popover; ⌘O (and O) still open the link itself. The ⌘N card keeps its draft link chip. The date follows it (its empty chip reads "Add date" since this round). Status follows it since the Linear round (the chip and S / ⇧⌘S open the status popover; the row's circle stays a Done toggle on purpose). Move is not aligned yet (DECISIONS 2026-12-14).
 
 ## 4. Capture mechanisms
 
