@@ -195,6 +195,7 @@ Scope: G = global, M = main window (any focus), L = task list focused and not ed
 | Move to Anytime / Move to Inbox | `⇧⌘M` | M | Task menu, one item that toggles (Things' Move is `⇧⌘M`; no clash in this map or the system's: `⌘M` minimises, `⇧⌘M` is free). In the Inbox it moves the selection to Anytime, in Anytime back to the Inbox; in All it toggles undated tasks. Off elsewhere and during a search. Dragging rows onto the Inbox or Anytime sidebar item does the same (1.1). |
 | Reschedule overdue to today | `⇧⌘R` | M | Same as the Reschedule button. Enabled only when something is overdue. |
 | Open link | `⌘O` (`O`) | M | Disabled when the task has no link. |
+| Edit link… | `⌘L` | M | Task menu (1.1, the property standard, PLAN 3.5): opens the link popover on the open card or the one selected row; off for a multi-selection, a new task's card, Recently Deleted, under a popover or a sheet. `⌘L` was free: nothing in this map, no standard menu item, and no text-field binding on macOS (Safari's "Open Location" is app-specific). As a menu equivalent it reaches an open card too, which is wanted. The bare-letter alias comes with the shortcut round. |
 | Copy | `⌘C` | L | Title, and the link on a second line. |
 | Delete | `⌫` or `⌘⌫` | L | Edit menu "Delete": to Recently Deleted. No confirmation; undo instead. Only from the list: a text field with the keys takes `⌘⌫` (and `⇧⌘⌫`, `⌥⌘⌫`) itself (2026-12-10). |
 | Undo / Redo | `⌘Z` / `⇧⌘Z` | M | Covers delete, recover, status, date, title, reschedule and create. Not Delete Immediately or Empty, which clear it. |
@@ -220,6 +221,7 @@ Space, `P`, `T`, `D`, `O`, Return and the Task menu do nothing on a deleted task
 | Change status | `⌘K`, `⇧⌘K`, `⌥⌘K` | E | The status chip is a button, so Tab does not reach it by default; the menu commands act on the open task. |
 | Change date | `⇧⌘D`, `⌘T`, `⇧⌘T`, `⇧⌘I` | E | `⇧⌘D` opens the popover anchored to the date chip. |
 | Open link | `⌘O` | E | |
+| Edit link | `⌘L`, or a click on the link chip | E | The link popover; Return saves, Esc cancels. |
 | Close | `⌘↩` | E | Closes and keeps the changes (PLAN.md 8.2). `⌘Z` after closing reverts them. The row stays selected. |
 | Close and revert | `Esc` | E | Decided 2026-12-10, no confirmation: a new, never-saved task is discarded (with text, `⌘Z` "Undo Discard New Task" brings it back open with the text); an existing title goes back to what it was when the card opened (if it had changed, `⌘Z` "Undo Revert Title" puts the typed title in); with nothing typed it just closes. Status and date changes made in the card stay: each is its own undo step. |
 | Close with Return | Return | E | Suggestion, not in PLAN.md: the title is a single line, so plain Return can close too. |
@@ -288,7 +290,7 @@ Rules that keep bare keys safe:
 | Task open as a card | Return on a row opens it with the title focused. Type; `⌘K` `⇧⌘K` `⌥⌘K` for status; `⇧⌘D` or `⌘T` for the date; `⌘O` for the link; `⌘↩` or `Esc` closes. | Tab also moves from the title to the three chips; Space activates one. | **Yes.** Text fields inside `List` rows have a history of focus bugs on macOS. Show the `TextField` only in the open row and set `@FocusState` one run-loop turn after it appears. Fallback: an `NSTextField` in `NSViewRepresentable`. `⌘↩` needs a menu item (File > Close Task) so it works wherever focus is in the card. **Verify in M1.** |
 | Status circle | Space, `P`, or `⌘K`, `⇧⌘K`, `⌥⌘K`. | Tab does not reach it unless made focusable; not needed. | No, as long as the circle is not the only way. |
 | Status menu (right-click) | Task menu: Mark as Todo, In Progress, Done (`⌥⌘K`, `⇧⌘K`, `⌘K`). | `⌃Return` may open the context menu on the selection. **Verify on 27.** | **Yes.** SwiftUI has no API to open a context menu from a key. Do not rely on it; the Task menu is the keyboard path. |
-| Link on a row | `⌘O` or `O`. | Not needed. | No. |
+| Link on a row | `⌘O` or `O` opens it; `⌘L` edits it (the link popover). | Not needed. | No. The host label opens the popover, anchored at the row's right end. |
 | Due text on a row, date chip in a card (open the popover) | `⇧⌘D` or `D`. | Not needed. | Popover must be anchored to the selected row or the chip, not to the mouse location: keep a "popover item ID" in state and attach `.popover` there. |
 | "Reschedule" button | `⇧⌘R`. | Tab, Space. | No. |
 | Date popover: text field | Focused on open. Type, Return. | Same. | Set focus with `@FocusState` in `onAppear`; **verify** it takes on first open. |

@@ -21,7 +21,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 
 ### Verified
 
-- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, Todo only, off on a new card, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 487 core tests and 2 app tests (the mapping test covers `leftInbox`).
+- [x] Rules in DootCore with Swift Testing: homes (`leftInbox`), All's sections and counts, Move (⇧⌘M) with undo and redo, multi-select, Todo only, off on a new card, the date-sorts rule (and tasks dated before 1.1), new-task defaults per view, capture, Recover, drag's ids and the drop. `make test`: 500 core tests and 2 app tests (the mapping test covers `leftInbox`).
 - [x] `make build`, `make xcbuild`, and `make preflight` on `make app APP=<scratch>` pass, with an "Unreleased" section in CHANGELOG (preflight reads the newest numbered heading). MARKETING_VERSION is still 1.0.0.
 - [x] Drive scripts updated in text for the new keys (`views.drive` walks ⌘1–⌘7, Done ⌘5, Recently Deleted ⌘7); **not run**.
 
@@ -33,6 +33,7 @@ Doot is not released. This file tracks what is built, what a person still has to
 - [ ] Drag (Doot's own drag type, declared in Info.plist): one row and a multi-selection onto Inbox and Anytime in the sidebar; dragging a row into TextEdit gives nothing; text dragged from another app is not accepted; no drag in Done or Recently Deleted; the right-click Move item (the drop highlight, a dated task losing its date, ⌘Z); dragging a row must not break click and ⇧-click selection in the list, and clicking sidebar rows still selects views.
 - [ ] Going back to a 1.0 build on a store 1.1 has opened: SwiftData may drop `leftInbox`, and Anytime tasks would be back in the Inbox. Test on a copy of the store.
 - [ ] The sidebar's three groups and symbols (`square.stack`, `list.bullet`) in light and dark; ⌘1–⌘7, ⌘} ⌘{ and the View menu agree.
+- [ ] **Link popover**: ⌘L on a row and on an open card; click the card's link chip ("Add link" when empty) and a row's host label; the field is focused with its text selected; Return saves, Esc cancels, an emptied field removes, Remove Link, Open; "example.com" shows the inline message; with Fetch Link Titles on, "Use title: …" appears for a public page and renames in one ⌘Z step (also with the card open: closing keeps the new title); off, nothing is fetched (`nettop`). ⌘L is off for two selected rows, a ⌘N card, Recently Deleted. VoiceOver: the chips ("Link, …", "Add link") and the row's "Add link" / "Edit link" / "Open link" actions.
 - [ ] The 1.1 listing lines in docs/appstore/LISTING.md ("Draft for 1.1") and new screenshots before submitting 1.1.
 - [ ] **Do not run `make site` until 1.1 is approved**: `web/shortcuts.html` is already regenerated for 1.1 and would publish Done `⌘5`, Recently Deleted `⌘7` and `⇧⌘M` to 1.0 users. Before that deploy, change by hand `web/index.html` lines 161–165 (the view list: "Everything without a date", Done `⌘4`, Recently Deleted `⌘5`, no Anytime or All) and `web/support.html` line 74 (Recently Deleted `⌘5`).
 

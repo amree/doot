@@ -74,7 +74,7 @@ One model. It is called `TodoItem`, not `Task`, because `Task` collides with Swi
 | `title` | `String` | Always user-editable. |
 | `statusRaw` | `String` | Backs `status`. Stored raw so `#Predicate` can filter on it. |
 | `dueDay` | `Int?` | A calendar day, not an instant: year, month and day stored as yyyymmdd (`CalendarDay` in DootCore). A task due 12 Dec is due 12 Dec in any time zone. `nil` = no date. (Decided 2026-12-10; was "start of day in the user's calendar", which made every date a day early after travelling west.) |
-| `url` | `URL?` | The source link (https, `message://`, `slack://` and so on). Click opens it. |
+| `url` | `URL?` | The source link (https, `message://`, `slack://` and so on). ⌘O opens it; a click on its chip or host label edits it (section 3.5). |
 | `createdAt` | `Date` | Secondary sort key. |
 | `completedAt` | `Date?` | Set when status becomes Done, cleared otherwise. |
 | `note` | `String` | Plain text under the title (M6); "" = none. |
@@ -119,6 +119,18 @@ Sidebar, in order and in three groups: **Inbox** | **Today, Upcoming, Anytime** 
 - **Recently Deleted** (trash symbol, with a count of everything in it), as in Notes, Reminders and Photos. Deleting a task (⌫, ⌘⌫, the menus) moves it here with every field; ⌘Z undoes that. A deleted task is in no other view, count, search or overdue check, and it is read only: no status, date, card or link until it is recovered. Rows are last deleted first and show the days left ("30 days" on the day it was deleted, "1 day" on the last); 30 days after deletion it is purged, at launch or when the calendar day changes (once per day; never on a clock or time zone change), skipping tasks an undo step still names, so the undo history is untouched. **Recover** (⌘⌫ here, as Finder's Put Back; Edit menu, right-click) puts it back in its home view by the rule above, with every field, and the window stays in Recently Deleted (undoable). **Delete Immediately…** (⌫ or ⌥⌘⌫ here, right-click) and **Empty Recently Deleted…** (⇧⌘⌫ from any view, Edit menu, the view's Empty toolbar button) are permanent, after a confirmation sheet naming what goes (Return deletes, Esc cancels); the sheet deletes exactly what it named, every other command waits while it is up, and the undo history is cleared. Search in Recently Deleted ("Search Recently Deleted") finds only deleted tasks; anywhere else it leaves them out. ⌘N there adds to the Inbox. Rules: `RecentlyDeleted`, `ViewRules`, `ListState` in DootCore.
 - **Setting status**: clicking the status circle toggles Done. Every status also has a Task menu command: Mark as Done (Cmd-K), Mark as In Progress (Shift-Cmd-K) and Mark as Todo (Option-Cmd-K). The right-click menu on a row offers the same three. With the list focused, Space toggles Done and P toggles In progress.
 - **Adding inline** ("+ New task" at the bottom of a list) gives the new task a date that keeps it in the view: Inbox and Anytime none, Today today, Upcoming tomorrow (Upcoming's first day). In Done and All it goes to the Inbox (All stays shown). The new task's card is the capture panel's draft (same title field, date chip and key hints; user rule, one implementation): a date typed in the title wins over the view's, and Return then shows the task in its view (DECISIONS, M4.5 review fixes and user feedback).
+
+### 3.5 Properties (the standard, user decision 2026-12-14)
+
+Every property of a task (status, date, link; the note is the card's body, not a property) is handled the same way. Other sections point here; DECISIONS 2026-12-14 has the reasons and the gaps.
+
+1. **Chip.** The open card always shows it; with no value it is an "Add …" placeholder chip ("Add date", "Add link"). Clicking the chip opens the property's popover.
+2. **Popover.** A small editor: Return saves, Esc cancels, the value can be cleared from it, each change is one undo step.
+3. **One key.** A menu command (Task menu, with a ⌘ chord) opens the same popover from a selected row or the open card, and the row's context menu has it too. Bare letter keys come with the Linear shortcut round.
+4. **Text shortcuts only while creating.** Typed dates and pasted links fill properties in the capture panel and a ⌘N card only; editing a saved task's title never changes its properties.
+5. **On a closed row** the value shows, and clicking it does what the chip does.
+
+The link is the first property built to it: chip, the link popover (URL field, Remove Link, Open, "Use title: …" from the page when Fetch Link Titles is on), Task > Edit Link… `⌘L` for exactly one saved task, "Add Link…" / "Edit Link…" in the context menu, the host label on a row opens the popover; ⌘O (and O) still open the link itself. The ⌘N card keeps its draft link chip. The date follows it (its empty chip reads "Add date" since this round). Status and Move are aligned in the shortcut round.
 
 ## 4. Capture mechanisms
 
@@ -273,8 +285,8 @@ Mobbin covers web and iOS apps only, so it has no macOS desktop screens. Coverag
 
 The sketch above shows structure only. The look follows the Things 3 inspiration section: sentence-case section headers with a hairline, day headers as a bold day number plus the weekday, and grey metadata.
 
-- Row: status circle, title, then right-aligned source host (grey, with a link glyph; clickable, opens the link) and due text. Due text appears only where the section header does not already say it. Overdue text is red with a small flag.
-- Return or double-click opens the row in place as a card: the title becomes editable and one line of chips shows the task's status, date and link. The rest of the list dims. Cmd-Return closes it and keeps the changes; Esc closes it and reverts the title (a new task is discarded), and Cmd-Z brings the typed text back. There is no notes field and no separate detail pane. Clicking the date chip, or the due text on a closed row, opens the date popover.
+- Row: status circle, title, then right-aligned source host (grey, with a link glyph; clickable, opens the link popover, section 3.5; ⌘O opens the link) and due text. Due text appears only where the section header does not already say it. Overdue text is red with a small flag.
+- Return or double-click opens the row in place as a card: the title becomes editable and one line of chips shows the task's status, date and link. The rest of the list dims. Cmd-Return closes it and keeps the changes; Esc closes it and reverts the title (a new task is discarded), and Cmd-Z brings the typed text back. There is no notes field and no separate detail pane. Clicking the date chip, or the due text on a closed row, opens the date popover; the link chip (always shown, "Add link" when empty) and the host label open the link popover (section 3.5).
 - Keyboard. The full map, with scopes, lives in RESEARCH.md (Part 2, section 2) and is the source; this is the summary.
   - Views: Cmd-1 to Cmd-7 in sidebar order (Inbox, Today, Upcoming, Anytime, Done, All, Recently Deleted), Cmd-} and Cmd-{ for next and previous view, Cmd-0 shows the main window, Control-Cmd-S hides the sidebar, Cmd-F searches every task (section 8.2.1).
   - List: arrows (or J and K) move, Shift-arrows extend, Cmd-A selects all, Return opens the task as a card, Cmd-N adds a task and opens it.
@@ -282,7 +294,7 @@ The sketch above shows structure only. The look follows the Things 3 inspiration
   - Dates: Shift-Cmd-D (or D) opens the date popover, Cmd-T (or T) due today, Shift-Cmd-T due tomorrow, Shift-Cmd-I clears the date (moves to Anytime), Shift-Cmd-R reschedules overdue to today, Shift-Cmd-M moves to Anytime or back to the Inbox. Cmd-S is left unbound so Save is not redefined.
   - Other: Cmd-O (or O) opens the link, Cmd-C copies title and link, Delete or Cmd-Delete moves to Recently Deleted with no confirmation (in Recently Deleted: Cmd-Delete recovers, Delete or Option-Cmd-Delete deletes for good after a confirmation, Shift-Cmd-Delete empties it from any view), Cmd-Z and Shift-Cmd-Z undo and redo everything, Cmd-/ shows the keyboard shortcuts window.
   - Card: Cmd-Return (or Return) closes and keeps the changes, Cmd-Z reverts them. Esc discards a new task and reverts an edited title, with no confirmation; Cmd-Z after Esc brings the typed text back (decided 2026-12-10). Cmd-Delete in the title or note deletes to the start of the line, never the task (user report 2026-12-10); a task is deleted by keyboard only from the list. Single-letter keys are off while a card is open.
-- The right-click menu on a row: Todo, In progress, Done (check on the current one), Set Date…, Open Link, Delete. In Recently Deleted: Recover, Delete Immediately…. It shows no keyboard shortcuts, and Open Link is left out when the task has no link. Every item also exists in the menu bar (section 8.6).
+- The right-click menu on a row: Todo, In progress, Done (check on the current one), Set Date…, Add Link… or Edit Link… (one row), Move to Anytime or Move to Inbox (where it applies), Open Link, Delete. In Recently Deleted: Recover, Delete Immediately…. It shows no keyboard shortcuts, and Open Link is left out when the task has no link. Every item also exists in the menu bar (section 8.6).
 - Completing a task: the check draws in (about 200 ms), the title fades to grey and is struck through, and the row stays where it is. With Reduce Motion on, the state changes without animation.
 
 ### 8.2.1 Search
@@ -350,7 +362,7 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 | File | New Task `⌘N` · Open Task (Return, handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete `⌘⌫` (Recover in Recently Deleted), Delete Immediately… `⌥⌘⌫`, Empty Recently Deleted… `⇧⌘⌫`, Select All · Find > Search `⌘F` |
 | View | Inbox, Today, Upcoming, Anytime, Done, All, Recently Deleted `⌘1`–`⌘7` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Appearance > System, Light, Dark · Enter Full Screen `⌃⌘F` |
-| Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Move to Anytime / Move to Inbox `⇧⌘M` · Reschedule Overdue `⇧⌘R` |
+| Task | Mark as Done `⌘K`, Mark as In Progress `⇧⌘K`, Mark as Todo `⌥⌘K` · Set Date… `⇧⌘D`, Due Today `⌘T`, Due Tomorrow `⇧⌘T`, Clear Date `⇧⌘I` · Edit Link… `⌘L` · Move to Anytime / Move to Inbox `⇧⌘M` · Reschedule Overdue `⇧⌘R` |
 | Window | Minimize, Zoom · Main Window `⌘0` · Bring All to Front |
 | Help | Keyboard Shortcuts `⌘/` (no help book): one grid, keys right-aligned in a 150 pt column, 16 pt gap, then the descriptions; each group header sits at the descriptions' left edge, 16 pt above it (none above the first) and 8 pt below |
 
