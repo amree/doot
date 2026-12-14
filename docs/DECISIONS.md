@@ -4,6 +4,18 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (review of the planned day and Today's counts; coordinator decisions)
+
+- **⌘T on a ⌘N card plans its draft** (must-fix; one draft path, as for status and date): the card stays open, its date pill reads "Planned" when it has no date, the step is the draft's own (undo puts the draft back), and the save writes the plan (sorting the task out of the Inbox). Supersedes "⌘T on a ⌘N card plans its row and may close the card". The date popover's Plan for Today row shows on a ⌘N card too.
+- **Move takes the plan away** (must-fix): a drop on the Inbox or Anytime and ⇧⌘M clear `plannedDay`, so the task really leaves Today.
+- **A due date after today takes away a plan of today or earlier** (Due Tomorrow, a later date in the popover); today or earlier keeps it. Undo restores it.
+- **Planning a mixed selection leaves a task already planned (yesterday) as it was**; a task whose section does not change keeps its hand-made place (the "every group change lands last" rule applies only when the group changes).
+- **Today's own section is one manual-order group** (due today and planned together; drag and ⌥⌘↑↓ across them); Overdue and In progress stay grouped by day.
+- **⌘T works while the date popover is open** (its own key handler; the Task menu is off then).
+- **Done rows have no plan:** `ViewRules.isPlanned` (the one check: planned for today or earlier, not Done) and Plan for Today is off on Done rows.
+- **Title (decided by Claude, user may revisit):** "Plan for Today"; when all targets are planned, "Remove from Today" if that takes them out of Today, else "Unplan" (an In progress or due-today task stays).
+- ⇧⌘D's line reads "Clear the due date" (a planned task stays in Today). The live site's "Due today ⌘T" (web/index.html) changes with 1.1, not now.
+
 ## 2026-12-15 (review of queue items 1–4; coordinator decisions)
 
 - **Every group change lands a task last** (coordinator decision; supersedes "only status changes place it last" and the 2026-12-14 "clear the key" cases): a new due day (any date change, Reschedule, Due Tomorrow), the Inbox and Anytime both ways (⇧⌘M and a drop), Recover, planning and unplanning, and a status change that changes the section. One rule in `ListState.change`: when a task's group (section and due day) changes, it gets a key after the group's last task; several tasks keep the order they showed, keys one step apart. Undo puts the old key back.

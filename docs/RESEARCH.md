@@ -323,7 +323,7 @@ Hard spots in one list: the title field of an open card inside a `List`, the pop
 
 ### 5. Discoverability
 
-- **Menu bar**, in HIG order. Doot: About, Settings…, Launch at Login, Fetch Link Titles, then the standard items. File: New Task, Open Task, Close Task, Open Link, Close Window. Edit: Undo, Redo, Cut, Copy, Copy Link, Paste, Delete, Select All, Find > Search. View: the seven views, Next View, Previous View, Hide Sidebar, Enter Full Screen. Task: Status…, Mark as Todo, Mark as In Progress, Mark as Done, Set Date…, Due Today, Due Tomorrow, Clear Date, Edit Link…, Move to Anytime (Move to Inbox), Reschedule Overdue. Window: Minimize, Zoom, Bring All to Front, the main window (`⌘0`). Help: Keyboard Shortcuts.
+- **Menu bar**, in HIG order. Doot: About, Settings…, Launch at Login, Fetch Link Titles, then the standard items. File: New Task, Open Task, Close Task, Open Link, Close Window. Edit: Undo, Redo, Cut, Copy, Copy Link, Paste, Delete, Select All, Find > Search. View: the seven views, Next View, Previous View, Hide Sidebar, Enter Full Screen. Task: Status…, Mark as Todo, Mark as In Progress, Mark as Done, Set Date…, Plan for Today, Due Tomorrow, Clear Date, Edit Link…, Move to Anytime (Move to Inbox), Reschedule Overdue. Window: Minimize, Zoom, Bring All to Front, the main window (`⌘0`). Help: Keyboard Shortcuts.
 - **Bare keys do not appear in menus.** They appear in the shortcuts window and in tooltips. The context menu shows no shortcuts at all (HIG rule).
 - **Shortcuts window (`⌘/`).** A small separate window, not a modal sheet, so it can stay open while you try the keys. Four groups (Capture, Move around, Change a task, Dates), built from the same command table as the menus so it cannot go out of date. It shows the capture hotkey as currently set.
 - **Tooltips** via `.help("Mark as done (Space)")` on the status circle, `+`, Reschedule, link and due text.
@@ -592,7 +592,7 @@ Every shortcut in Part 2 was checked against the HIG's standard shortcut table.
 | `⌘N`, `⌘W`, `⌘Q`, `⌘,`, `⌘Z`, `⇧⌘Z`, `⌘A`, `⌘C`, `⌘V`, `⌘F`, `⌘?`, `⌃⌘F` | Same | Standard. |
 | `⌘O` Open Link | Open a document | Fits: the HIG says Open "can open the selected item". |
 | `⌘S` Set Date | **Save** | Redefined, and the riskiest one: people press `⌘S` by reflex while typing, and in an open card that would pop the date popover. The HIG allows redefining only when the standard action "doesn't make sense"; Doot saves automatically, so that holds, and Things does the same. **Decided 2026-12-10: `⇧⌘D`; `⌘S` stays unbound.** |
-| `⌘T` Due Today | Show Fonts | Redefined. Doot has no fonts; Things uses it the same way. |
+| `⌘T` Due Today (Plan for Today since 1.1) | Show Fonts | Redefined. Doot has no fonts; Things uses it the same way (its "When: Today"). |
 | `⌘{` `⌘}` Previous/Next View | Align left/right | Redefined. No text alignment in Doot; Safari uses them for tabs. |
 | `⌥⌘C` Copy Link (scope add) | Copy Style | Redefined. No text styles in Doot. |
 | `⌘K`, `⇧⌘K`, `⌥⌘K`, `⇧⌘T`, `⇧⌘I`, `⇧⌘R`, `⌘1`–`⌘4`, `⌘0`, `⌘/`, `⌘↩`, `⌘⌫`, `⌥⌘←`, `⌥⌘→` | Not in the table | Free. Shift marks the related command and Option the less common one, as the HIG asks. |
