@@ -1322,38 +1322,31 @@ struct RowDrag: ViewModifier {
     @Binding var line: DropLine?
     let enabled: Bool
     @State private var height = Layout.row
-    @State private var width: CGFloat = 0
-    /// Where the pointer was in the row when the drag began.
-    @State private var grabX: CGFloat = 0
 
     func body(content: Content) -> some View {
         if enabled {
             content
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { height = $0.height; width = $0.width }
-                .onContinuousHover { phase in
-                    if case .active(let point) = phase { grabX = point.x }
-                }
-                .onDrag {
-                    let ids = model.state.dragged(item.id)
-                    model.draggingIDs = ids
-                    model.dropLine = nil
-                    let provider = NSItemProvider()
-                    provider.register(TaskDrag(ids: Array(ids)))
-                    return provider
-                } preview: {
-                    // The first of the dragged rows as they show, and +N.
-                    let ids = model.state.dragged(item.id)
-                    let first = model.rows().first { ids.contains($0.id) } ?? item
-                    // AppKit places the preview where the row was, keeping the
-                    // grab offset, and centres a smaller picture inside the row's
-                    // frame: so the card sits far from the pointer (user report
-                    // 2026-12-15). A row-sized clear picture with the card where
-                    // the pointer grabbed keeps the card under the pointer.
-                    let x = min(max(0, grabX - 24), max(0, width - 280))
-                    ZStack(alignment: .leading) {
-                        Color.clear.frame(width: max(width, 1), height: height)
-                        DragCard(status: first.status, title: first.title, count: ids.count)
-                            .offset(x: x)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                // The drag starts in AppKit (`RowDragSource`): SwiftUI's
+                // onDrag lost vertical drags to the list's selection and put
+                // a shrunk picture away from the pointer (real drags,
+                // 2026-12-15). Behind the row's content, so its buttons (the
+                // circle, the host, the date) take their own clicks. Not on an
+                // open card: its text takes the mouse.
+                .background {
+                    if model.editingID != item.id {
+                        RowDragSource(start: {
+                            let ids = model.state.dragged(item.id)
+                            model.draggingIDs = ids
+                            model.dropLine = nil
+                            let first = model.rows().first { ids.contains($0.id) } ?? item
+                            return (ids, DragCard(status: first.status, title: first.title, count: ids.count))
+                        }, offRows: {
+                            if model.dropLine != nil { model.dropLine = nil }
+                        }, ended: {
+                            model.draggingIDs = []
+                            model.dropLine = nil
+                        })
                     }
                 }
                 .onDrop(of: [.dootTasks], delegate: RowDropDelegate(id: item.id, section: section, model: model, height: height,
