@@ -325,6 +325,9 @@ final class ListModel {
     /// Here, not in the list's state, so a drop on the sidebar, a new drag
     /// and the next click clear it (a cancelled drag sends no drop).
     var dropLine: DropLine?
+    /// The sidebar row a drag is over that will take it (lit up); cleared
+    /// when the drag ends, as AppKit sends no exit then.
+    var dropTarget: ViewKind?
 
     /// A drag within a section (List's move), and ⌥⌘↑ ⌥⌘↓ (`ListState.reorder`, `shift`).
     func reorder(_ kind: ListSection.Kind, from: IndexSet, to: Int) { apply(state.reorder(kind, from: from, to: to, records())) }

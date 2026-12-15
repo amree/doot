@@ -29,8 +29,8 @@ final class RowDragSourceView: NSView, NSDraggingSource {
     var start: () -> (Set<UUID>, DragCard) = { ([], DragCard(status: .todo, title: "", count: 0)) }
     var offRows: () -> Void = {}
     var ended: () -> Void = {}
-    /// How far the pointer must move before a press is a drag.
-    static let threshold: CGFloat = 4
+    /// A drag from a row is under way (the sidebar's drop zones take the mouse only then).
+    static var isDragging = false
     /// Every row's view, for the app's press monitor (`pressBegan`).
     private static let all = NSHashTable<RowDragSourceView>.weakObjects()
 
@@ -59,7 +59,7 @@ final class RowDragSourceView: NSView, NSDraggingSource {
             if next.type == .leftMouseUp { return event }
             _ = window.nextEvent(matching: .leftMouseDragged)
             let p = next.locationInWindow
-            if hypot(p.x - origin.x, p.y - origin.y) >= threshold {
+            if DropRules.isDrag(dx: p.x - origin.x, dy: p.y - origin.y) {
                 view.beginDrag(pressedAt: origin, event: next)
                 return nil
             }
@@ -67,10 +67,13 @@ final class RowDragSourceView: NSView, NSDraggingSource {
         return event
     }
 
-    /// The row's view under a point in the window, if any.
+    /// The row's view under a point in the window, if any: only its part
+    /// shown in the list, and never under the toolbar (a row scrolled under
+    /// it must not take a press meant for the title bar or its buttons).
     private static func row(at point: NSPoint, in window: NSWindow) -> RowDragSourceView? {
-        all.allObjects.first { v in
-            v.window === window && !v.isHiddenOrHasHiddenAncestor && v.bounds.contains(v.convert(point, from: nil))
+        guard window.contentLayoutRect.contains(point) else { return nil }
+        return all.allObjects.first { v in
+            v.window === window && !v.isHiddenOrHasHiddenAncestor && v.visibleRect.contains(v.convert(point, from: nil))
         }
     }
 
@@ -84,14 +87,16 @@ final class RowDragSourceView: NSView, NSDraggingSource {
         let renderer = ImageRenderer(content: card.environment(\.colorScheme, effectiveAppearance.isDark ? .dark : .light))
         renderer.scale = window?.backingScaleFactor ?? 2
         guard let image = renderer.nsImage else { return }
-        // The card's leading edge just left of the pointer, its middle at the pointer.
+        // `isFlipped` is false, so the view's y runs up as `cardOrigin` expects.
         let at = convert(origin, from: nil)
-        let frame = NSRect(x: at.x - 24, y: at.y - image.size.height / 2, width: image.size.width, height: image.size.height)
+        let o = DropRules.cardOrigin(grab: (at.x, at.y), height: image.size.height)
+        let frame = NSRect(x: o.x, y: o.y, width: image.size.width, height: image.size.height)
         let dragging = NSDraggingItem(pasteboardWriter: item)
         dragging.setDraggingFrame(frame, contents: image)
         let session = beginDraggingSession(with: [dragging], event: event, source: self)
         session.draggingFormation = .none
         session.animatesToStartingPositionsOnCancelOrFail = true
+        Self.isDragging = true
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
@@ -106,10 +111,66 @@ final class RowDragSourceView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        Self.isDragging = false
         ended()
     }
+}
 
-    override var isFlipped: Bool { true }
+/// A sidebar row's drop target, in AppKit (real drags, 2026-12-15): SwiftUI's
+/// `onDrop` on a sidebar row lost drops at the row's top and bottom edges (two
+/// targets for one row took turns entering and leaving). This view fills the
+/// row; it takes the mouse only while a row drag is under way, so clicks still
+/// go to the sidebar. Only rows that would move something light up and take
+/// the drop (`DropRules.takesDrops`, `ListModel.wouldMove`).
+struct SidebarDropZone: NSViewRepresentable {
+    let kind: ViewKind
+    let model: ListModel
+
+    func makeNSView(context: Context) -> SidebarDropZoneView {
+        let view = SidebarDropZoneView()
+        view.registerForDraggedTypes([NSPasteboard.PasteboardType(UTType.dootTasks.identifier)])
+        return view
+    }
+
+    func updateNSView(_ view: SidebarDropZoneView, context: Context) { (view.kind, view.model) = (kind, model) }
+}
+
+final class SidebarDropZoneView: NSView {
+    var kind = ViewKind.inbox
+    var model: ListModel?
+
+    override func hitTest(_ point: NSPoint) -> NSView? { RowDragSourceView.isDragging ? super.hitTest(point) : nil }
+
+    private var accepts: Bool {
+        guard let model else { return false }
+        return DropRules.takesDrops(kind) && !model.draggingIDs.isEmpty && model.wouldMove(model.draggingIDs, to: kind)
+    }
+
+    private func over(_ on: Bool) {
+        guard let model else { return }
+        if on {
+            model.dropTarget = kind
+            model.dropLine = nil
+        } else if model.dropTarget == kind {
+            model.dropTarget = nil
+        }
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        over(accepts)
+        return accepts ? .move : []
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { over(false) }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        over(false)
+        guard accepts, let model else { return false }
+        defer { model.draggingIDs = [] }
+        return model.move(model.draggingIDs, to: kind)
+    }
 }
 
 /// The JSON `TaskDrag`'s CodableRepresentation reads.

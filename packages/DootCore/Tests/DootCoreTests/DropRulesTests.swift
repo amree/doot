@@ -28,4 +28,19 @@ import Testing
         #expect(DropRules.previewBadge(count: 1) == nil)
         #expect(DropRules.previewBadge(count: 3) == "+2")
     }
+
+    @Test func aPressBecomesADragAfterFourPointsAnyWay() {
+        #expect(!DropRules.isDrag(dx: 0, dy: 0))
+        #expect(!DropRules.isDrag(dx: 2, dy: -3))
+        #expect(DropRules.isDrag(dx: 0, dy: 4))
+        #expect(DropRules.isDrag(dx: 0, dy: -6))
+        #expect(DropRules.isDrag(dx: -4, dy: 0))
+    }
+
+    @Test func theCardIsUnderThePointer() {
+        let o = DropRules.cardOrigin(grab: (x: 100, y: 50), height: 28)
+        #expect(o.x == 76 && o.y == 36)
+        // The pointer is inside a 200 x 28 card.
+        #expect((o.x...o.x + 200).contains(100) && (o.y...o.y + 28).contains(50))
+    }
 }

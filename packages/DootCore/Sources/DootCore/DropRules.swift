@@ -22,4 +22,15 @@ public enum DropRules {
 
     /// The drag preview's text: the first title, and "+N" for the rest.
     public static func previewBadge(count: Int) -> String? { count > 1 ? "+\(count - 1)" : nil }
+
+    /// A press over a row becomes a drag once the pointer has moved this far,
+    /// in any direction (up and down too); less is a click.
+    public static let dragThreshold = 4.0
+    public static func isDrag(dx: Double, dy: Double) -> Bool { (dx * dx + dy * dy).squareRoot() >= dragThreshold }
+
+    /// Where the drag card sits (y up, AppKit's terms): its leading edge 24 pt
+    /// left of the grab point, its middle at the pointer, so the pointer is on it.
+    public static func cardOrigin(grab: (x: Double, y: Double), height: Double) -> (x: Double, y: Double) {
+        (grab.x - 24, grab.y - height / 2)
+    }
 }

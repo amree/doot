@@ -150,7 +150,7 @@ enum Layout {
     /// How far a sidebar row's drop target reaches above and below its
     /// label, so the whole row's height takes a drop (a sidebar row is
     /// about 32 pt high, its label about 20).
-    static let sidebarDropSlack: CGFloat = 6
+    static let sidebarDropSlack: CGFloat = 16
     /// Space above a section header, and between it and its first row.
     static let aboveHeader: CGFloat = 20
     static let belowHeader: CGFloat = 6
@@ -170,8 +170,6 @@ struct Sidebar: View {
     let model: ListModel
     let items: [TodoItem]
     var focus: FocusState<MainView.Focus?>.Binding
-    /// The row a drag is over that will take it (Inbox, Anytime).
-    @State private var dropTarget: ViewKind?
 
     var body: some View {
         // No row is selected during a search; picking one leaves it.
@@ -192,66 +190,18 @@ struct Sidebar: View {
         let count = model.count(kind, from: items)
         return Label(kind.title, systemImage: kind.symbol)
             // The drop target is the whole row, not its label (user report
-            // 2026-12-15): the label fills the row's width, and its hit area
-            // the row's height (padding taken back so the row keeps its size).
-            // A drop on the List itself never arrives: the sidebar's outline
-            // view under it takes drags first; a row's own target is above it.
+            // 2026-12-15): the label fills the row's width, and the AppKit
+            // drop zone behind it reaches past the label's height to the
+            // row's edges (the row clips what is beyond). A drop on the List
+            // itself never arrives.
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, Layout.sidebarDropSlack)
-            .contentShape(Rectangle())
-            .onDrop(of: [.dootTasks], delegate: SidebarDropDelegate(kind: kind, model: model, target: $dropTarget))
-            .padding(.vertical, -Layout.sidebarDropSlack)
+            .background(SidebarDropZone(kind: kind, model: model).padding(.vertical, -Layout.sidebarDropSlack))
             .badge(count ?? 0)
             // The drop highlight, behind the whole row.
-            .listRowBackground(dropTarget == kind ? RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25))
+            .listRowBackground(model.dropTarget == kind ? RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25))
                 .padding(.horizontal, 10) : nil)
             .tag(kind)
             .accessibilityLabel(count.map { "\(kind.title), \($0) tasks" } ?? kind.title)
-    }
-}
-
-/// Rows dragged over a sidebar row: the Inbox and Anytime light up and take
-/// them (`ListState.move(_:to:)`) when the drop would move something; no
-/// other row does (`DropRules.takesDrops`).
-struct SidebarDropDelegate: DropDelegate {
-    let kind: ViewKind
-    let model: ListModel
-    @Binding var target: ViewKind?
-
-    private var accepts: Bool {
-        DropRules.takesDrops(kind) && (model.draggingIDs.isEmpty || model.wouldMove(model.draggingIDs, to: kind))
-    }
-
-    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.dootTasks]) && accepts }
-
-    func dropEntered(info: DropInfo) {
-        model.dropLine = nil
-        if accepts { target = kind }
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        if accepts { target = kind } else if target == kind { target = nil }
-        return DropProposal(operation: accepts ? .move : .forbidden)
-    }
-
-    func dropExited(info: DropInfo) { if target == kind { target = nil } }
-
-    func performDrop(info: DropInfo) -> Bool {
-        target = nil
-        model.dropLine = nil
-        guard accepts else { return false }
-        // A drag from this window: its ids are known at once.
-        if !model.draggingIDs.isEmpty {
-            defer { model.draggingIDs = [] }
-            return model.move(model.draggingIDs, to: kind)
-        }
-        for provider in info.itemProviders(for: [.dootTasks]) {
-            _ = provider.loadTransferable(type: TaskDrag.self) { result in
-                guard case .success(let drag) = result else { return }
-                DispatchQueue.main.async { _ = model.move(Set(drag.ids), to: kind) }
-            }
-        }
-        return true
     }
 }
 
@@ -1346,6 +1296,7 @@ struct RowDrag: ViewModifier {
                         }, ended: {
                             model.draggingIDs = []
                             model.dropLine = nil
+                            model.dropTarget = nil
                         })
                     }
                 }
