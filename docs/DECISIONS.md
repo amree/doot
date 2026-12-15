@@ -4,7 +4,16 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
-## 2026-12-15 (row dragging: what broke, and the fix; NOT yet verified with real drags)
+## 2026-12-15 (row dragging: the drag starts in AppKit; verified with real drags)
+
+- **What was still broken after a7dcbc8 (real drags):** the drag picture was a tiny label; a vertical drag inside the list never started a drag (NSTableView's rule: vertical motion extends the selection); a drag from a two-row selection started nothing; a drop at Anytime's top edge did nothing.
+- **Fix: the row's drag is AppKit's** (`RowDragSource.swift`), replacing SwiftUI's `onDrag`. A clear view behind each draggable row (not on an open card, so its text keeps the mouse) is found by the app's mouse-down monitor; on a press over a row the monitor looks at the next events without taking them: a release goes on to the list untouched (click, ⇧-click, ⌘-click, double-click, the row's buttons), a move of 4 pt or more in any direction starts an `NSDraggingSession` with Doot's own type (`TaskDrag` JSON) and the full-size `DragCard` (glyph, title, "+N") under the pointer, its leading edge 24 pt left of the grab point. Drops are unchanged (SwiftUI `onDrop` per list row and per sidebar row, `DropRules`).
+- **The release is never taken and re-posted:** a re-posted release left the list unable to take the next ⌘-click (seen with real clicks), so the monitor only peeks.
+- **The reordering line** is also cleared while the drag is over no row (`draggingSession(_:movedTo:)`): SwiftUI missed a row's exit when the pointer left the list quickly, and a line stayed while over the sidebar. The drag's end (drop, refusal, cancel) clears it and the dragged ids.
+- **Verified with real drags** (`dragtest/dt.sh`, which gained a guarded `click X Y [shift|cmd] [count]`): reorder down and up with the line; one row and a two-row selection onto Anytime at its top, middle and bottom edge, and onto the Inbox at its top, middle and bottom; Today never lights up and takes nothing; a drop on empty list space and a refused (no-op) reorder leave no line; click, ⇧-click, ⌘-click, double-click to open, the status circle, and selecting text in an open card. **Not run:** Esc mid-drag (the harness's drag cannot press a key mid-drag), light mode, a drag into another app.
+- No new core rule: the click-or-drag threshold is the only logic, and it needs real events.
+
+## 2026-12-15 (row dragging: what broke, and the fix; superseded above for the drag source; its sidebar fix verified)
 
 - **Reproduced by the coordinator with real mouse events** (a throwaway dev Doot): a drop on the sidebar's Anytime never highlighted or moved the task; a reordering line stayed after the drag; the drag picture sat far from the pointer, then (f8ee579's row-sized clear picture) shrank to a tiny label over the sidebar.
 - **Cause, from the code and those screenshots:** the sidebar's drop target was set on the List as a whole; the List's own outline view sits above that in AppKit's view tree and takes drags of every kind first, so Doot's target never heard them, and the outline view's list formation shrank the picture. The task list's per-row targets did hear drags (the stale line proves it).
