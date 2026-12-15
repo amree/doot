@@ -4,6 +4,13 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-15 (row dragging: what broke, and the fix; NOT yet verified with real drags)
+
+- **Reproduced by the coordinator with real mouse events** (a throwaway dev Doot): a drop on the sidebar's Anytime never highlighted or moved the task; a reordering line stayed after the drag; the drag picture sat far from the pointer, then (f8ee579's row-sized clear picture) shrank to a tiny label over the sidebar.
+- **Cause, from the code and those screenshots:** the sidebar's drop target was set on the List as a whole; the List's own outline view sits above that in AppKit's view tree and takes drags of every kind first, so Doot's target never heard them, and the outline view's list formation shrank the picture. The task list's per-row targets did hear drags (the stale line proves it).
+- **Fix:** each sidebar row is its own drop target (as the task list's rows are), its hit area the whole row (the label fills the row's width and reaches the row's height; the padding is taken back so rows keep their size); only the Inbox and Anytime take drops (`DropRules.takesDrops`), and only when the drop would move something. The reordering line lives in the model, cleared by a new drag, a drop on the sidebar, any drop, and the next click (a cancelled drag sends no drop and no exit SwiftUI can see). The drag picture stays f8ee579's (row-sized clear picture, card at the grab point). The nearest-centre sidebar rule (`sidebarTarget`) is gone with its tests.
+- **Not verified:** the screen was locked while this was built, so the harness (rightly) refused every input and screenshot. If the real drags still fail, the next step is AppKit for both ends (an `NSDraggingSession` from the row with the card under the cursor, and the sidebar as an AppKit drag destination), as the brief allows.
+
 ## 2026-12-15 (review of the planned day and Today's counts; coordinator decisions)
 
 - **⌘T on a ⌘N card plans its draft** (must-fix; one draft path, as for status and date): the card stays open, its date pill reads "Planned" when it has no date, the step is the draft's own (undo puts the draft back), and the save writes the plan (sorting the task out of the Inbox). Supersedes "⌘T on a ⌘N card plans its row and may close the card". The date popover's Plan for Today row shows on a ⌘N card too.

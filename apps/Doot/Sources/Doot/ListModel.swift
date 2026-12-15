@@ -321,6 +321,10 @@ final class ListModel {
     /// The rows a drag from this window carries (set as it starts): the
     /// drops read them at once, with no pasteboard round trip.
     @ObservationIgnored var draggingIDs: Set<UUID> = []
+    /// Where a reordering drag will land (the line above or below a row).
+    /// Here, not in the list's state, so a drop on the sidebar, a new drag
+    /// and the next click clear it (a cancelled drag sends no drop).
+    var dropLine: DropLine?
 
     /// A drag within a section (List's move), and ⌥⌘↑ ⌥⌘↓ (`ListState.reorder`, `shift`).
     func reorder(_ kind: ListSection.Kind, from: IndexSet, to: Int) { apply(state.reorder(kind, from: from, to: to, records())) }

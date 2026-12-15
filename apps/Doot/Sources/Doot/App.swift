@@ -22,6 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The unbundled `make run` binary starts as a background process with
         // no Dock icon or menu bar. A no-op inside the real .app.
         NSApp.setActivationPolicy(.regular)
+        // A press anywhere clears a reordering line a cancelled drag left behind.
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            if ListModel.main.dropLine != nil { ListModel.main.dropLine = nil }
+            return event
+        }
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if self.pillPopoverTookChord(event) { return nil }
             if Self.textFieldTookDelete(event) { return nil }

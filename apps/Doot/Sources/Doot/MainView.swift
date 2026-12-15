@@ -147,6 +147,10 @@ struct MainView: View {
 enum Layout {
     /// Row height.
     static let row: CGFloat = 32
+    /// How far a sidebar row's drop target reaches above and below its
+    /// label, so the whole row's height takes a drop (a sidebar row is
+    /// about 32 pt high, its label about 20).
+    static let sidebarDropSlack: CGFloat = 6
     /// Space above a section header, and between it and its first row.
     static let aboveHeader: CGFloat = 20
     static let belowHeader: CGFloat = 6
@@ -166,8 +170,6 @@ struct Sidebar: View {
     let model: ListModel
     let items: [TodoItem]
     var focus: FocusState<MainView.Focus?>.Binding
-    /// Each row's vertical centre in the list, for the drop target.
-    @State private var centers: [ViewKind: CGFloat] = [:]
     /// The row a drag is over that will take it (Inbox, Anytime).
     @State private var dropTarget: ViewKind?
 
@@ -179,11 +181,6 @@ struct Sidebar: View {
             Section { row(.today); row(.upcoming); row(.anytime) }
             Section { row(.done); row(.all); row(.deleted) }
         }
-        .coordinateSpace(name: "sidebar")
-        // One drop target for the whole list: the row nearest the cursor
-        // takes it, so the whole row (not its label) is the target (user
-        // report 2026-12-15; `DropRules.sidebarTarget`). Only Inbox and Anytime.
-        .onDrop(of: [.dootTasks], delegate: SidebarDropDelegate(centers: centers, model: model, target: $dropTarget))
         .focused(focus, equals: .sidebar)
         .onKeyPress(keys: [.rightArrow, .return]) { _ in
             focus.wrappedValue = .list
@@ -194,7 +191,16 @@ struct Sidebar: View {
     private func row(_ kind: ViewKind) -> some View {
         let count = model.count(kind, from: items)
         return Label(kind.title, systemImage: kind.symbol)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("sidebar")).midY } action: { centers[kind] = $0 }
+            // The drop target is the whole row, not its label (user report
+            // 2026-12-15): the label fills the row's width, and its hit area
+            // the row's height (padding taken back so the row keeps its size).
+            // A drop on the List itself never arrives: the sidebar's outline
+            // view under it takes drags first; a row's own target is above it.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Layout.sidebarDropSlack)
+            .contentShape(Rectangle())
+            .onDrop(of: [.dootTasks], delegate: SidebarDropDelegate(kind: kind, model: model, target: $dropTarget))
+            .padding(.vertical, -Layout.sidebarDropSlack)
             .badge(count ?? 0)
             // The drop highlight, behind the whole row.
             .listRowBackground(dropTarget == kind ? RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.25))
@@ -204,29 +210,36 @@ struct Sidebar: View {
     }
 }
 
-/// Rows dragged over the sidebar: the nearest row under the cursor, if it
-/// is the Inbox or Anytime, lights up and takes them (`ListState.move(_:to:)`).
+/// Rows dragged over a sidebar row: the Inbox and Anytime light up and take
+/// them (`ListState.move(_:to:)`) when the drop would move something; no
+/// other row does (`DropRules.takesDrops`).
 struct SidebarDropDelegate: DropDelegate {
-    let centers: [ViewKind: CGFloat]
+    let kind: ViewKind
     let model: ListModel
     @Binding var target: ViewKind?
 
-    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.dootTasks]) }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        let rows = centers.map { (kind: $0.key, centerY: Double($0.value)) }
-        let kind = DropRules.sidebarTarget(y: Double(info.location.y), rows: rows)
-        // Lights up only where the drop would move something (Todo rows,
-        // not already there).
-        target = kind.flatMap { model.draggingIDs.isEmpty || model.wouldMove(model.draggingIDs, to: $0) ? $0 : nil }
-        return DropProposal(operation: target == nil ? .forbidden : .move)
+    private var accepts: Bool {
+        DropRules.takesDrops(kind) && (model.draggingIDs.isEmpty || model.wouldMove(model.draggingIDs, to: kind))
     }
 
-    func dropExited(info: DropInfo) { target = nil }
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.dootTasks]) && accepts }
+
+    func dropEntered(info: DropInfo) {
+        model.dropLine = nil
+        if accepts { target = kind }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        if accepts { target = kind } else if target == kind { target = nil }
+        return DropProposal(operation: accepts ? .move : .forbidden)
+    }
+
+    func dropExited(info: DropInfo) { if target == kind { target = nil } }
 
     func performDrop(info: DropInfo) -> Bool {
-        guard let kind = target else { return false }
         target = nil
+        model.dropLine = nil
+        guard accepts else { return false }
         // A drag from this window: its ids are known at once.
         if !model.draggingIDs.isEmpty {
             defer { model.draggingIDs = [] }
@@ -342,8 +355,6 @@ struct TaskList: View {
     @Bindable var model: ListModel
     let sections: [(section: ListSection, items: [TodoItem])]
     var focus: FocusState<MainView.Focus?>.Binding
-    /// Where a reordering drag will land.
-    @State private var dropLine: DropLine?
     @Environment(\.openWindow) private var openWindow
 
     /// 32 pt rows with no padding above or below (PLAN 8.5).
@@ -375,7 +386,7 @@ struct TaskList: View {
                             // card as its picture; it reorders within this
                             // section (the drop line) or goes to the sidebar's
                             // Inbox or Anytime. Not from Done or Recently Deleted.
-                            .modifier(RowDrag(item: item, section: section, model: model, line: $dropLine,
+                            .modifier(RowDrag(item: item, section: section, model: model, line: Binding(get: { model.dropLine }, set: { model.dropLine = $0 }),
                                               enabled: model.view != .done && model.view != .deleted))
                     }
                     .listRowSeparator(.hidden)
@@ -1325,6 +1336,7 @@ struct RowDrag: ViewModifier {
                 .onDrag {
                     let ids = model.state.dragged(item.id)
                     model.draggingIDs = ids
+                    model.dropLine = nil
                     let provider = NSItemProvider()
                     provider.register(TaskDrag(ids: Array(ids)))
                     return provider
