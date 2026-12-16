@@ -15,6 +15,7 @@
 - **Service icons**: links to GitHub, Basecamp, Google Docs, Sheets and Slides, Linear and Slack show the service's icon instead of the chain, on rows, the card and new tasks. The icons are part of the app; nothing is downloaded.
 - **Task age**: in Anytime and All, a task added more than a week ago shows how long it has waited ("3w", "2mo"), so old tasks stand out.
 - **Dock badge**: Doot's Dock icon shows Today's count (due today, overdue and in progress), and nothing when it is 0. Turn it off in Settings (Show count on Dock icon) or the Doot menu.
+- **Due today alert**: one notification a day, when you first open your Mac, naming the tasks due today. Off by default; turn it on in Settings (Alert me about tasks due today) or the Doot menu.
 - **Edit a task's link** (⌘L, Task > Edit Link…, the right-click menu, or a click on the link chip or the row's host): a small popover to add, change or remove the link, with "Use title" to take the page's title when Fetch Link Titles is on. ⌘O still opens the link. An open task always shows its link and date chips ("Add link", "Add date" when empty).
 
 ## 1.0.0 (unreleased)

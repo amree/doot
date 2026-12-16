@@ -4,6 +4,17 @@ Historical record. Current spec is [PLAN.md](PLAN.md).
 
 Newest first. Anything above overrides older entries that contradict it.
 
+## 2026-12-16 (an alert about tasks due today; user request)
+
+- **One notification a day, the first time the Mac is opened**, naming the open tasks due today ("2 tasks due today", up to three titles, in manual order, "and 2 more"). Closing and reopening the laptop the same day stays quiet. This reverses "no reminders" for this one case; deadlines still have no time of day. `DueAlert.next` (core) decides.
+- **Due today only**: not overdue, planned or undated In progress tasks, so the number can be lower than the Dock badge's.
+- **The day is kept (`lastDueAlertDay`) only once the alert is delivered**: opening the Mac with nothing due does not use it up. One record for the day, not one per task: a task given today's date after the alert is not announced. A day earlier than the kept one (a flight west) is quiet.
+- **Checked at launch, on wake (the Mac's or only its display's) and on unlock, never at midnight**, when working late would use up the morning's alert. Waking or unlocking after midnight does use that day's. While the screen is locked nothing is sent, since the banner would be gone by the time you sign in. The lock state (`CGSSessionScreenIsLocked`) and the unlock notification (`com.apple.screenIsUnlocked`) are undocumented: if the first goes, the alert comes at wake; if the second goes, a locked Mac's alert waits for the next launch or unlocked wake.
+- **A switch, "Alert me about tasks due today", default off**, in Settings and as Doot > Alert About Tasks Due Today. Switching it on asks for notification permission (superseding the Dock badge entry's "which Doot never asks for"); launch never does. Banner only, no sound. If it is refused, the switch's caption points to System Settings; once allowed there, the held-back alert comes when Doot is next in front.
+- **An earlier day's notification is removed** from Notification Center at the next check with nothing due: its "due today" is no longer true.
+- **Doot has to be running** (Launch at Login covers it). No background helper.
+- **Not in drive, snapshots or `make run`**: `UNUserNotificationCenter` needs a real .app, and tests must not ask for permission.
+
 ## 2026-12-15 (row dragging: the drag starts in AppKit; verified with real drags)
 
 - **What was still broken after a7dcbc8 (real drags):** the drag picture was a tiny label; a vertical drag inside the list never started a drag (NSTableView's rule: vertical motion extends the selection); a drag from a two-row selection started nothing; a drop at Anytime's top edge did nothing.

@@ -348,7 +348,7 @@ Empty, with a link on the clipboard:
 
 ### 8.4 Settings
 
-One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, fetch link titles, show count on Dock icon (on by default: Today's sidebar count on the Dock icon, none at 0; DECISIONS 2026-12-15).
+One pane: Appearance (System, Light, Dark; also View > Appearance), hotkey recorder, launch at login, fetch link titles, show count on Dock icon (on by default: Today's sidebar count on the Dock icon, none at 0; DECISIONS 2026-12-15), alert me about tasks due today (off by default: one notification a day, the first time the Mac is opened; DECISIONS 2026-12-16).
 
 ### 8.3.1 Notes (M6)
 
@@ -371,7 +371,7 @@ Every command is in the menu bar, so nothing depends on a shortcut, the toolbar 
 
 | Menu | Items |
 |---|---|
-| Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles, Show Count on Dock Icon · Services · Hide Doot, Hide Others, Show All · Quit Doot |
+| Doot | About Doot · Settings… `⌘,`, Launch at Login, Fetch Link Titles, Show Count on Dock Icon, Alert About Tasks Due Today · Services · Hide Doot, Hide Others, Show All · Quit Doot |
 | File | New Task `⌘N` · Open Task (Return, handled by the list), Close Task `⌘↩`, Open Link `⌘O` · Close Window `⌘W` |
 | Edit | Undo, Redo · Cut, Copy, Paste, Delete `⌘⌫` (Recover in Recently Deleted), Delete Immediately… `⌥⌘⌫`, Empty Recently Deleted… `⇧⌘⌫`, Select All · Find > Search `⌘F` |
 | View | Inbox, Today, Upcoming, Anytime, Done, All, Recently Deleted `⌘1`–`⌘7` · Next View `⌘}`, Previous View `⌘{` · Hide Sidebar `⌃⌘S` · Appearance > System, Light, Dark · Enter Full Screen `⌃⌘F` |
@@ -415,7 +415,7 @@ Things 3 (Cultured Code) is the reference for how Doot should feel. This section
 | Checklists | Sub-steps live in the linked Linear or Basecamp item. |
 | Notes | The link is the note. A notes field would turn the card into an editor. |
 | Repeating to-dos | Needs recurrence rules and catch-up logic; out of scope for v1. |
-| Reminders and times | Deadlines are date only by decision; a time means notifications. |
+| Reminders and times | Deadlines are date only by decision. One optional alert a day names the tasks due today (1.1, DECISIONS 2026-12-16). |
 | This Evening | It splits a day by time, which date-only deadlines cannot express. Doot's "In progress" section does the comparable job of showing what you are on now. |
 | Start date separate from deadline | One date per task keeps every task in one home: Inbox, Today or Upcoming. |
 | Someday | Anytime holds sorted undated tasks (1.1); there is no separate Someday. (Anytime was skipped until 1.1, when the Inbox became the unsorted tasks only.) |

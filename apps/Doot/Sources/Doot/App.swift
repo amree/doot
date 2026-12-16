@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Purges what has been in Recently Deleted for 30 days (and on each new day).
         ListModel.main.purgeIfNewDay()
         DockIcon.start(.main)
+        DueAlerts.shared.start(.main)
     }
 
     /// A text field with the keys (a card's title or note, the search
@@ -220,6 +221,9 @@ struct TaskCommands: Commands {
 
     var body: some Commands {
         let state = state ?? MenuState()
+        // A click on the due alert may have to bring the window back, and only
+        // a SwiftUI scene can open it.
+        let _ = DueAlerts.shared.openMainWindow = { openWindow(id: "main") }
         // Creates the View menu, with Hide Sidebar, instead of SwiftUI putting the toggle in Help.
         SidebarCommands()
         CommandGroup(replacing: .newItem) {

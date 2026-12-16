@@ -22,6 +22,8 @@ apps/Doot/                  the app (SwiftPM executable)
                             Login, the Doot menu's switches and View > Appearance
     TaskAgeText.swift       a row's age in Anytime and All (TaskAge's text)
     DockIcon.swift          the Dock icon's badge (DockBadge's count), and when it is redrawn
+    DueAlerts.swift         the daily notification about tasks due today: when it is checked, the
+                            permission, the click (off in drive, snapshots and make run)
     Shortcuts.swift         Help > Keyboard Shortcuts (⌘/): ShortcutMap, drawn
     TodoItem.swift          the one @Model, with every field PLAN 3.1 lists
     ListModel.swift         ListState adapted to SwiftData and the window's UndoManager; the
@@ -56,6 +58,7 @@ packages/DootCore/          pure logic and its tests; no SwiftUI, no SwiftData
                             ephemeral, 5 s, 512 KB, up to </head>, web redirects only)
     TaskAge.swift           a task's age on its row ("3w"), and where it shows
     DockBadge.swift         the Dock badge: Today's sidebar count, and its label
+    DueAlert.swift          the daily alert: whether it is due, and its text
     ManualOrder.swift       manual order: keys between neighbours, at the ends, renumbering
     DropRules.swift         where a dragged row lands: the sidebar row, above or below a row
     ShortcutCommands.swift  the commands' keys from ShortcutMap (context menus, tooltips)

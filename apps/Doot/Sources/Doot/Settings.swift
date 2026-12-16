@@ -17,6 +17,8 @@ enum Prefs {
     static let appearance = "appearance"
     /// Settings > Show count on Dock icon (`DockIcon`). Default on.
     static let showDockBadge = "showDockBadge"
+    /// Settings > Alert me about tasks due today (`DueAlerts`). Default off.
+    static let alertDueToday = "alertDueToday"
 }
 
 extension Appearance {
@@ -105,6 +107,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.appearance) private var appearance = Appearance.system.rawValue
     @AppStorage(Prefs.showDockBadge) private var showDockBadge = true
     private let login = LoginItem.shared
+    private let alerts = DueAlerts.shared
 
     var body: some View {
         Form {
@@ -132,15 +135,24 @@ struct SettingsView: View {
                 Text("Show count on Dock icon")
                 Text("The number Today shows in the sidebar.")
             }
+            Toggle(isOn: Binding(get: { alerts.isOn }, set: { alerts.set($0) })) {
+                Text("Alert me about tasks due today")
+                Text(alerts.isOn && alerts.isDenied
+                    ? "Allow notifications for Doot in System Settings > Notifications."
+                    : "Once a day, when you first open your Mac. Doot has to be running.")
+            }
         }
         .formStyle(.grouped)
         .frame(width: 480)
         .fixedSize()
-        .onAppear { login.refresh() }
+        .onAppear {
+            login.refresh()
+            alerts.refresh()
+        }
     }
 }
 
-/// Doot > Launch at Login, Fetch Link Titles and Show Count on Dock Icon: the keyboard path to the
+/// Doot > Launch at Login, Fetch Link Titles, Show Count on Dock Icon and Alert About Tasks Due Today: the keyboard path to the
 /// switches, which are not in the default Tab loop (RESEARCH Part 2, 4).
 struct SettingsCommands: Commands {
     @AppStorage(Prefs.fetchLinkTitles) private var fetchLinkTitles = true
@@ -154,6 +166,7 @@ struct SettingsCommands: Commands {
             Toggle("Launch at Login", isOn: Binding(get: { LoginItem.shared.isOn }, set: { LoginItem.shared.set($0) }))
             Toggle("Fetch Link Titles", isOn: $fetchLinkTitles)
             Toggle("Show Count on Dock Icon", isOn: DockIcon.binding($showDockBadge))
+            Toggle("Alert About Tasks Due Today", isOn: Binding(get: { DueAlerts.shared.isOn }, set: { DueAlerts.shared.set($0) }))
         }
         // View > Appearance: the keyboard path to the setting (M6-EXTRAS).
         CommandGroup(after: .sidebar) {

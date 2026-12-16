@@ -37,10 +37,11 @@ On first launch the window opens on Today. `⌥Space` opens the capture panel fr
   - Launch at Login.
   - Fetch Link Titles: off means no network request is ever made for a link.
   - Show Count on Dock Icon: the Dock icon shows Today's count (on by default).
+  - Alert About Tasks Due Today: one notification a day, when you first open your Mac (off by default; Doot has to be running).
   - Appearance: Light, Dark or System.
 - **Keyboard Shortcuts:** `⌘/` opens a window listing every shortcut. Every command is also in the menu bar, and undo and redo cover every change in the main window except a permanent delete.
 
-Doot is a personal todo list for one Mac: no projects, tags, repeating tasks or reminders.
+Doot is a personal todo list for one Mac: no projects, tags, repeating tasks or timed reminders.
 
 ## Build from source
 
@@ -73,7 +74,7 @@ Tip: `make run` starts a debug build on a throwaway store (it sets `DOOT_STORE`)
 ## Limitations
 
 - Mac only: no sync, no iPhone app.
-- Due dates are days only: no times, no reminders or notifications.
+- Due dates are days only: no times and no timed reminders, only the optional daily alert.
 - Date phrases are English only.
 - The title fetch skips pages it can't trust: a login page, an error page or a non-2xx response falls back to the link's site name, and so do some real titles that look like a product's sign-in page (such as "Slack: channel naming").
 
